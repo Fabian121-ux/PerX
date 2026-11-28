@@ -1,6 +1,7 @@
 import { AppSection } from "@/components/app-section";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 
 export default async function SettingsPage() {
@@ -9,6 +10,9 @@ export default async function SettingsPage() {
       description="Manage account preferences and security controls."
       title="Account settings"
     >
+      <Card>
+        <AppearanceSelector />
+      </Card>
       <Card>
         <h2 className="font-semibold text-[color:var(--px-text)]">Security</h2>
         <p className="mt-2 text-sm text-[color:var(--px-text-muted)]">
