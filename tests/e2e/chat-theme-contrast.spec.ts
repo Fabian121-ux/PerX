@@ -46,12 +46,24 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     }
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/sign-in");
-    await page.evaluate(() => localStorage.setItem("theme", "dark"));
-    await page.reload();
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    if (testInfo.project.name === "mobile-chrome") {
+      await page.getByRole("button", { name: "Open secondary menu" }).click();
+      const menu = page.getByRole("dialog", { name: "More from PtahX" });
+      await expect(menu.getByRole("region", { name: "Appearance" })).toBeVisible();
+      await menu.getByRole("link", { name: "Settings", exact: true }).click();
+    } else {
+      await page.goto("/app/settings");
+    }
+    await expect(page).toHaveURL(/\/app\/settings$/);
+    const appearance = page.getByRole("region", { name: "Appearance" });
+    await appearance.getByRole("button", { name: "Dark", exact: true }).click();
+    await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.goto(`/app/messages/${conversation}`);
 
     const history = page.getByRole("log", { name: "Message history" });
@@ -71,7 +83,17 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(section).toHaveCSS("background-color", "rgb(17, 29, 49)");
 
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.evaluate(() => localStorage.setItem("theme", "light"));
+    if (testInfo.project.name === "mobile-chrome") {
+      await page.getByRole("button", { name: "Show app navigation" }).click();
+      const navigation = page.getByRole("dialog", { name: "App navigation" });
+      await navigation.getByRole("button", { name: "Light", exact: true }).click();
+      await expect(navigation.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await navigation.getByRole("button", { name: "Hide app navigation" }).click();
+    } else {
+      await page.goto("/app/settings");
+      await page.getByRole("region", { name: "Appearance" }).getByRole("button", { name: "Light", exact: true }).click();
+      await page.goto(`/app/messages/${conversation}`);
+    }
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await expect(incomingText).toBeVisible();
