@@ -3227,7 +3227,7 @@ function MessageBubble({
         } ${
           mine
             ? "rounded-br-md bg-[#ddf7dc] text-[#163e30] ring-1 ring-[#b9e6bc] dark:bg-[#1e5649] dark:text-emerald-50 dark:ring-[#287b62]"
-            : "rounded-bl-md bg-white text-[#1e293b] ring-1 ring-[#e4e9ed] dark:bg-[#243248] dark:text-white dark:ring-white/10"
+            : "rounded-bl-md bg-[color:var(--px-surface)] text-[color:var(--px-text)] ring-1 ring-[color:var(--px-border)]"
         } ${highlighted ? "ring-4 ring-[color:var(--px-warning)]" : ""}`}
         style={
           swipeOffset > 0
@@ -3425,7 +3425,7 @@ function MessageBubble({
           </div>
         ) : null}
         <div
-          className={`mt-2 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-[#43725c] dark:text-emerald-200" : "text-[#64748b] dark:text-white/60"}`}
+          className={`mt-2 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-[#43725c] dark:text-emerald-200" : "text-[color:var(--px-text-muted)]"}`}
         >
           {message.editedAt ? <span>Edited</span> : null}
           <span>

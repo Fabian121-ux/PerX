@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Match next-themes: the selected app theme, not the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f3f6fb;
   --foreground: #10131a;

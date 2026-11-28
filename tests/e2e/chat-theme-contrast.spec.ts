@@ -1,0 +1,92 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import bcrypt from "bcryptjs";
+import { expect, test } from "@playwright/test";
+import { Pool } from "pg";
+import { enforceTestDatabaseIsolation } from "./utils/db-guard";
+
+test("chat bubbles follow the selected app theme even when the device theme disagrees", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  enforceTestDatabaseIsolation();
+  const db = new Pool({ connectionString: process.env.TEST_DATABASE_URL!, ssl: false });
+  const viewer = randomUUID();
+  const other = randomUUID();
+  const conversation = randomUUID();
+  const original = randomUUID();
+  const reply = randomUUID();
+  const password = randomBytes(24).toString("base64url");
+  const email = `chat-${viewer}@ptahx.test`;
+  const originalBody = "Original test message";
+  const replyBody = "Visible incoming reply";
+
+  try {
+    const hash = await bcrypt.hash(password, 10);
+    for (const [id, address, name] of [[viewer, email, "Chat Viewer"], [other, `chat-${other}@ptahx.test`, "Chat Partner"]]) {
+      await db.query(
+        `INSERT INTO "User"
+         (id, email, username, name, "passwordHash", "accountClassification",
+          "emailVerifiedAt", "verificationStatus", "onboardingDismissedAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, 'PUBLIC_BETA_USER', NOW(), 'VERIFIED', NOW(), NOW())`,
+        [id, address, `chat_${id.replaceAll("-", "").slice(0, 20)}`, name, hash],
+      );
+      await db.query(
+        `INSERT INTO "Profile" (id, "userId", headline, biography, location, "isDiscoverable", "updatedAt")
+         VALUES ($1, $2, 'Chat test', 'Isolated browser test account', 'Lagos', true, NOW())`,
+        [randomUUID(), id],
+      );
+    }
+    await db.query('INSERT INTO "Conversation" (id, "updatedAt") VALUES ($1, NOW())', [conversation]);
+    for (const user of [viewer, other]) {
+      await db.query('INSERT INTO "ConversationParticipant" (id, "conversationId", "userId", "lastReadAt") VALUES ($1, $2, $3, NOW())', [randomUUID(), conversation, user]);
+    }
+    await db.query('INSERT INTO "Message" (id, "conversationId", "senderId", body, "createdAt") VALUES ($1, $2, $3, $4, NOW() - INTERVAL \'1 minute\')', [original, conversation, viewer, originalBody]);
+    await db.query('INSERT INTO "Message" (id, "conversationId", "senderId", "replyToMessageId", body) VALUES ($1, $2, $3, $4, $5)', [reply, conversation, other, original, replyBody]);
+
+    if (testInfo.project.name === "mobile-chrome") {
+      await page.setViewportSize({ width: 320, height: 740 });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/sign-in");
+    await page.evaluate(() => localStorage.setItem("theme", "dark"));
+    await page.reload();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    await page.goto(`/app/messages/${conversation}`);
+
+    const history = page.getByRole("log", { name: "Message history" });
+    const incoming = history.locator(`[data-message-id="${reply}"] > div`);
+    const outgoing = history.locator(`[data-message-id="${original}"] > div`);
+    const incomingText = incoming.getByText(replyBody, { exact: true });
+    const quote = incoming.getByRole("button").filter({ hasText: originalBody });
+    const section = page.getByRole("region", { name: "Active conversation" });
+
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(incomingText).toBeVisible();
+    await expect(quote).toBeVisible();
+    await expect(incoming).toHaveCSS("background-color", "rgb(22, 34, 53)");
+    await expect(incomingText).toHaveCSS("color", "rgb(248, 250, 252)");
+    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(206, 215, 231)");
+    await expect(outgoing).toHaveCSS("background-color", "rgb(30, 86, 73)");
+    await expect(section).toHaveCSS("background-color", "rgb(17, 29, 49)");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.evaluate(() => localStorage.setItem("theme", "light"));
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+    await expect(incomingText).toBeVisible();
+    await expect(incoming).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(incomingText).toHaveCSS("color", "rgb(16, 19, 26)");
+    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(82, 97, 116)");
+    await expect(outgoing).toHaveCSS("background-color", "rgb(221, 247, 220)");
+    await expect(section).toHaveCSS("background-color", "rgb(247, 245, 240)");
+  } finally {
+    enforceTestDatabaseIsolation();
+    try {
+      await db.query('DELETE FROM "Conversation" WHERE id = $1', [conversation]);
+      await db.query('DELETE FROM "User" WHERE id IN ($1, $2)', [viewer, other]);
+    } finally {
+      await db.end();
+    }
+  }
+});
