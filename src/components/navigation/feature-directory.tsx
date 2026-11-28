@@ -11,6 +11,7 @@ import {
   getFeatureById,
   searchFeatures,
 } from "@/lib/navigation/feature-registry";
+import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { isNavigationItemActive } from "@/lib/navigation/navigation-state";
 
 export function FeatureDirectory({
@@ -114,6 +115,12 @@ export function FeatureDirectory({
                 />
               </Link>
             </Dialog.Close>
+
+            {!query.trim() && (
+              <div className="mt-4 rounded-2xl border border-[color:var(--px-border)] p-3 sm:p-4">
+                <AppearanceSelector />
+              </div>
+            )}
 
             <div className="relative mt-4">
               <Search
