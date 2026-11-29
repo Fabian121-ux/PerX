@@ -1,7 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { Menu, X } from "lucide-react";
+import { BookOpen, Menu, X } from "lucide-react";
 import Link from "next/link";
 
 import { AppearanceSelector } from "@/components/settings/appearance-selector";
@@ -125,6 +125,16 @@ export function SecondaryMenu({
             </div>
             <div className="mt-4 rounded-xl border border-[color:var(--px-border)] p-3">
               <AppearanceSelector />
+              <Dialog.Close asChild>
+                <button
+                  className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border border-[color:var(--px-border)] px-3 py-2 text-left text-sm font-semibold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+                  onClick={() => window.dispatchEvent(new Event("ptahx-open-guide"))}
+                  type="button"
+                >
+                  <BookOpen aria-hidden size={18} className="shrink-0 text-[color:var(--px-primary-ink)]" />
+                  Getting started guide
+                </button>
+              </Dialog.Close>
             </div>
           </nav>
 
