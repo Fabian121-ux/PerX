@@ -178,7 +178,7 @@ export function AppShell({
           userRoles={user.roles}
         />
       </div>
-      <ActivityBanners key={user.id} userId={user.id} />
+      <ActivityBanners key={`activity:${user.id}`} userId={user.id} />
       <WelcomeGuide key={user.id} showWelcome={!user.onboardingDismissedAt} accountCreatedAtMs={user.createdAt?.getTime() ?? null} />
     </SoftwareKeyboardProvider>
   );
