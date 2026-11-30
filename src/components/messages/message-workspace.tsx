@@ -251,7 +251,7 @@ export function MessageWorkspace({
     "connecting" | "live" | "reconnecting" | "fallback"
   >("connecting");
   const [liveConnectionVersion, setLiveConnectionVersion] = useState(0);
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [isOlderPending, startOlderTransition] = useTransition();
   const [isOlderConversationsPending, startOlderConversationsTransition] =
     useTransition();
@@ -838,6 +838,8 @@ export function MessageWorkspace({
     let active = true;
     let eventSource: EventSource | null = null;
     let fallbackTimer: number | null = null;
+    let readinessTimer: number | null = null;
+    let realtimeReady = false;
     let fallbackTicks = 0;
     let fallbackRunning = false;
     // Bumped whenever degraded mode is torn down. An in-flight probe or sync
@@ -890,6 +892,7 @@ export function MessageWorkspace({
       syncVersion += 1;
       conversationOpenRequestRef.current += 1;
       eventSource?.close();
+      if (readinessTimer !== null) window.clearTimeout(readinessTimer);
       stopFallback({ resetBackoff: true });
       setActivatedConversationId("");
       setMobileDetailOpen(false);
@@ -1057,8 +1060,22 @@ export function MessageWorkspace({
       eventSource = new EventSource(url);
       eventSource.addEventListener("open", () => {
         if (!active) return;
-        setLiveState("live");
+        realtimeReady = false;
+        if (readinessTimer !== null) window.clearTimeout(readinessTimer);
+        // A connected HTTP stream is not proof that the database subscription
+        // is healthy. Fall back if it never completes its initial handshake.
+        readinessTimer = window.setTimeout(() => {
+          readinessTimer = null;
+          if (active && !realtimeReady) startFallback();
+        }, 3_000);
+      });
+      eventSource.addEventListener("realtime-ready", () => {
+        if (!active) return;
+        realtimeReady = true;
+        if (readinessTimer !== null) window.clearTimeout(readinessTimer);
+        readinessTimer = null;
         stopFallback({ resetBackoff: true });
+        setLiveState("live");
       });
       eventSource.addEventListener("conversations", (event) => {
         if (!active) return;
@@ -1077,8 +1094,10 @@ export function MessageWorkspace({
             mutationCursorsRef.current[activeId] = messageEvent.lastEventId;
           }
           void reconcileConversationSnapshot(incoming);
-          stopFallback({ resetBackoff: true });
-          setLiveState("live");
+          if (realtimeReady) {
+            stopFallback({ resetBackoff: true });
+            setLiveState("live");
+          }
           window.dispatchEvent(new Event("ptahx-unread-refresh"));
         }
       });
@@ -1094,8 +1113,10 @@ export function MessageWorkspace({
         }
         if (!incoming) return;
         applyRealtimeMessage(incoming);
-        stopFallback({ resetBackoff: true });
-        setLiveState("live");
+        if (realtimeReady) {
+          stopFallback({ resetBackoff: true });
+          setLiveState("live");
+        }
       });
       eventSource.addEventListener("mutation-checkpoint", (event) => {
         if (!active || !activeId) return;
@@ -1106,6 +1127,7 @@ export function MessageWorkspace({
       });
       eventSource.addEventListener("stream-error", () => {
         if (!active) return;
+        realtimeReady = false;
         setLiveState("reconnecting");
         startFallback();
       });
@@ -1115,6 +1137,7 @@ export function MessageWorkspace({
       });
       eventSource.onerror = () => {
         if (!active) return;
+        realtimeReady = false;
         setLiveState("reconnecting");
         // A mutation cursor older than the server's retention window is
         // rejected with 400, which closes the stream permanently. Replaying it
@@ -1137,6 +1160,7 @@ export function MessageWorkspace({
       active = false;
       syncVersion += 1;
       eventSource?.close();
+      if (readinessTimer !== null) window.clearTimeout(readinessTimer);
       stopFallback({ resetBackoff: true });
     };
   }, [activeId, documentVisible, liveConnectionVersion]);
@@ -1862,12 +1886,13 @@ export function MessageWorkspace({
   };
 
   const stopTyping = useCallback((conversationId: string) => {
+    const wasTyping = typingLastSentAtRef.current !== 0;
     if (typingStopTimerRef.current !== null) {
       window.clearTimeout(typingStopTimerRef.current);
       typingStopTimerRef.current = null;
     }
     typingLastSentAtRef.current = 0;
-    void setConversationTypingAction(conversationId, false);
+    if (wasTyping) void setConversationTypingAction(conversationId, false);
   }, []);
 
   const updateTyping = useCallback((conversationId: string, value: string) => {
@@ -1897,18 +1922,21 @@ export function MessageWorkspace({
         window.clearTimeout(typingStopTimerRef.current);
         typingStopTimerRef.current = null;
       }
-      if (conversationId) void setConversationTypingAction(conversationId, false);
+      if (conversationId && typingLastSentAtRef.current !== 0) {
+        typingLastSentAtRef.current = 0;
+        void setConversationTypingAction(conversationId, false);
+      }
     };
   }, [activeConversation?.id]);
 
   const sendMessage = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!draft.trim() || !activeConversation || isPending) return;
+    if (!draft.trim() || !activeConversation) return;
     // Sending marks the thread active, so a degraded session reconciles at the
     // responsive interval instead of the backed-off one.
     markInteraction();
-    stopTyping(activeConversation.id);
     if (isDealComposerTrigger(draft) && !isComposingRef.current) {
+      stopTyping(activeConversation.id);
       setDealRoomOpen(true);
       const conversationId = activeConversation.id;
       setDrafts((current) => ({ ...current, [conversationId]: "" }));
@@ -1928,6 +1956,7 @@ export function MessageWorkspace({
     persistDraft(draftStorageKey, conversationId, "");
     setReplyTarget(null);
     dispatchMessage({ body, conversationId, replyPreview: localReply });
+    stopTyping(conversationId);
   };
 
   /**
@@ -2097,7 +2126,6 @@ export function MessageWorkspace({
   };
 
   const retryFailedMessage = (message: WorkspaceMessage) => {
-    if (isPending) return;
     setSendError("");
     dispatchMessage({
       body: message.body,
@@ -2949,14 +2977,10 @@ export function MessageWorkspace({
                 <button
                   aria-label="Send message"
                   className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#07866c] text-white transition hover:bg-[#056650] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-                  disabled={!draft.trim() || isPending}
+                  disabled={!draft.trim()}
                   type="submit"
                 >
-                  {isPending ? (
-                    <Loader2 className="animate-spin" size={18} />
-                  ) : (
-                    <Send size={18} />
-                  )}
+                  <Send size={18} />
                 </button>
               </div>
               <p className="hidden px-1 text-[10px] font-semibold text-[color:var(--px-text-muted)] sm:block">
