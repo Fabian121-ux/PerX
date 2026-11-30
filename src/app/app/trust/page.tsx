@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/ui/button";
 import { AppSection } from "@/components/app-section";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
@@ -45,6 +46,7 @@ export default async function TrustDashboardPage() {
 
   return (
     <AppSection
+      actions={<ButtonLink href="/app/reviews" variant="secondary">Manage reviews</ButtonLink>}
       title="Trust Dashboard"
       description="Your reputation is built on successful agreements, verified information, and community feedback."
     >
