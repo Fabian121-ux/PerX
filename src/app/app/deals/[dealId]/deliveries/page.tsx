@@ -1,26 +1,32 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AppSection } from "@/components/app-section";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { DealSubmitButton } from "@/components/deals/deal-submit-button";
+import { FormNotice } from "@/components/ui/form-notice";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { approveDeliveryAction, submitDeliveryAction } from "@/features/deals/actions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDealForUser } from "@/lib/data/app";
+import { hasCapability } from "@/lib/permissions/capabilities";
 
-export default async function DeliveriesPage({ params }: { params: Promise<{ dealId: string }> }) {
+export default async function DeliveriesPage({ params, searchParams }: { params: Promise<{ dealId: string }>; searchParams?: Promise<{ error?: string }> }) {
   const { dealId } = await params;
   const user = await getCurrentUser();
-  const deal = await getDealForUser(dealId, user!.id);
+  if (!user) redirect("/sign-in");
+  const { error } = (await searchParams) ?? {};
+  const deal = await getDealForUser(dealId, user.id);
   if (!deal) notFound();
   const participant = deal.participants.find(
-    (entry: { userId: string }) => entry.userId === user!.id,
+    (entry: { userId: string }) => entry.userId === user.id,
   );
   const participantRole = participant?.role.toLocaleLowerCase();
-  const canSubmit = ["freelancer", "provider", "seller"].includes(
+  const canTransition = hasCapability(user.roles, "deal:transition:participant");
+  const canSubmit = canTransition && ["freelancer", "provider", "seller"].includes(
     participantRole ?? "",
   );
-  const canApprove = ["client", "buyer"].includes(participantRole ?? "");
+  const canApprove = canTransition && ["client", "buyer"].includes(participantRole ?? "");
   const activeMilestones = deal.milestones.filter(
     (milestone: { status: string }) => milestone.status === "IN_PROGRESS",
   );
@@ -28,8 +34,14 @@ export default async function DeliveriesPage({ params }: { params: Promise<{ dea
     (milestone: { status: string }) => milestone.status === "SUBMITTED",
   );
 
+  const deliveries = (deal.deliveries ?? []) as { id: string; milestoneId: string | null; title: string; notes: string; status: string; createdAt: Date }[];
+  const awaitingReview = deliveries.filter((item) => item.milestoneId === submittedMilestone?.id && item.status === "SUBMITTED");
+  const reviewDelivery = awaitingReview.length === 1 ? awaitingReview[0] : undefined;
+
   return (
     <AppSection description="Authorized providers submit milestone work and clients record review decisions. Payment is not active for provider-disabled Deals." title="Deliveries">
+      <div className="mb-4 flex flex-wrap gap-2"><ButtonLink variant="secondary" href={`/app/deals/${deal.id}`}>Back to agreement</ButtonLink></div>
+      {error ? <FormNotice className="mb-4" tone="warning">{error === "check-delivery-fields" ? "Check the delivery fields and try again." : "That action is not available for the current agreement state. Review the latest details below."}</FormNotice> : null}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold text-[color:var(--px-text)]">Submit delivery</h2>
@@ -51,7 +63,7 @@ export default async function DeliveriesPage({ params }: { params: Promise<{ dea
               <Field label="Notes">
                 <Textarea maxLength={2000} name="notes" required />
               </Field>
-              <Button type="submit">Submit delivery</Button>
+              <DealSubmitButton label="Submit delivery" pendingLabel="Submitting…" />
             </form>
           ) : (
             <p className="mt-4 rounded-xl bg-[color:var(--px-muted)] p-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
@@ -64,13 +76,18 @@ export default async function DeliveriesPage({ params }: { params: Promise<{ dea
         <Card>
           <h2 className="font-semibold text-[color:var(--px-text)]">Approval</h2>
           <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">Approval records a review decision against the submitted milestone. It does not claim that funds were collected, held, or released.</p>
-          {canApprove && deal.status === "SUBMITTED" && submittedMilestone ? (
+          {reviewDelivery ? (
+            <article className="mt-4 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-4">
+              <p className="text-xs font-semibold text-[color:var(--px-text-muted)]">Submitted work · {submittedMilestone?.title}</p>
+              <h3 className="mt-2 break-words font-bold text-[color:var(--px-text)]">{reviewDelivery.title}</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)]">{reviewDelivery.notes}</p>
+            </article>
+          ) : deal.status === "SUBMITTED" ? <FormNotice className="mt-4" tone="warning">The submitted delivery record could not be identified. Approval is unavailable until the record is resolved.</FormNotice> : null}
+          {canApprove && deal.status === "SUBMITTED" && submittedMilestone && reviewDelivery ? (
             <form action={approveDeliveryAction} className="mt-4">
               <input name="dealId" type="hidden" value={deal.id} />
               <input name="milestoneId" type="hidden" value={submittedMilestone.id} />
-              <Button type="submit" variant="secondary">
-                Approve submitted milestone
-              </Button>
+              <DealSubmitButton label="Approve submitted milestone" pendingLabel="Recording approval…" />
             </form>
           ) : (
             <p className="mt-4 rounded-xl bg-[color:var(--px-muted)] p-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
@@ -81,6 +98,10 @@ export default async function DeliveriesPage({ params }: { params: Promise<{ dea
           )}
         </Card>
       </div>
+      <Card className="mt-5">
+        <h2 className="font-semibold text-[color:var(--px-text)]">Delivery history</h2>
+        {deliveries.length ? <ul className="mt-3 grid gap-3">{[...deliveries].sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((item) => <li className="rounded-xl border border-[color:var(--px-border)] p-3" key={item.id}><p className="break-words font-semibold text-[color:var(--px-text)]">{item.title}</p><p className="mt-1 text-xs text-[color:var(--px-text-muted)]">{item.status.replaceAll("_", " ").toLowerCase()}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-[color:var(--px-text)]">{item.notes}</p></li>)}</ul> : <p className="mt-3 text-sm text-[color:var(--px-text-muted)]">No deliveries recorded yet.</p>}
+      </Card>
     </AppSection>
   );
 }
