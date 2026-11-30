@@ -20,6 +20,7 @@ import { getMessageSnapshot } from "@/lib/messages/snapshot";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const streamLifetimeMs = 240_000;
 const keepAliveIntervalMs = 15_000;
 const accessValidationIntervalMs = 30_000;
 const reconciliationIntervalMs = 60_000;
@@ -79,6 +80,8 @@ export async function GET(request: Request) {
       let closed = false;
       let realtime: ConversationRealtimeSubscription | null = null;
       let realtimeGeneration = 0;
+      let realtimeHealthy = false;
+      let rollover: ReturnType<typeof setTimeout> | null = null;
       let realtimeStart: Promise<void> | null = null;
       let realtimeRetryMs = realtimeRetryInitialMs;
       let realtimeRetry: ReturnType<typeof setTimeout> | null = null;
@@ -111,6 +114,8 @@ export async function GET(request: Request) {
       const close = () => {
         if (closed) return;
         closed = true;
+        if (rollover) clearTimeout(rollover);
+        request.signal.removeEventListener("abort", close);
         if (realtimeRetry) clearTimeout(realtimeRetry);
         if (keepAlive) clearInterval(keepAlive);
         if (accessValidation) clearInterval(accessValidation);
@@ -195,6 +200,7 @@ export async function GET(request: Request) {
             );
           }
           if (mutationPage?.hasMore) pendingReconciliation = true;
+          if (realtimeHealthy) sendEvent("realtime-ready", {});
         } catch {
           sendEvent("stream-error", {
             message: "Message updates are reconnecting.",
@@ -295,10 +301,12 @@ export async function GET(request: Request) {
           onStatus: (status) => {
             if (closed || generation !== realtimeGeneration) return;
             if (status === "subscribed") {
+              realtimeHealthy = true;
               realtimeRetryMs = realtimeRetryInitialMs;
               void sendReconciliation(true);
               return;
             }
+            realtimeHealthy = false;
             realtimeGeneration += 1;
             if (realtime === subscription) realtime = null;
             sendEvent("stream-error", {
@@ -319,6 +327,7 @@ export async function GET(request: Request) {
           })
           .catch(() => {
             if (closed || generation !== realtimeGeneration) return;
+            realtimeHealthy = false;
             realtimeGeneration += 1;
             sendEvent("stream-error", {
               message: "Message updates are reconnecting.",
@@ -330,6 +339,7 @@ export async function GET(request: Request) {
           });
       };
       const restartRealtime = async () => {
+        realtimeHealthy = false;
         realtimeGeneration += 1;
         const current = realtime;
         realtime = null;
@@ -365,7 +375,11 @@ export async function GET(request: Request) {
         () => void sendReconciliation(true),
         reconciliationIntervalMs,
       );
+      // Recycle before the observed five-minute platform timeout; native SSE
+      // reconnect retains Last-Event-ID and reconciles any missed changes.
+      rollover = setTimeout(close, streamLifetimeMs);
       request.signal.addEventListener("abort", close, { once: true });
+      if (request.signal.aborted) close();
     },
     cancel() {
       closeStream();
