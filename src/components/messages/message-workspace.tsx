@@ -398,12 +398,12 @@ export function MessageWorkspace({
     const node = listRef.current;
     if (!node) return;
     const saved = Number(
-      window.sessionStorage.getItem(listScrollStorageKey) ?? 0,
+      readChatStorage(listScrollStorageKey) ?? 0,
     );
     if (saved > 0) node.scrollTop = saved;
 
     const save = () =>
-      window.sessionStorage.setItem(
+      writeChatStorage(
         listScrollStorageKey,
         String(node.scrollTop),
       );
@@ -415,7 +415,7 @@ export function MessageWorkspace({
     let restoredDrafts: Record<string, string> = {};
     try {
       const storedDrafts = JSON.parse(
-        window.sessionStorage.getItem(draftStorageKey) ?? "{}",
+        readChatStorage(draftStorageKey) ?? "{}",
       ) as Record<string, unknown>;
       restoredDrafts = Object.fromEntries(
         Object.entries(storedDrafts).filter(
@@ -424,11 +424,11 @@ export function MessageWorkspace({
         ),
       );
     } catch {
-      window.sessionStorage.removeItem(draftStorageKey);
+      writeChatStorage(draftStorageKey, "{}");
     }
     const restoredQuery =
-      window.sessionStorage.getItem(queryStorageKey)?.slice(0, 120) ?? "";
-    const restoredFilter = window.sessionStorage.getItem(filterStorageKey);
+      readChatStorage(queryStorageKey)?.slice(0, 120) ?? "";
+    const restoredFilter = readChatStorage(filterStorageKey);
     let active = true;
     window.queueMicrotask(() => {
       if (!active) return;
@@ -461,10 +461,24 @@ export function MessageWorkspace({
   useEffect(() => {
     const updateVisibility = () =>
       setDocumentVisible(document.visibilityState === "visible");
+    const resume = () => {
+      updateVisibility();
+      if (document.visibilityState === "visible") {
+        setLiveConnectionVersion((version) => version + 1);
+      }
+    };
+    const restorePage = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
     updateVisibility();
     document.addEventListener("visibilitychange", updateVisibility);
-    return () =>
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", restorePage);
+    };
   }, []);
 
   useEffect(() => () => conversationAuthorizationAbortRef.current?.abort(), []);
@@ -857,6 +871,7 @@ export function MessageWorkspace({
     let unavailableHandled = false;
     let syncInFlight = false;
     let syncVersion = 0;
+    let freshHistoryId: string | null = null;
     /**
      * Stops degraded polling.
      *
@@ -922,6 +937,15 @@ export function MessageWorkspace({
         // Private conversation state remains cleared when access cannot be recovered.
       }
     };
+    const replaceExpiredHistory = (incoming: NonNullable<ReturnType<typeof parseConversationStreamEnvelope>>) => {
+      const id = freshHistoryId;
+      if (!id) return;
+      const fresh = incoming.conversations.find((item) => item.id === id && item.historyLoaded === true);
+      if (!fresh) return;
+      freshHistoryId = null;
+      setSyncedConversations((current) => current.map((item) => item.id === id ? fresh : item));
+      setReplyTarget(null);
+    };
     const sync = async () => {
       if (syncInFlight) return;
       syncInFlight = true;
@@ -933,15 +957,19 @@ export function MessageWorkspace({
           const mutationCursor = mutationCursorsRef.current[activeId];
           if (mutationCursor) params.set("mutationCursor", mutationCursor);
         }
-        const response = await fetch(
+        let response = await fetch(
           `/api/messages/sync${params.size ? `?${params}` : ""}`,
           { cache: "no-store" },
         );
         if (!active || requestVersion !== syncVersion) return;
-        if (response.status === 400 && activeId) {
+        if (response.status === 400 && activeId && params.has("mutationCursor")) {
+          // A stale cursor is not loss of access. Get a fresh authorized
+          // snapshot and discard potentially stale older message history.
           delete mutationCursorsRef.current[activeId];
-          void recoverAuthorizedList();
-          return;
+          freshHistoryId = activeId;
+          params.delete("mutationCursor");
+          response = await fetch(`/api/messages/sync?${params}`, { cache: "no-store" });
+          if (!active || requestVersion !== syncVersion) return;
         }
         if ([401, 403, 404].includes(response.status)) {
           void recoverAuthorizedList();
@@ -953,6 +981,7 @@ export function MessageWorkspace({
           if (activeId && incoming.mutationCursor) {
             mutationCursorsRef.current[activeId] = incoming.mutationCursor;
           }
+          replaceExpiredHistory(incoming);
           await reconcileConversationSnapshot(incoming);
         }
       } catch {
@@ -1092,6 +1121,7 @@ export function MessageWorkspace({
           if (activeId && messageEvent.lastEventId) {
             mutationCursorsRef.current[activeId] = messageEvent.lastEventId;
           }
+          replaceExpiredHistory(incoming);
           void reconcileConversationSnapshot(incoming);
           if (realtimeReady) {
             stopFallback({ resetBackoff: true });
@@ -1147,8 +1177,13 @@ export function MessageWorkspace({
           eventSource?.readyState === EventSource.CLOSED &&
           mutationCursorsRef.current[activeId]
         ) {
+          // Keep this transport generation alive while the fallback obtains
+          // a fresh authorized snapshot, then reopen the SSE connection.
+          freshHistoryId = activeId;
           delete mutationCursorsRef.current[activeId];
-          setLiveConnectionVersion((version) => version + 1);
+          void sync().finally(() => {
+            if (active) setLiveConnectionVersion((version) => version + 1);
+          });
           return;
         }
         startFallback();
@@ -2393,7 +2428,7 @@ export function MessageWorkspace({
               className="min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-white/85"
               onChange={(event) => {
                 setConversationQuery(event.target.value);
-                window.sessionStorage.setItem(
+                writeChatStorage(
                   queryStorageKey,
                   event.target.value,
                 );
@@ -2419,7 +2454,7 @@ export function MessageWorkspace({
                 key={filter}
                 onClick={() => {
                   setConversationFilter(filter);
-                  window.sessionStorage.setItem(filterStorageKey, filter);
+                  writeChatStorage(filterStorageKey, filter);
                 }}
                 type="button"
               >
@@ -4149,23 +4184,30 @@ function autoResize(event: FormEvent<HTMLTextAreaElement>) {
   target.style.overflowY = target.scrollHeight > 160 ? "auto" : "hidden";
 }
 
-function persistDraft(
-  storageKey: string,
-  conversationId: string,
-  draft: string,
-) {
+function readChatStorage(key: string) {
   try {
-    const stored = JSON.parse(
-      window.sessionStorage.getItem(storageKey) ?? "{}",
-    ) as Record<string, unknown>;
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeChatStorage(key: string, value: string) {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage can be disabled or full. Keep the in-memory chat usable.
+  }
+}
+
+function persistDraft(storageKey: string, conversationId: string, draft: string) {
+  try {
+    const stored = JSON.parse(readChatStorage(storageKey) ?? "{}") as Record<string, unknown>;
     if (draft) stored[conversationId] = draft;
     else delete stored[conversationId];
-    window.sessionStorage.setItem(storageKey, JSON.stringify(stored));
+    writeChatStorage(storageKey, JSON.stringify(stored));
   } catch {
-    window.sessionStorage.setItem(
-      storageKey,
-      draft ? JSON.stringify({ [conversationId]: draft }) : "{}",
-    );
+    writeChatStorage(storageKey, draft ? JSON.stringify({ [conversationId]: draft }) : "{}");
   }
 }
 
