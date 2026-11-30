@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { dismissOnboardingChecklistAction } from "@/features/onboarding/actions";
+import { canShowFloatingGuide, getGuideIntroRemainingMs } from "@/lib/onboarding/guide-visibility";
 
 const STEPS = [
   {
@@ -156,7 +157,9 @@ function getSmartPageInfo(pathname: string, pageText: string, pageTitle: string)
   };
 }
 
-export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
+const serverIntroSnapshot = () => false;
+
+export function WelcomeGuide({ showWelcome, accountCreatedAtMs }: { showWelcome: boolean; accountCreatedAtMs: number | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const dismissedRef = useRef(!showWelcome);
@@ -166,11 +169,27 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
   const [overridePath, setOverridePath] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [pending, startTransition] = useTransition();
+  const introSnapshot = useCallback(() => getGuideIntroRemainingMs(accountCreatedAtMs, Date.now()) > 0, [accountCreatedAtMs]);
+  const subscribeToExpiry = useCallback((notify: () => void) => {
+    const remaining = getGuideIntroRemainingMs(accountCreatedAtMs, Date.now());
+    const timeout = remaining > 0 ? window.setTimeout(notify, remaining) : undefined;
+    window.addEventListener("focus", notify);
+    document.addEventListener("visibilitychange", notify);
+    return () => {
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      window.removeEventListener("focus", notify);
+      document.removeEventListener("visibilitychange", notify);
+    };
+  }, [accountCreatedAtMs]);
+  const withinIntro = useSyncExternalStore(subscribeToExpiry, introSnapshot, serverIntroSnapshot);
+  const welcomeVisible = welcomeOpen && withinIntro;
+  const floatingVisible = canShowFloatingGuide(pathname, withinIntro);
 
 
   const [pageText, setPageText] = useState("");
   const [pageTitle, setPageTitle] = useState("");
   useEffect(() => {
+    if (!guideOpen) return;
     const readPage = () => {
       const main = document.querySelector("main") ?? document.body;
       const heading = main.querySelector("h1")?.textContent?.trim() || "";
@@ -183,7 +202,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
     const observer = new MutationObserver(readPage);
     observer.observe(main, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
-  }, [pathname]);
+  }, [pathname, guideOpen]);
   const smartPage = getSmartPageInfo(pathname, pageText, pageTitle);
   // Deep workspaces and the Tracking Centre need route-specific guidance;
   // the generic sidebar step must not shadow their more useful instructions.
@@ -249,6 +268,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
 
   useEffect(() => {
     const handleOpenGuide = () => {
+      setWelcomeOpen(false);
       setCollapsed(false);
       setGuideOpen(true);
       setOverridePath(pathname);
@@ -289,7 +309,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
   return (
     <>
       <Dialog.Root
-        open={welcomeOpen}
+        open={welcomeVisible}
         onOpenChange={(open) => {
           if (!open) closeWelcome();
         }}
@@ -371,10 +391,10 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      {!welcomeOpen && collapsed ? (
+      {!welcomeVisible && floatingVisible && collapsed ? (
         <button
           aria-label="Expand the getting started guide"
-          className="fixed bottom-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom)+1rem)] right-0 z-[56] grid size-11 place-items-center rounded-l-xl border border-r-0 border-[color:var(--px-border)] bg-[color:var(--px-surface)] text-[color:var(--px-primary-ink)] shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] lg:bottom-6"
+          className="ptahx-guide-launcher fixed bottom-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom)+1rem)] right-0 z-[56] grid size-11 place-items-center rounded-l-xl border border-r-0 border-[color:var(--px-border)] bg-[color:var(--px-surface)] text-[color:var(--px-primary-ink)] shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] lg:bottom-6"
           onClick={expandGuide}
           title="Show guide"
           type="button"
@@ -383,7 +403,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
         </button>
       ) : null}
 
-      {!welcomeOpen && !collapsed && !guideOpen ? (
+      {!welcomeVisible && floatingVisible && !collapsed && !guideOpen ? (
         <button
           aria-label="Open the PtahX getting started guide"
           className="ptahx-guide-launcher fixed bottom-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom)+1rem)] right-4 z-[55] inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-4 py-3 text-sm font-bold text-[color:var(--px-text)] shadow-xl transition hover:-translate-y-0.5 hover:border-[color:var(--px-focus)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] lg:bottom-6 lg:right-6"
@@ -395,7 +415,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
         </button>
       ) : null}
 
-      {!welcomeOpen && !collapsed && guideOpen ? (
+      {!welcomeVisible && !collapsed && guideOpen ? (
         <section
           aria-label="PtahX getting started guide"
           aria-live="polite"
@@ -406,7 +426,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
               {knownPage ? `Page guide · ${activeStepIndex + 1} of ${STEPS.length}` : "Page guide · This page"}
             </p>
             <button
-              aria-label="Tuck guide into corner"
+              aria-label="Close getting started guide"
               title="Hide guide"
               className="grid size-10 shrink-0 place-items-center rounded-lg text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-surface-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
               onClick={closeGuide}

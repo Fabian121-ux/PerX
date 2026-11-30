@@ -1,6 +1,7 @@
 import { AppSection } from "@/components/app-section";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { GuideShortcut } from "@/components/onboarding/guide-shortcut";
 import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 
@@ -12,6 +13,9 @@ export default async function SettingsPage() {
     >
       <Card>
         <AppearanceSelector />
+        <div className="mt-4 border-t border-[color:var(--px-border)] pt-4">
+          <GuideShortcut />
+        </div>
       </Card>
       <Card>
         <h2 className="font-semibold text-[color:var(--px-text)]">Security</h2>

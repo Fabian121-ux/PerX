@@ -51,15 +51,43 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    const floatingGuide = page.getByRole("button", { name: "Open the PtahX getting started guide", exact: true });
+    const collapsedGuide = page.getByRole("button", { name: "Expand the getting started guide", exact: true });
+    const guide = page.getByRole("region", { name: "PtahX getting started guide" });
+    await expect(floatingGuide).toBeVisible();
+    await floatingGuide.click();
+    await expect(guide).toBeVisible();
+    await guide.getByRole("button", { name: "Close getting started guide" }).click();
+    await expect(collapsedGuide).toBeVisible();
+    await page.goto("/app/messages");
+    await expect(floatingGuide).toHaveCount(0);
+    await expect(collapsedGuide).toHaveCount(0);
+    // Existing accounts have no automatic launcher, even on a fresh visit.
+    await db.query(`UPDATE "User" SET "createdAt" = NOW() - INTERVAL '4 days' WHERE id = $1`, [viewer]);
+    await page.goto("/app");
+    await expect(floatingGuide).toHaveCount(0);
+    await expect(collapsedGuide).toHaveCount(0);
+
     if (testInfo.project.name === "mobile-chrome") {
       await page.getByRole("button", { name: "Open secondary menu" }).click();
       const menu = page.getByRole("dialog", { name: "More from PtahX" });
       await expect(menu.getByRole("region", { name: "Appearance" })).toBeVisible();
+      await menu.getByRole("button", { name: "Getting started guide", exact: true }).click();
+      await expect(guide).toBeVisible();
+      await guide.getByRole("button", { name: "Close getting started guide" }).click();
+      await expect(collapsedGuide).toHaveCount(0);
+      await page.getByRole("button", { name: "Open secondary menu" }).click();
       await menu.getByRole("link", { name: "Settings", exact: true }).click();
     } else {
       await page.goto("/app/settings");
     }
     await expect(page).toHaveURL(/\/app\/settings$/);
+    const settingsGuide = page.getByRole("main").getByRole("button", { name: "Getting started guide", exact: true });
+    await settingsGuide.click();
+    await expect(guide).toBeVisible();
+    await guide.getByRole("button", { name: "Close getting started guide" }).click();
+    await expect(floatingGuide).toHaveCount(0);
+    await expect(collapsedGuide).toHaveCount(0);
     const appearance = page.getByRole("region", { name: "Appearance" });
     await appearance.getByRole("button", { name: "Dark", exact: true }).click();
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
