@@ -10,13 +10,17 @@ import { ACTIVITY_POLL_MS, collectNewActivity, isCurrentActivityDestination, typ
 
 export function ActivityBanners({ userId }: { userId: string }) {
   const enabled = useActivityBannersEnabled();
+  return enabled ? <ActivityBannerFeed key={userId} userId={userId} /> : null;
+}
+
+function ActivityBannerFeed({ userId }: { userId: string }) {
   const pathname = usePathname();
   const pathRef = useRef(pathname);
   const [queue, setQueue] = useState<ActivityBanner[]>([]);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => { pathRef.current = pathname; }, [pathname]);
   useEffect(() => {
-    if (!enabled) return;
     let stopped = false;
     let inFlight = false;
     let notificationSeen: Set<string> | null = null;
@@ -62,17 +66,23 @@ export function ActivityBanners({ userId }: { userId: string }) {
       window.removeEventListener("online", onResume);
       document.removeEventListener("visibilitychange", onResume);
     };
-  }, [enabled, userId]);
+  }, [userId]);
 
-  const visibleQueue = enabled ? queue.filter((item) => !isCurrentActivityDestination(pathname, item.href)) : [];
+  const visibleQueue = queue.filter((item) => !isCurrentActivityDestination(pathname, item.href));
   const current = visibleQueue[0];
-  const dismiss = (id: string) => setQueue((old) => old.filter((item) => item.id !== id));
+  const currentId = current?.id;
+  useEffect(() => {
+    if (!currentId || paused) return;
+    const timeout = window.setTimeout(() => setQueue((old) => old.filter((item) => item.id !== currentId)), 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [currentId, paused]);
+  const dismiss = (id: string) => { setPaused(false); setQueue((old) => old.filter((item) => item.id !== id)); };
   // Never obscure the modal guide (z120), account menus, or chat composer.
   const Icon = current?.kind === "message" ? MessageSquare : current?.kind === "post" ? Newspaper : Bell;
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.25rem)] z-40 sm:inset-x-auto sm:right-5 sm:top-20 sm:w-96">
       <div aria-live="polite" aria-atomic="true" className="sr-only">{current ? `${current.title}. ${current.body}` : ""}</div>
-      {current ? <div key={current.id} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
+      {current ? <div key={current.id} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"><Icon size={20} aria-hidden /></span>
           <div className="min-w-0 flex-1">
@@ -84,7 +94,7 @@ export function ActivityBanners({ userId }: { userId: string }) {
         </div>
         <div className="mt-2 flex justify-end gap-2">
           <Link href="/app/notifications" prefetch={false} onClick={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-hover)]">All notifications</Link>
-          {current.notificationId ? <NotificationActionLink notificationId={current.notificationId} href={current.href} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">Open</NotificationActionLink> : <Link prefetch={false} href={current.href} onClick={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">View post</Link>}
+          {current.notificationId ? <NotificationActionLink notificationId={current.notificationId} href={current.href} onOpen={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">Open</NotificationActionLink> : <Link prefetch={false} href={current.href} onClick={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">View post</Link>}
         </div>
       </div> : null}
     </div>
