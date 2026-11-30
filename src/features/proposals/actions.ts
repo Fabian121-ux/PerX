@@ -268,6 +268,14 @@ export async function submitConversationProposalAction(input: {
               "Make a Deal is available only for an active opportunity conversation.",
           };
         }
+        // The pair/account locks above serialize direct and conversation submissions.
+        const existingOpportunityProposal = await tx.proposal.findFirst({
+          where: { opportunityId: opportunity.id, senderId: user.id, status: { in: ["DRAFT", "SENT", "COUNTERED", "ACCEPTED"] } },
+          select: { id: true },
+        });
+        if (existingOpportunityProposal) {
+          return { error: "You already have an active proposal for this opportunity.", existingProposalHref: "/app/proposals/sent" };
+        }
         if (conversation.proposals.some((proposal) => proposal.deal)) {
           return { error: "This conversation already has a Deal." };
         }
