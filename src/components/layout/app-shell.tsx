@@ -177,7 +177,7 @@ export function AppShell({
           userRoles={user.roles}
         />
       </div>
-      <WelcomeGuide showWelcome={!user.onboardingDismissedAt} />
+      <WelcomeGuide key={user.id} showWelcome={!user.onboardingDismissedAt} accountCreatedAtMs={user.createdAt?.getTime() ?? null} />
     </SoftwareKeyboardProvider>
   );
 }
