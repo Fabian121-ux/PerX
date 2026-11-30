@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   getDiscoverableNetworkTargetWhere,
   getEligibleNetworkUserWhere,
+  getExistingNetworkTargetWhere,
   isDiscoverableNetworkTarget,
   isEligibleNetworkAccount,
   type NetworkAccountSnapshot,
@@ -79,6 +80,19 @@ describe("network account eligibility", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("keeps existing relationships distinct from public discovery and retains account and block checks", () => {
+    const existing = getExistingNetworkTargetWhere("viewer-1");
+    expect(existing).not.toHaveProperty("profile");
+    expect(existing).toMatchObject({
+      id: { not: "viewer-1" },
+      isActive: true,
+      verificationStatus: "VERIFIED",
+      blocksMade: { none: { blockedUserId: "viewer-1" } },
+      blocksReceived: { none: { blockerUserId: "viewer-1" } },
+    });
+    expect(getDiscoverableNetworkTargetWhere("viewer-1")).toHaveProperty("profile.is.isDiscoverable", true);
   });
 
   it("requires email and account verification in Prisma eligibility filters", () => {
