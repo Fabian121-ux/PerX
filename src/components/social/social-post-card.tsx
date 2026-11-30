@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/feed/share-button";
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
-import { HandHeart, Lightbulb, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
+import { ChevronDown, HandHeart, Lightbulb, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
 import { setPostReactionAction } from "@/features/social/actions";
 import {
   reactionKinds,
@@ -24,9 +23,9 @@ const reactionIcons = {
   INSIGHTFUL: Lightbulb,
 } satisfies Record<ReactionKind, typeof ThumbsUp>;
 
-function ReactionIcon({ kind }: { kind: ReactionKind }) {
+function ReactionIcon({ kind, active = false }: { kind: ReactionKind; active?: boolean }) {
   const Icon = reactionIcons[kind];
-  return <Icon aria-hidden="true" size={21} strokeWidth={2.25} />;
+  return <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.75 : 2} fill={active && kind === "LIKE" ? "currentColor" : "none"} />;
 }
 
 export function SocialPostCard({
@@ -134,19 +133,14 @@ export function SocialPostCard({
         {authenticated ? (
           <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted} />
         ) : (
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            {reactionKinds.map((kind) => (
-              <Link
-                key={kind}
-                className="inline-flex min-h-12 min-w-0 w-full items-center justify-center rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-2 text-[color:var(--px-text)] shadow-sm transition motion-safe:hover:-translate-y-0.5 hover:border-[color:var(--px-primary)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] motion-reduce:transform-none"
-                aria-label={reactionLabels[kind]}
-                title={reactionLabels[kind]}
-                href={socialSignInPath(post.id)}
-              >
-                <ReactionIcon kind={kind} />
-              </Link>
-            ))}
-          </div>
+          <Link
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+            aria-label="Sign in to react"
+            href={socialSignInPath(post.id)}
+          >
+            <ReactionIcon kind="LIKE" />
+            Sign in to react
+          </Link>
         )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[color:var(--px-border)] pt-2">
           <Link
@@ -172,45 +166,68 @@ function ReactionControls({
   currentReaction: ReactionKind | null;
   onCommitted: (next: ReactionKind | null) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [state, submit, pending] = useActionState(async (previous: SocialFormState, form: FormData) => {
     const result = await setPostReactionAction(previous, form);
-    // Update the visible reaction only after the server confirms the write.
+    // The selected icon and count reflect only a confirmed database write.
     if (result.status === "success") {
       const kind = form.get("kind");
       onCommitted(kind === "" ? null : kind as ReactionKind);
+      setExpanded(false);
     }
     return result;
   }, { status: "idle" });
-  const router = useRouter();
-  useEffect(() => {
-    if (state.status === "success") router.refresh();
-  }, [state, router]);
+  const primary = currentReaction ?? "LIKE";
+
+  function reactionButton(kind: ReactionKind) {
+    const selected = currentReaction === kind;
+    return (
+      <button
+        className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${
+          selected
+            ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
+            : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"
+        }`}
+        key={kind}
+        name="kind"
+        type="submit"
+        value={selected ? "" : kind}
+        aria-pressed={selected}
+        aria-label={reactionLabels[kind]}
+        title={selected ? `Remove ${reactionLabels[kind]} reaction` : reactionLabels[kind]}
+        disabled={pending}
+      >
+        <ReactionIcon kind={kind} active={selected} />
+        {reactionLabels[kind]}
+      </button>
+    );
+  }
+
   return (
-    <form action={submit}>
+    <form action={submit} aria-busy={pending}>
       <input type="hidden" name="postId" value={post.id} />
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-        {reactionKinds.map((kind) => (
-          <button
-            className={`inline-flex min-h-12 min-w-0 w-full items-center justify-center rounded-xl border p-2 shadow-sm transition motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none ${
-              currentReaction === kind
-                ? "border-[color:var(--px-primary)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)] ring-1 ring-inset ring-[color:var(--px-primary)]"
-                : "border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] text-[color:var(--px-text)] hover:border-[color:var(--px-primary)] hover:bg-[color:var(--px-primary-soft)]"
-            }`}
-            key={kind}
-            name="kind"
-            type="submit"
-            value={currentReaction === kind ? "" : kind}
-            aria-pressed={currentReaction === kind}
-            aria-label={reactionLabels[kind]}
-            title={reactionLabels[kind]}
-            disabled={pending}
-          >
-            <ReactionIcon kind={kind} />
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-1">
+        {reactionButton(primary)}
+        <button
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60"
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={`reaction-options-${post.id}`}
+          disabled={pending}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          More reactions
+          <ChevronDown aria-hidden size={14} className={expanded ? "rotate-180" : ""} />
+        </button>
+        {pending ? <span role="status" className="text-xs text-[color:var(--px-text-muted)]">Saving…</span> : null}
+      </div>
+      <div id={`reaction-options-${post.id}`} hidden={!expanded}>
+        <div className="mt-1 flex flex-wrap gap-1 rounded-lg bg-[color:var(--px-surface-soft)] p-1">
+          {reactionKinds.filter((kind) => kind !== primary).map(reactionButton)}
+        </div>
       </div>
       {state.status === "error" && (
-        <p role="alert" className="text-sm text-[color:var(--px-error)]">
+        <p role="alert" className="mt-1 text-xs text-[color:var(--px-error)]">
           {state.message}
         </p>
       )}
