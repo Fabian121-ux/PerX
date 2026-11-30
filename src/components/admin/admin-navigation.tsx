@@ -36,7 +36,7 @@ function NavigationLinks({ groups, pathname, query, onNavigate }: {
         const expanded = !!query.trim() || (overrides[group.title] ?? (activeGroup || group.title === "Overview"));
         return (
           <section aria-label={group.title} key={group.title} className="rounded-xl border border-white/10">
-            <button type="button" aria-expanded={expanded} onClick={() => setOverrides((old) => ({ ...old, [group.title]: !expanded }))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-bold text-slate-200 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+            <button type="button" aria-expanded={expanded} disabled={!!query.trim()} onClick={() => setOverrides((old) => ({ ...old, [group.title]: !expanded }))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-bold text-slate-200 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
               <span>{group.title} <span className="ml-1 font-normal text-slate-400">{group.links.length}</span></span>
               <ChevronDown aria-hidden size={16} className={expanded ? "rotate-180 motion-safe:transition-transform" : "motion-safe:transition-transform"} />
             </button>
