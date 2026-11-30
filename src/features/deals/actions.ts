@@ -441,7 +441,10 @@ export async function createReviewAction(formData: FormData) {
     dealId: formData.get("dealId"), subjectId: formData.get("subjectId"),
     rating: formData.get("rating"), title: formData.get("title"), body: formData.get("body"),
   });
-  if (!parsed.success) redirect("/app/reviews?error=invalid-review");
+  if (!parsed.success) {
+    const target = z.string().cuid().safeParse(formData.get("dealId"));
+    redirect(target.success ? `/app/deals/${target.data}?error=invalid-review` : "/app/deals?error=invalid-review");
+  }
   const { dealId, subjectId, rating, title, body } = parsed.data;
   const deal = await requireDealParticipant(dealId, user.id);
   if (
