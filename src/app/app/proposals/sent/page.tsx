@@ -2,7 +2,8 @@
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { FormNotice } from "@/components/ui/form-notice";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import {
@@ -18,7 +19,7 @@ import { formatMoney } from "@/lib/money";
 export default async function ProposalsSentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string }>;
+  searchParams: Promise<{ cursor?: string; draft?: string; error?: string }>;
 }) {
   const user = await getCurrentUser();
   const params = await searchParams;
@@ -33,6 +34,9 @@ export default async function ProposalsSentPage({
       description="Drafts stay editable and private. Every submitted version is locked and retained so accepted terms cannot be silently replaced."
       title="Proposals sent"
     >
+      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/received" variant="secondary">Received proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
+      {params.draft === "existing" ? <FormNotice tone="info">An active proposal already exists. Continue from its existing record below.</FormNotice> : null}
+      {params.error ? <FormNotice tone="warning">The proposal action could not be completed. Check the current record and your account eligibility.</FormNotice> : null}
       {proposals.length ? (
         <div className="grid gap-5">
           {proposals.map((proposal: any) => {
