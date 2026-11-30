@@ -35,6 +35,13 @@ describe("feature registry", () => {
     ).toEqual(["escrow"]);
   });
 
+  it("makes trader activation and completed-agreement reviews findable without granting permissions", () => {
+    expect(getFeatureById("trader").href).toBe("/app/trader");
+    expect(searchFeatures("become a trader", { roles: ["MEMBER"] }).map((item) => item.id)).toContain("trader");
+    expect(searchFeatures("feedback").map((item) => item.id)).toContain("reviews");
+    expect(getFeatureById("reviews").href).toBe("/app/reviews");
+  });
+
   it("describes unavailable Escrow protection without protection claims", () => {
     const escrow = getFeatureById("escrow");
 
