@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { WorkNavigation } from "@/components/workspace/work-navigation";
 import { MobileFilterDrawer } from "@/components/discover/filter-drawer";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +101,8 @@ export function DiscoverExperience({
   };
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5">
+      {mode === "app" ? <WorkNavigation current="discover" /> : null}
       <section className="overflow-hidden rounded-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 shadow-[var(--px-shadow)] sm:p-6">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div>
@@ -108,12 +110,10 @@ export function DiscoverExperience({
               Discovery
             </p>
             <h1 className="mt-2 text-3xl font-black text-[color:var(--px-text)] sm:text-4xl">
-              Find trusted people, work and business opportunities.
+              Find people and opportunities
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[color:var(--px-text-muted)]">
-              Search across active PtahX listings with simple filters, clear
-              trust indicators and enquiry-first marketplace behavior during
-              beta.
+              Search for founders, collaborators, projects, products and services. Review the listing and profile before connecting.
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">

@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { redirect, unstable_rethrow } from "next/navigation";
+import { WorkNavigation } from "@/components/workspace/work-navigation";
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
+import { FormNotice } from "@/components/ui/form-notice";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/form";
@@ -20,12 +23,14 @@ export default async function ProposalsReceivedPage({
   searchParams: Promise<{ cursor?: string }>;
 }) {
   const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
   const params = await searchParams;
-  const page = await getUserProposalsPage(user!.id, "received", {
-    cursor: params.cursor,
-    pageSize: 20,
+  const page = await getUserProposalsPage(user.id, "received", { cursor: params.cursor, pageSize: 20 }).catch((error: unknown) => {
+    unstable_rethrow(error);
+    console.error("[ptahx:proposals] unavailable", { direction: "received" });
+    return null;
   });
-  const proposals = page.items;
+  const proposals = page?.items ?? [];
 
   return (
     <AppSection
@@ -35,8 +40,8 @@ export default async function ProposalsReceivedPage({
       <div className="mb-5 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-300/20 dark:bg-amber-950/20 dark:text-amber-100">
         Accepting creates a Deal record from the selected locked version. Online payment and escrow custody are not active; no funds are collected or held.
       </div>
-      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/sent" variant="secondary">Sent proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
-      {proposals.length ? (
+      <WorkNavigation current="received" />
+      {!page ? <FormNotice tone="warning">Proposals are temporarily unavailable. Your records have not changed.</FormNotice> : proposals.length ? (
         <div className="grid gap-5">
           {proposals.map((proposal: any) => {
             const submittedVersion = proposal.versions.find(
@@ -125,16 +130,17 @@ export default async function ProposalsReceivedPage({
         </div>
       ) : (
         <EmptyState
+          action={<ButtonLink href="/app/trader" variant="secondary">Manage trader access</ButtonLink>}
           body="Submitted proposals for your opportunities will appear here."
           title="No received proposals"
         />
       )}
-      <CursorPagination
+      {page && <CursorPagination
         basePath="/app/proposals/received"
         cursor={page.cursor}
         label="Received proposals pagination"
         nextCursor={page.nextCursor}
-      />
+      />}
     </AppSection>
   );
 }
