@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { getExistingNetworkTargetWhere } from "@/features/network/eligibility";
 
 import { NotificationType } from "@/generated/prisma/enums";
 import { getPrisma } from "@/lib/db/prisma";
@@ -42,6 +43,8 @@ async function loadUnreadCounts(userId: string): Promise<UnreadCounts> {
       JOIN "Conversation" c ON c."id" = cp."conversationId"
       JOIN "Message" m ON m."conversationId" = cp."conversationId"
       WHERE cp."userId" = ${userId}
+        AND cp."removedAt" IS NULL
+        AND m."deletedAt" IS NULL
         AND c."status" = 'ACTIVE'
         AND m."senderId" <> ${userId}
         AND (cp."lastReadAt" IS NULL OR m."createdAt" > cp."lastReadAt")
@@ -55,7 +58,7 @@ async function loadUnreadCounts(userId: string): Promise<UnreadCounts> {
         )
     `,
       prisma.connection.count({
-        where: { receiverId: userId, status: "PENDING" },
+        where: { receiverId: userId, status: "PENDING", requester: getExistingNetworkTargetWhere(userId, now) },
       }),
       prisma.notification.count({
         where: {
