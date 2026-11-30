@@ -161,3 +161,12 @@ it("composes real social cards before opportunities with server counts and guest
   expect(view.queryByRole("button",{name:"Like"})).toBeNull();
   expect(view.getByRole("heading",{name:post.title})).toBeVisible();
 });
+
+it("offers a first keyboard link targeting the public main content", async () => {
+  const view = render(await Home());
+  const skip = view.getByRole("link", { name: "Skip to content" });
+  expect(view.container.querySelector("a")).toBe(skip);
+  expect(skip).toHaveAttribute("href", "#public-feed");
+  expect(view.getByRole("main")).toHaveAttribute("id", "public-feed");
+  expect(view.getByRole("main")).toHaveAttribute("tabindex", "-1");
+});
