@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { WorkNavigation } from "@/components/workspace/work-navigation";
 import { AppSection } from "@/components/app-section";
 import { Card, EmptyState } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
@@ -59,6 +60,7 @@ export default async function ReviewsPage({ searchParams }: {
   return (
     <AppSection title="Reviews" description="Give feedback after an eligible completed agreement and track your reputation."
       actions={<ButtonLink href="/app/trust" variant="secondary">View reputation</ButtonLink>}>
+      <WorkNavigation current="reviews" />
       {params.error ? <FormNotice tone="warning">That review could not be recorded. Check the agreement and your eligibility.</FormNotice> : null}
       <section aria-label="Completed agreements" className="grid gap-3">
         <h2 className="text-lg font-bold text-[color:var(--px-text)]">Completed agreements</h2>
