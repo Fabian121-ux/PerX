@@ -1,0 +1,102 @@
+"use client";
+
+import { Bell, MessageSquare, Newspaper, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { NotificationActionLink } from "@/components/notifications/notification-action-link";
+import { useActivityBannersEnabled } from "@/components/notifications/activity-banner-preference";
+import { ACTIVITY_POLL_MS, collectNewActivity, isCurrentActivityDestination, type ActivityBanner, type ActivityBannerSnapshot } from "@/lib/notifications/activity-banners";
+
+export function ActivityBanners({ userId }: { userId: string }) {
+  const enabled = useActivityBannersEnabled();
+  return enabled ? <ActivityBannerFeed key={userId} userId={userId} /> : null;
+}
+
+function ActivityBannerFeed({ userId }: { userId: string }) {
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  const [queue, setQueue] = useState<ActivityBanner[]>([]);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => { pathRef.current = pathname; }, [pathname]);
+  useEffect(() => {
+    let stopped = false;
+    let inFlight = false;
+    let notificationSeen: Set<string> | null = null;
+    let postsSeen: Set<string> | null = null;
+    let controller: AbortController | null = null;
+    let lastStart = 0;
+    async function refresh() {
+      if (stopped || inFlight || document.visibilityState !== "visible" || !navigator.onLine || Date.now() - lastStart < 3000) return;
+      inFlight = true;
+      lastStart = Date.now();
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/activity-banners", { cache: "no-store", signal: controller.signal });
+        if (stopped) return;
+        if (response.status === 401) { setQueue([]); return; }
+        if (!response.ok) return;
+        const data = await response.json() as ActivityBannerSnapshot;
+        if (stopped || document.visibilityState !== "visible") return;
+        const notifications = collectNewActivity(data.notifications, notificationSeen, pathRef.current);
+        const posts = collectNewActivity(data.posts, postsSeen, pathRef.current);
+        notificationSeen = notifications.seen;
+        postsSeen = posts.seen;
+        const fresh = [...notifications.fresh, ...posts.fresh];
+        if (fresh.length) {
+          setQueue((old) => [...fresh, ...old.filter((item) => !fresh.some((next) => next.id === item.id))].slice(0, 3));
+          window.dispatchEvent(new Event("ptahx-unread-refresh"));
+        }
+      } catch {
+        // Quietly recover after network errors, keeping the app usable.
+      } finally { inFlight = false; }
+    }
+    const onResume = () => { void refresh(); };
+    const interval = window.setInterval(onResume, ACTIVITY_POLL_MS);
+    window.addEventListener("focus", onResume);
+    window.addEventListener("online", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    void refresh();
+    return () => {
+      stopped = true;
+      controller?.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onResume);
+      window.removeEventListener("online", onResume);
+      document.removeEventListener("visibilitychange", onResume);
+    };
+  }, [userId]);
+
+  const visibleQueue = queue.filter((item) => !isCurrentActivityDestination(pathname, item.href));
+  const current = visibleQueue[0];
+  const currentId = current?.id;
+  useEffect(() => {
+    if (!currentId || paused) return;
+    const timeout = window.setTimeout(() => setQueue((old) => old.filter((item) => item.id !== currentId)), 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [currentId, paused]);
+  const dismiss = (id: string) => { setPaused(false); setQueue((old) => old.filter((item) => item.id !== id)); };
+  // Never obscure the modal guide (z120), account menus, or chat composer.
+  const Icon = current?.kind === "message" ? MessageSquare : current?.kind === "post" ? Newspaper : Bell;
+  return (
+    <div className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.25rem)] z-40 sm:inset-x-auto sm:right-5 sm:top-20 sm:w-96">
+      <div aria-live="polite" aria-atomic="true" className="sr-only">{current ? `${current.title}. ${current.body}` : ""}</div>
+      {current ? <div key={current.id} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"><Icon size={20} aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[color:var(--px-text-muted)]">PtahX · New activity{visibleQueue.length > 1 ? ` · +${visibleQueue.length - 1}` : ""}</p>
+            <p className="mt-1 break-words text-sm font-bold">{current.title}</p>
+            <p className="mt-1 break-words text-sm text-[color:var(--px-text-muted)]">{current.body}</p>
+          </div>
+          <button type="button" aria-label="Dismiss activity alert" onClick={() => dismiss(current.id)} className="grid size-11 shrink-0 place-items-center rounded-xl text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-hover)] focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><X aria-hidden size={18} /></button>
+        </div>
+        <div className="mt-2 flex justify-end gap-2">
+          <Link href="/app/notifications" prefetch={false} onClick={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-hover)]">All notifications</Link>
+          {current.notificationId ? <NotificationActionLink notificationId={current.notificationId} href={current.href} onOpen={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">Open</NotificationActionLink> : <Link prefetch={false} href={current.href} onClick={() => dismiss(current.id)} className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white">View post</Link>}
+        </div>
+      </div> : null}
+    </div>
+  );
+}

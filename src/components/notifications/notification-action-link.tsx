@@ -14,12 +14,14 @@ export function NotificationActionLink({
   className,
   href,
   notificationId,
+  onOpen,
 }: {
   ariaLabel?: string;
   children?: ReactNode;
   className?: string;
   href: string;
   notificationId: string;
+  onOpen?: () => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -42,6 +44,7 @@ export function NotificationActionLink({
     event.preventDefault();
     setPending(true);
     router.push(href);
+    onOpen?.();
     void markNotificationAsReadAction(notificationId)
       .then(() => {
         window.dispatchEvent(new Event("ptahx-unread-refresh"));

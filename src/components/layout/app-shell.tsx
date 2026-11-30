@@ -18,6 +18,7 @@ import { AppScrollRestoration } from "@/components/layout/app-scroll-restoration
 import { PresenceHeartbeat } from "@/components/layout/presence-heartbeat";
 import { AuthenticatedMobileNav } from "@/components/navigation/authenticated-mobile-nav";
 import { SoftwareKeyboardProvider } from "@/components/layout/software-keyboard-provider";
+import { ActivityBanners } from "@/components/notifications/activity-banners";
 import { WelcomeGuide } from "@/components/onboarding/welcome-guide";
 import { isImmersiveRoute } from "@/lib/navigation/immersive-routes";
 import type { UnreadCounts } from "@/lib/data/unread-counts";
@@ -177,6 +178,7 @@ export function AppShell({
           userRoles={user.roles}
         />
       </div>
+      <ActivityBanners key={`activity:${user.id}`} userId={user.id} />
       <WelcomeGuide key={user.id} showWelcome={!user.onboardingDismissedAt} accountCreatedAtMs={user.createdAt?.getTime() ?? null} />
     </SoftwareKeyboardProvider>
   );

@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  user: vi.fn(), notifications: vi.fn(), posts: vi.fn(), resolve: vi.fn(), mode: vi.fn(),
+}));
+vi.mock("@/lib/auth/session", () => ({ getCurrentUser: mocks.user }));
+vi.mock("@/lib/db/prisma", () => ({ getPrisma: () => ({
+  notification: { findMany: mocks.notifications }, post: { findMany: mocks.posts },
+}) }));
+vi.mock("@/lib/notifications/action-url", () => ({ resolveNotificationActions: mocks.resolve }));
+vi.mock("@/lib/env", () => ({ getResolvedDataMode: mocks.mode }));
+import { GET } from "@/app/api/activity-banners/route";
+
+describe("authenticated activity banners endpoint", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.user.mockResolvedValue({ id: "viewer" });
+    mocks.mode.mockReturnValue("database");
+    mocks.notifications.mockResolvedValue([]);
+    mocks.posts.mockResolvedValue([]);
+    mocks.resolve.mockResolvedValue(new Map());
+  });
+
+  it("rejects signed-out requests without querying activity", async () => {
+    mocks.user.mockResolvedValue(null);
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(mocks.notifications).not.toHaveBeenCalled();
+    expect(mocks.posts).not.toHaveBeenCalled();
+  });
+
+  it("limits message alerts to authorized destinations and connection posts to visible accounts", async () => {
+    mocks.notifications.mockResolvedValue([
+      { id: "n1", type: "NEW_MESSAGE", body: "Member sent you a message." },
+      { id: "n2", type: "NEW_MESSAGE", body: "Blocked member sent you a message." },
+    ]);
+    mocks.resolve.mockResolvedValue(new Map([
+      ["n1", { available: true, href: "/app/messages/c1?message=m1" }],
+      ["n2", { available: false, reason: "unavailable" }],
+    ]));
+    mocks.posts.mockResolvedValue([{ id: "p1", author: { name: "Connection" } }]);
+    const response = await GET();
+    const body = await response.json();
+    expect(body.notifications).toHaveLength(1);
+    expect(body.notifications[0]).toMatchObject({ notificationId: "n1", href: "/app/messages/c1?message=m1" });
+    expect(body.posts[0]).toMatchObject({ href: "/posts/p1", body: "Connection shared an update." });
+    expect(mocks.notifications).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ userId: "viewer", readAt: null, createdAt: { gte: expect.any(Date) } }), take: 12,
+    }));
+    expect(mocks.posts).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: "PUBLISHED", moderationStatus: "APPROVED", deletedAt: null,
+        author: expect.objectContaining({
+          id: { not: "viewer" }, profile: { is: { isDiscoverable: true } },
+          blocksMade: { none: { blockedUserId: "viewer" } },
+          blocksReceived: { none: { blockerUserId: "viewer" } },
+          AND: [{ OR: [
+            { connectionsSent: { some: expect.objectContaining({ receiverId: "viewer", status: "ACCEPTED" }) } },
+            { connectionsReceived: { some: expect.objectContaining({ requesterId: "viewer", status: "ACCEPTED" }) } },
+          ] }],
+        }),
+      }), take: 12,
+    }));
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("isolates source failure and does not query in preview mode", async () => {
+    mocks.posts.mockRejectedValueOnce(new Error("offline"));
+    expect(await (await GET()).json()).toEqual({ notifications: [], posts: null });
+    mocks.mode.mockReturnValue("mock");
+    expect(await (await GET()).json()).toEqual({ notifications: [], posts: [] });
+    expect(mocks.posts).toHaveBeenCalledTimes(1);
+  });
+});
