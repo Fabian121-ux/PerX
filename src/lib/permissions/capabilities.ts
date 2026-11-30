@@ -18,8 +18,8 @@ export type RoleName = keyof typeof roleLabels;
  * CLIENT, FOUNDER and PROPERTY_OWNER are deliberately absent: each carries
  * `opportunity:create`, so offering them here would make self-assignment a
  * bypass of trader review and the Create authorization gate decorative.
- * Creation access is requested through the trader application and granted by a
- * reviewer. What remains are descriptive roles carrying no publishing
+ * Creation access is requested through the trader application and granted by
+ * server-side eligibility checks or authorized exception review. What remains are descriptive roles carrying no publishing
  * capability.
  *
  * Lives here, beside `roleLabels`, rather than in `src/features/roles/actions.ts`:

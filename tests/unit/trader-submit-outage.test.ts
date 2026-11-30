@@ -21,10 +21,14 @@ const mocks = vi.hoisted(() => ({
   requireCapabilityOrNotFound: vi.fn(),
   requireUser: vi.fn(),
   transaction: vi.fn(),
+  restriction: vi.fn(),
+  emailVerified: vi.fn(),
   upsertApplication: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/network/pair-lock", () => ({ lockUserAccount: vi.fn() }));
+vi.mock("@/lib/account/enforcement", () => ({ assertAccountAccessWithClient: mocks.restriction }));
 vi.mock("@/lib/auth/session", () => ({
   requireCapabilityOrNotFound: mocks.requireCapabilityOrNotFound,
   requireUser: mocks.requireUser,
@@ -79,6 +83,15 @@ describe("trader application submit failure isolation", () => {
     mocks.requireUser.mockResolvedValue({ id: "user-1" });
     mocks.findApplication.mockResolvedValue(null);
     mocks.upsertApplication.mockResolvedValue({ id: "application-1" });
+    mocks.restriction.mockResolvedValue(null);
+    mocks.emailVerified.mockResolvedValue({ emailVerifiedAt: new Date() });
+    mocks.transaction.mockImplementation((callback) => callback({
+      traderApplication: { findUnique: mocks.findApplication, upsert: mocks.upsertApplication },
+      user: { findUnique: mocks.emailVerified },
+      role: { upsert: async () => ({ id: "role-client" }) },
+      userRole: { createMany: async () => ({ count: 1 }) },
+      auditLog: { create: async () => ({}) },
+    }));
     errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -339,7 +352,7 @@ describe("trader application submit failure isolation", () => {
       expect.objectContaining({
         experience: ANSWERS.experience,
         headline: ANSWERS.headline,
-        status: "PENDING_REVIEW",
+        status: "APPROVED",
         userId: "user-1",
       }),
     );

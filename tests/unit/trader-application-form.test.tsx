@@ -43,7 +43,7 @@ describe("TraderApplicationForm", () => {
     );
     fireEvent.click(view.getByRole("button", { name: "Continue" }));
     expect(view.getByText("Step 3 of 3")).toBeTruthy();
-    expect(view.getByRole("button", { name: "Submit application" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Activate trader access" })).toBeTruthy();
 
     fireEvent.click(view.getByRole("button", { name: "Back" }));
     expect(view.getByText("Step 2 of 3")).toBeTruthy();

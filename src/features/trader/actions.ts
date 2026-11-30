@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
+import { assertAccountAccessWithClient } from "@/lib/account/enforcement";
+import { lockUserAccount } from "@/lib/network/pair-lock";
+import { evaluatePolicy } from "@/lib/policy/enforcement";
 import { requireCapabilityOrNotFound, requireUser } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
 import { classifyError } from "@/lib/errors/taxonomy";
@@ -22,7 +25,7 @@ export type TraderApplicationFormState = {
  *
  * Four answers, none of them sensitive. There is no verification requirement in
  * the product that would justify collecting identity documents, so none are
- * requested - the decision is a human review of stated intent.
+ * requested. Normal applications are checked automatically.
  */
 const applicationSchema = z.object({
   applicantKind: z.enum(["INDIVIDUAL", "BUSINESS"]),
@@ -99,14 +102,9 @@ function unavailable(
 }
 
 /**
- * Submit or re-submit a trading access application.
- *
- * Upserts on `userId`: re-applying after `NEEDS_CHANGES` updates the existing
- * record so one review thread is preserved rather than accumulating duplicates.
- *
- * Approval is never automatic. This only moves the application to
- * `PENDING_REVIEW`; the capability is granted by an authorized reviewer in
- * `decideTraderApplicationAction`.
+ * Automatic approval is a transaction: current eligibility, application status,
+ * the existing CLIENT capability grant, and the audit record commit together.
+ * Legacy pending applications may be activated using their stored answers.
  */
 export async function submitTraderApplicationAction(
   _previous: TraderApplicationFormState,
@@ -114,108 +112,120 @@ export async function submitTraderApplicationAction(
 ): Promise<TraderApplicationFormState> {
   const user = await requireUser();
   if (!hasDatabaseUrl()) {
-    return {
-      message: "Applications are temporarily unavailable. Please try again.",
-      status: "error",
-    };
+    return { message: "Applications are temporarily unavailable. Please try again.", status: "error" };
   }
 
-  const parsed = applicationSchema.safeParse({
+  const activateExisting = formData.get("activateExisting") === "true";
+  const submitted = applicationSchema.safeParse({
     applicantKind: formData.get("applicantKind"),
     experience: formData.get("experience"),
     headline: formData.get("headline"),
     tradeCategory: formData.get("tradeCategory"),
   });
 
-  if (!parsed.success) {
-    const fieldErrors = fieldErrorsFromIssues(parsed.error);
+  if (!activateExisting && !submitted.success) {
+    const fieldErrors = fieldErrorsFromIssues(submitted.error);
     const count = Object.keys(fieldErrors).length;
     return {
       fieldErrors,
-      message:
-        count === 1
-          ? "We could not send this yet. 1 answer needs your attention."
-          : `We could not send this yet. ${count} answers need your attention.`,
+      message: count === 1
+        ? "We could not send this yet. 1 answer needs your attention."
+        : `We could not send this yet. ${count} answers need your attention.`,
       status: "error",
     };
   }
 
-  /*
-   * `hasDatabaseUrl()` above covers a missing environment variable. It does not
-   * cover a database that is present and cannot answer - a missing relation, a
-   * pool timeout, a dropped connection. Those threw uncaught out of the action,
-   * so the user got an unhandled error instead of the typed error state this
-   * action is already shaped to return.
-   *
-   * Only the query is inside the try. The branches that follow - including the
-   * APPROVED redirect - are deliberately outside it, because `redirect()` works
-   * by throwing: wrapping it would mean catching it.
-   */
-  let existing: { status: string } | null;
+  let outcome: "approved" | "already-approved" | "needs-changes" | { error: string };
   try {
-    existing = await getPrisma().traderApplication.findUnique({
-      select: { status: true },
-      where: { userId: user.id },
-    });
-  } catch (error) {
-    return unavailable(error, "findUnique");
-  }
+    outcome = await getPrisma().$transaction(async (tx) => {
+      await lockUserAccount(tx, user.id);
+      const existing = await tx.traderApplication.findUnique({
+        select: { status: true, applicantKind: true, experience: true, headline: true, tradeCategory: true },
+        where: { userId: user.id },
+      });
+      if (existing?.status === "APPROVED") return "already-approved" as const;
+      if (existing?.status === "SUSPENDED" || existing?.status === "REJECTED") {
+        return { error: existing.status === "SUSPENDED"
+          ? "Trading access is suspended on this account. Contact support to appeal."
+          : "Trading access was declined. Contact support to appeal." };
+      }
+      if (existing?.status === "PENDING_REVIEW" && !activateExisting) {
+        return { error: "This application is already under review. Refresh to activate your existing application." };
+      }
+      if (activateExisting && existing?.status !== "PENDING_REVIEW") {
+        return { error: "Refresh to see your current application status." };
+      }
 
-  // An approved account re-submitting would otherwise silently revoke its own
-  // access by moving the row back to PENDING_REVIEW.
-  if (existing?.status === "APPROVED") {
-    redirect("/app/trader?status=already-approved");
-  }
-  if (existing?.status === "SUSPENDED") {
-    return {
-      message:
-        "Trading access is suspended on this account. Contact support to appeal.",
-      status: "error",
-    };
-  }
-  // The pending page does not render the form, but a stale browser tab or
-  // crafted request must not overwrite an application while an admin reviews it.
-  if (existing?.status === "PENDING_REVIEW") {
-    return {
-      message:
-        "This application is already under review. Refresh to see its latest status.",
-      status: "error",
-    };
-  }
+      const answers = activateExisting ? applicationSchema.safeParse(existing) : submitted;
+      if (!answers.success) {
+        return { error: "Your existing answers need updating. Contact support to update your application." };
+      }
 
-  const now = new Date();
-  try {
-    await getPrisma().traderApplication.upsert({
-      create: {
-        applicantKind: parsed.data.applicantKind,
-        experience: parsed.data.experience,
-        headline: parsed.data.headline,
-        status: "PENDING_REVIEW",
-        submittedAt: now,
-        tradeCategory: parsed.data.tradeCategory,
-        userId: user.id,
-      },
-      update: {
-        applicantKind: parsed.data.applicantKind,
-        decidedAt: null,
-        experience: parsed.data.experience,
-        headline: parsed.data.headline,
-        // Cleared so a returned application does not keep showing the previous
-        // reviewer's note as if it were a fresh decision.
-        reviewerNote: null,
-        status: "PENDING_REVIEW",
-        submittedAt: now,
-        tradeCategory: parsed.data.tradeCategory,
-      },
-      where: { userId: user.id },
+      const account = await tx.user.findUnique({
+        select: { emailVerifiedAt: true },
+        where: { id: user.id },
+      });
+      if (!account?.emailVerifiedAt) return { error: "Verify your email before activating trading access." };
+      const restriction = await assertAccountAccessWithClient(tx, user.id, "publish");
+      if (restriction) return { error: restriction };
+
+      const policy = evaluatePolicy({
+        actorId: user.id,
+        entityType: "opportunity",
+        content: [answers.data.headline, answers.data.experience].join("\n"),
+      });
+      const approved = policy.outcome === "ALLOW";
+      const status = approved ? "APPROVED" : "NEEDS_CHANGES";
+      const reviewerNote = approved ? null : "Some answers need revision before trading access can be activated. Please review the platform guidelines and update your application.";
+      const now = new Date();
+
+      const application = await tx.traderApplication.upsert({
+        create: { ...answers.data, status, submittedAt: now, decidedAt: now, reviewerNote, userId: user.id },
+        update: { ...answers.data, status, submittedAt: now, decidedAt: now, reviewerId: null, reviewerNote },
+        where: { userId: user.id },
+      });
+
+      if (approved) {
+        const role = await tx.role.upsert({
+          create: {
+            description: `${TRADER_GRANT_ROLE} capability set.`,
+            label: TRADER_GRANT_ROLE.toLowerCase().replaceAll("_", " "),
+            name: TRADER_GRANT_ROLE,
+          },
+          update: {},
+          where: { name: TRADER_GRANT_ROLE },
+        });
+        await tx.userRole.createMany({
+          data: [{ roleId: role.id, userId: user.id }],
+          skipDuplicates: true,
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          action: approved ? "system.trader_application.approved" : "system.trader_application.needs_changes",
+          actorId: user.id,
+          entityId: user.id,
+          entityType: "user",
+          metadata: {
+            applicationId: application.id,
+            decisionSource: "automatic",
+            policyVersion: "trader-eligibility-v1",
+            policyOutcome: policy.outcome,
+          },
+        },
+      });
+      return approved ? "approved" as const : "needs-changes" as const;
     });
   } catch (error) {
     return unavailable(error, "upsert");
   }
 
+  if (typeof outcome === "object") return { status: "error", message: outcome.error };
+  revalidatePath("/app", "layout");
   revalidatePath("/app/trader");
-  // Outside any try: this throws by design and must reach the framework.
-  redirect("/app/trader?status=submitted");
+  revalidatePath("/admin/trader-applications");
+  redirect(`/app/trader?status=${outcome}`);
 }
 
 const decisionSchema = z.object({
@@ -263,6 +273,7 @@ export async function decideTraderApplicationAction(formData: FormData) {
   const expectedStatus = application.status;
 
   await getPrisma().$transaction(async (tx) => {
+    await lockUserAccount(tx, application.userId);
     const updated = await tx.traderApplication.updateMany({
       data: {
         decidedAt: new Date(),
