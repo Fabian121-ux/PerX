@@ -43,7 +43,7 @@ export function HomeFeedView({
       <div className="mx-auto flex w-full min-w-0 max-w-[640px] flex-col gap-4 lg:mx-0">
         <h1 className="sr-only">Home</h1>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+        <div data-tour="home-feed" className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
           <div>
             <p className="text-[11px] font-black uppercase tracking-[0.12em] text-[color:var(--px-text-muted)]">Your PtahX community</p>
             <h2 className="mt-0.5 text-xl font-black text-[color:var(--px-text)]">Home feed</h2>
