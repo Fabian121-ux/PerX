@@ -20,7 +20,7 @@ import { DiscoverExperience } from "@/components/discover/discover-experience";
 import { calculateTrustSummary } from "@/lib/trust/engine";
 
 describe("discovery profile navigation", () => {
-  it("links both the people rail and the full profile identity to the member profile", () => {
+  it("links profile identity and action without a duplicate people rail in the app", () => {
     const profile = {
       headline: "Building a startup",
       name: "Ada Lovelace",
@@ -44,9 +44,11 @@ describe("discovery profile navigation", () => {
       />,
     );
 
-    expect(markup.match(/href="\/u\/ada-lovelace"/g)).toHaveLength(3);
+    expect(markup.match(/href="\/u\/ada-lovelace"/g)).toHaveLength(2);
     expect(markup).toContain('aria-label="View Ada Lovelace profile"');
     expect(markup).toContain("View profile");
+    expect(markup).not.toContain("People to connect");
+    expect(markup).not.toContain("Discovery guide");
   });
   it("exposes founder and startup discovery and preserves filters on real next-page links", () => {
     const html = renderToStaticMarkup(<DiscoverExperience basePath="/app/discover" mode="app" categories={[]} opportunities={[]} params={{ type: "STARTUP", q: "software", category: "technology" }} pagination={{ nextCursor: "next-id" }} />);
@@ -55,6 +57,19 @@ describe("discovery profile navigation", () => {
     expect(html).toContain("Next page");
     expect(html).toContain('href="/app/discover?type=STARTUP&amp;q=software&amp;category=technology&amp;cursor=next-id"');
     expect(html).not.toContain("Page 1 of 1");
+  });
+
+  it("keeps the selected filter in the compact search and offers a reset", () => {
+    const html = renderToStaticMarkup(<DiscoverExperience basePath="/app/discover" mode="app" categories={[]} opportunities={[]} params={{ type: "STARTUP", q: "software" }} />);
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('name="type" value="STARTUP"');
+    expect(html).toContain("Clear filters");
+    expect(html).not.toContain("Grid view");
+  });
+  it("does not present an unavailable query as zero results", () => {
+    const html = renderToStaticMarkup(<DiscoverExperience basePath="/app/discover" mode="app" categories={[]} opportunities={[]} dataUnavailable />);
+    expect(html).toContain("Results unavailable");
+    expect(html).not.toContain("0 results on this page");
   });
 
 });
