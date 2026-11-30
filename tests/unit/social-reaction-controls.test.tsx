@@ -42,7 +42,7 @@ describe("mobile social reaction controls", () => {
     expect((action.mock.calls[0][1] as FormData).get("postId")).toBe("post-1");
     expect((action.mock.calls[0][1] as FormData).get("kind")).toBe("INSIGHTFUL");
     expect(screen.getByRole("button", { name: "Insightful" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: "Like", exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Like$/ })).toBeNull();
     expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 reactions");
 
     await act(async () => {
@@ -50,7 +50,7 @@ describe("mobile social reaction controls", () => {
     });
     expect((action.mock.calls[1][1] as FormData).get("kind")).toBe("");
     expect(screen.queryByRole("button", { name: "Insightful" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /^Like$/ })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 reactions");
 
     fireEvent.click(screen.getByRole("button", { name: "More reactions" }));
@@ -77,7 +77,7 @@ describe("mobile social reaction controls", () => {
 
   it("shows a compact primary reaction and discloses the labeled touch-sized choices", () => {
     render(<SocialPostCard post={post} viewerId="viewer-1" />);
-    const like = screen.getByRole("button", { name: "Like", exact: true });
+    const like = screen.getByRole("button", { name: /^Like$/ });
     const more = screen.getByRole("button", { name: "More reactions" });
     expect(like).toHaveAttribute("aria-pressed", "true");
     expect(like).toHaveClass("min-h-11", "rounded-lg");
