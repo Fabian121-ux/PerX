@@ -17,7 +17,7 @@ const tx = vi.hoisted(() => ({
   conversationParticipant: { updateMany: vi.fn() },
   notification: { create: vi.fn() },
   opportunity: { findFirst: vi.fn() },
-  proposal: { create: vi.fn() },
+  proposal: { create: vi.fn(), findFirst: vi.fn() },
   proposalVersion: { create: vi.fn() },
   session: { findFirst: vi.fn() },
 }));
@@ -93,6 +93,7 @@ describe("conversation proposal submission", () => {
     tx.session.findFirst.mockResolvedValue({ id: "session-1" });
     tx.blockedUser.findFirst.mockResolvedValue(null);
     tx.opportunity.findFirst.mockResolvedValue(eligibleConversation().opportunity);
+    tx.proposal.findFirst.mockResolvedValue(null);
     tx.proposal.create.mockResolvedValue({ id: "proposal-1" });
     tx.proposalVersion.create.mockResolvedValue({
       amountMinor: 25_000_050n,
@@ -286,6 +287,18 @@ describe("conversation proposal submission", () => {
     ).resolves.toEqual({
       error: "Enter a valid amount with up to two decimal places.",
     });
+    expect(tx.proposal.create).not.toHaveBeenCalled();
+  });
+
+  it("does not create a second proposal when an active record exists outside this conversation", async () => {
+    tx.proposal.findFirst.mockResolvedValueOnce({ id: "existing-direct-proposal" });
+    await expect(submitConversationProposalAction(input)).resolves.toEqual({
+      error: "You already have an active proposal for this opportunity.",
+      existingProposalHref: "/app/proposals/sent",
+    });
+    expect(tx.proposal.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { opportunityId: "opportunity-1", senderId: "user-1", status: { in: ["DRAFT", "SENT", "COUNTERED", "ACCEPTED"] } },
+    }));
     expect(tx.proposal.create).not.toHaveBeenCalled();
   });
 
