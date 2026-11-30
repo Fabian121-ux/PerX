@@ -12,6 +12,8 @@ import {
   assertCanCreateDeal,
 } from "@/lib/account/enforcement";
 import { getPrisma } from "@/lib/db/prisma";
+import { buildPublicOpportunityWhere } from "@/lib/data/public-opportunities";
+import type { Prisma } from "@/generated/prisma/client";
 import { getResolvedDataMode, hasDatabaseUrl } from "@/lib/env";
 import { parseMoneyToMinor } from "@/lib/money";
 import { hasCapability } from "@/lib/permissions/capabilities";
@@ -81,14 +83,29 @@ function versionSnapshot(
 async function getOpenOpportunity(opportunityId: string, senderId: string) {
   const opportunity = await getPrisma().opportunity.findFirst({
     where: {
+      ...buildPublicOpportunityWhere({ viewerId: senderId, excludeOwnerId: senderId }),
       id: opportunityId,
-      moderationStatus: "APPROVED",
-      ownerId: { not: senderId },
-      status: "PUBLISHED",
     },
   });
   if (!opportunity) redirect("/app/discover?error=opportunity-unavailable");
   return opportunity;
+}
+
+async function guardNewOpportunityProposal(tx: Prisma.TransactionClient, senderId: string, opportunityId: string, ownerId: string) {
+  await lockUserAccount(tx, senderId);
+  await lockUserPairs(tx, senderId, [ownerId]);
+  const restriction = await assertAccountAccessWithClient(tx, senderId, "deal");
+  if (restriction) redirect("/app/proposals/sent?error=restricted");
+  const opportunity = await tx.opportunity.findFirst({
+    where: { ...buildPublicOpportunityWhere({ viewerId: senderId, excludeOwnerId: senderId }), id: opportunityId, ownerId },
+    select: { id: true },
+  });
+  if (!opportunity || senderId === ownerId) redirect("/app/discover?error=opportunity-unavailable");
+  return tx.proposal.findFirst({
+    where: { opportunityId, senderId, status: { in: ["DRAFT", "SENT", "COUNTERED", "ACCEPTED"] } },
+    select: { id: true, conversationId: true, status: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
 }
 
 export type ConversationProposalResult =
@@ -410,6 +427,8 @@ export async function saveProposalDraftAction(formData: FormData) {
   const amount = parseMoneyToMinor(parsed.data.amount, opportunity.currency);
 
   await getPrisma().$transaction(async (tx) => {
+    const existing = await guardNewOpportunityProposal(tx, user.id, opportunity.id, opportunity.ownerId);
+    if (existing) redirect("/app/proposals/sent?draft=existing");
     const proposal = await tx.proposal.create({
       data: {
         amountMinor: amount.amountMinor,
@@ -472,6 +491,8 @@ export async function submitProposalAction(formData: FormData) {
   const amount = parseMoneyToMinor(parsed.data.amount, opportunity.currency);
 
   const conversationId = await getPrisma().$transaction(async (tx) => {
+    const existing = await guardNewOpportunityProposal(tx, user.id, opportunity.id, opportunity.ownerId);
+    if (existing) redirect("/app/proposals/sent?draft=existing");
     const conversation = await tx.conversation.create({
       data: {
         opportunityId: opportunity.id,
@@ -1027,6 +1048,8 @@ export async function createProposalRevisionAction(formData: FormData) {
     if (!claimed.count) {
       throw new Error("Proposal version is no longer available for revision.");
     }
+    const concurrentDraft = await tx.proposalVersion.findFirst({ select: { id: true }, where: { proposalId: source.proposalId, status: "DRAFT" } });
+    if (concurrentDraft) redirect("/app/proposals/sent?draft=existing");
     const latest = await tx.proposalVersion.aggregate({
       _max: { versionNumber: true },
       where: { proposalId: source.proposalId },
