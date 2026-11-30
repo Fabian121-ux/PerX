@@ -6,18 +6,22 @@ const mocks = vi.hoisted(() => ({
   requireCapabilityOrNotFound: vi.fn(),
   requireUser: vi.fn(),
   transaction: vi.fn(),
+  restriction: vi.fn(),
+  emailVerified: vi.fn(),
   upsertApplication: vi.fn(),
 }));
 
 const tx = vi.hoisted(() => ({
   auditLog: { create: vi.fn() },
   role: { upsert: vi.fn() },
-  traderApplication: { updateMany: vi.fn() },
+  traderApplication: { updateMany: vi.fn(), findUnique: mocks.findApplication, upsert: mocks.upsertApplication },
+  user: { findUnique: mocks.emailVerified },
   userRole: { createMany: vi.fn(), deleteMany: vi.fn() },
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/lib/network/pair-lock", () => ({ lockUserAccount: vi.fn() }));
+vi.mock("@/lib/account/enforcement", () => ({ assertAccountAccessWithClient: mocks.restriction }));
 vi.mock("@/lib/auth/session", () => ({
   requireCapabilityOrNotFound: mocks.requireCapabilityOrNotFound,
   requireUser: mocks.requireUser,
@@ -68,6 +72,9 @@ describe("trader application actions", () => {
     mocks.requireCapabilityOrNotFound.mockResolvedValue({ id: "admin-1" });
     mocks.requireUser.mockResolvedValue({ id: "user-1" });
     mocks.transaction.mockImplementation((callback) => callback(tx));
+    mocks.restriction.mockResolvedValue(null);
+    mocks.emailVerified.mockResolvedValue({ emailVerifiedAt: new Date() });
+    mocks.upsertApplication.mockResolvedValue({ id: "application-1" });
     tx.traderApplication.updateMany.mockResolvedValue({ count: 1 });
     tx.role.upsert.mockResolvedValue({ id: "role-client" });
   });
@@ -87,6 +94,48 @@ describe("trader application actions", () => {
       }),
     );
     expect(mocks.upsertApplication).not.toHaveBeenCalled();
+  });
+
+  it("automatically approves an eligible applicant and grants the role in the same transaction", async () => {
+    mocks.findApplication.mockResolvedValue(null);
+    await expect(submitTraderApplicationAction({ status: "idle" }, applicationForm())).rejects.toMatchObject({ digest: expect.stringContaining("/app/trader?status=approved") });
+    expect(mocks.upsertApplication).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ status: "APPROVED", userId: "user-1" }) }));
+    expect(tx.userRole.createMany).toHaveBeenCalledWith({ data: [{ roleId: "role-client", userId: "user-1" }], skipDuplicates: true });
+    expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "system.trader_application.approved" }) }));
+  });
+
+  it("does not grant access to an unverified or publishing-restricted account", async () => {
+    mocks.findApplication.mockResolvedValue(null);
+    mocks.emailVerified.mockResolvedValueOnce({ emailVerifiedAt: null });
+    expect(await submitTraderApplicationAction({ status: "idle" }, applicationForm())).toMatchObject({ status: "error", message: expect.stringMatching(/verify your email/i) });
+    mocks.restriction.mockResolvedValueOnce("Publishing is temporarily restricted.");
+    expect(await submitTraderApplicationAction({ status: "idle" }, applicationForm())).toMatchObject({ status: "error", message: expect.stringMatching(/restricted/i) });
+    expect(tx.userRole.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["REJECTED", "SUSPENDED"])("does not override %s decisions", async (status) => {
+    mocks.findApplication.mockResolvedValue({ status });
+    expect(await submitTraderApplicationAction({ status: "idle" }, applicationForm())).toMatchObject({ status: "error" });
+    expect(mocks.upsertApplication).not.toHaveBeenCalled();
+    expect(tx.userRole.createMany).not.toHaveBeenCalled();
+  });
+
+  it("checks legacy pending applications using stored answers, not posted replacements", async () => {
+    mocks.findApplication.mockResolvedValue({ status: "PENDING_REVIEW", ...Object.fromEntries(applicationForm()) });
+    const form = new FormData();
+    form.set("activateExisting", "true");
+    form.set("headline", "Do not use this replacement");
+    await expect(submitTraderApplicationAction({ status: "idle" }, form)).rejects.toMatchObject({ digest: expect.stringContaining("status=approved") });
+    expect(mocks.upsertApplication).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ headline: "Software services and project delivery", status: "APPROVED" }) }));
+  });
+
+  it("requests changes rather than granting a role when the policy flags content", async () => {
+    mocks.findApplication.mockResolvedValue(null);
+    const form = applicationForm();
+    form.set("experience", "Please transfer money upfront before I deliver the software project.");
+    await expect(submitTraderApplicationAction({ status: "idle" }, form)).rejects.toMatchObject({ digest: expect.stringContaining("status=needs-changes") });
+    expect(tx.userRole.createMany).not.toHaveBeenCalled();
+    expect(mocks.upsertApplication).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ status: "NEEDS_CHANGES" }) }));
   });
 
   it("guards the review write with the status the admin actually saw", async () => {
