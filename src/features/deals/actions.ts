@@ -1,11 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { hasDatabaseUrl, getResolvedDataMode } from "@/lib/env";
 import { writeAuditLog } from "@/lib/logging/audit";
+import { reviewInputSchema } from "@/lib/deals/review-input";
 import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
 import {
   assertEscrowTransition,
@@ -86,16 +88,20 @@ export async function submitDeliveryAction(formData: FormData) {
   if (!milestone || milestone.status !== "IN_PROGRESS") {
     redirect(`/app/deals/${dealId}/deliveries?error=milestone-unavailable`);
   }
+  if (deal.status !== "IN_PROGRESS") {
+    redirect(`/app/deals/${dealId}/deliveries?error=deal-not-open`);
+  }
   const next = assertEscrowTransition(deal.status as EscrowState, "submit");
 
   await getPrisma().$transaction(async (tx) => {
-    const claimedMilestone = await tx.dealMilestone.updateMany({
-      data: { status: "SUBMITTED" },
-      where: { dealId, id: milestone.id, status: "IN_PROGRESS" },
-    });
+    // Claim the parent before its milestone, matching the approval lock order.
     const claimedDeal = await tx.deal.updateMany({
       data: { status: next },
       where: { id: dealId, status: deal.status },
+    });
+    const claimedMilestone = await tx.dealMilestone.updateMany({
+      data: { status: "SUBMITTED" },
+      where: { dealId, id: milestone.id, status: "IN_PROGRESS" },
     });
     if (!claimedMilestone.count || !claimedDeal.count) {
       throw new Error("Deal or milestone state changed before submission.");
@@ -192,11 +198,11 @@ export async function approveDeliveryAction(formData: FormData) {
   const { dealId, milestoneId } = parsed.data;
   const deal = await requireDealParticipant(dealId, user.id);
   const milestone = deal.milestones.find((entry) => entry.id === milestoneId);
-  const delivery = deal.deliveries.find(
-    (entry) =>
-      entry.milestoneId === milestoneId && entry.status === "SUBMITTED",
+  const submittedDeliveries = deal.deliveries.filter(
+    (entry) => entry.milestoneId === milestoneId && entry.status === "SUBMITTED",
   );
-  if (!milestone || milestone.status !== "SUBMITTED" || !delivery) {
+  const delivery = submittedDeliveries[0];
+  if (!milestone || milestone.status !== "SUBMITTED" || submittedDeliveries.length !== 1 || !delivery) {
     redirect(`/app/deals/${dealId}/deliveries?error=delivery-unavailable`);
   }
   const approvalDecision = getDeliveryApprovalDecision(
@@ -431,11 +437,12 @@ export async function createReviewAction(formData: FormData) {
   if (getResolvedDataMode() === "mock") redirect("/app/reviews?mock=true");
   if (!hasDatabaseUrl()) redirect("/app/reviews?error=database-not-configured");
 
-  const dealId = String(formData.get("dealId") ?? "");
-  const subjectId = String(formData.get("subjectId") ?? "");
-  const rating = Number(formData.get("rating") ?? 0);
-  const title = String(formData.get("title") ?? "").slice(0, 120);
-  const body = String(formData.get("body") ?? "").slice(0, 1200);
+  const parsed = reviewInputSchema.safeParse({
+    dealId: formData.get("dealId"), subjectId: formData.get("subjectId"),
+    rating: formData.get("rating"), title: formData.get("title"), body: formData.get("body"),
+  });
+  if (!parsed.success) redirect("/app/reviews?error=invalid-review");
+  const { dealId, subjectId, rating, title, body } = parsed.data;
   const deal = await requireDealParticipant(dealId, user.id);
   if (
     !["APPROVED", "RELEASED"].includes(deal.status) ||
@@ -445,22 +452,19 @@ export async function createReviewAction(formData: FormData) {
     redirect("/app/reviews?error=not-eligible");
   }
 
-  await getPrisma().review.create({
-    data: {
-      authorId: user.id,
-      body,
-      dealId,
-      rating: Math.max(1, Math.min(5, rating)),
-      subjectId,
-      title,
-    },
+  // Unique deal/author/subject constraint makes repeated submits idempotent.
+  await getPrisma().$transaction(async (tx) => {
+    const created = await tx.review.createMany({
+      data: [{ authorId: user.id, body, dealId, rating, subjectId, title }],
+      skipDuplicates: true,
+    });
+    if (created.count === 1) {
+      await tx.auditLog.create({ data: {
+        actorId: user.id, action: "review.create", entityId: dealId, entityType: "deal",
+      } });
+    }
   });
-
-  await writeAuditLog({
-    actorId: user.id,
-    action: "review.create",
-    entityId: dealId,
-    entityType: "deal",
-  });
-  redirect("/app/reviews");
+  revalidatePath(`/app/deals/${dealId}`);
+  revalidatePath("/app/reviews");
+  redirect(`/app/deals/${dealId}?review=saved`);
 }
