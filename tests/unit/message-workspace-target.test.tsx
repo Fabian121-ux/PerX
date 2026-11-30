@@ -132,6 +132,30 @@ describe("message workspace exact targets", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reconnects after a browser restores a suspended page or returns online", async () => {
+    render(<MessageWorkspace conversations={[{ id: "conversation-1", messages: [], participantName: "Other User" }]} currentUserId="user-1" defaultConversationId="conversation-1" />);
+    const original = EventSourceMock.current;
+    expect(original).not.toBeNull();
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+    expect(EventSourceMock.current).not.toBe(original);
+    const restored = EventSourceMock.current;
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(EventSourceMock.current).not.toBe(restored);
+  });
+
+  it("keeps the chat usable if browser session storage cannot be accessed", async () => {
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("Storage unavailable", "SecurityError"); });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Storage unavailable", "QuotaExceededError"); });
+    try {
+      const view = render(<MessageWorkspace conversations={[{ id: "conversation-1", messages: [], participantName: "Other User" }]} currentUserId="user-1" defaultConversationId="conversation-1" />);
+      await act(async () => { fireEvent.change(view.getByPlaceholderText("Type a message..."), { target: { value: "Draft survives in memory" } }); });
+      expect((view.getByPlaceholderText("Type a message...") as HTMLTextAreaElement).value).toBe("Draft survives in memory");
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
+  });
+
   it("opens the routed conversation and scrolls to and highlights its exact message", async () => {
     const view = render(
       <MessageWorkspace
