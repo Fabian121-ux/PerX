@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 
+import { GuideShortcut } from "@/components/onboarding/guide-shortcut";
 import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { usePathname } from "next/navigation";
@@ -125,6 +126,7 @@ export function SecondaryMenu({
             </div>
             <div className="mt-4 rounded-xl border border-[color:var(--px-border)] p-3">
               <AppearanceSelector />
+              <Dialog.Close asChild><GuideShortcut className="mt-3" /></Dialog.Close>
             </div>
           </nav>
 

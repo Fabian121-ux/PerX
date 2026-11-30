@@ -10,9 +10,11 @@ describe("admin navigation configuration", () => {
 
     expect(groups.map((group) => group.title)).toEqual([
       "Overview",
-      "People & marketplace",
+      "People & access",
+      "Marketplace & Deals",
       "Trust & safety",
-      "Administration",
+      "Support & communication",
+      "System & security",
     ]);
     expect(hrefs.has("/admin/users")).toBe(true);
     expect(hrefs.has("/admin/trader-applications")).toBe(true);

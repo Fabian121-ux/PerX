@@ -140,6 +140,7 @@ export function DiscoverExperience({
         >
           <Field label="Search">
             <Input
+              data-tour="discover-search"
               defaultValue={params.q}
               name="q"
               placeholder="Role, skill, company or keyword"

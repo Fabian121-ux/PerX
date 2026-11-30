@@ -25,12 +25,17 @@ const navigationGroups: Array<{
     ],
   },
   {
-    title: "People & marketplace",
+    title: "People & access",
     links: [
       { href: "/admin/users", label: "Users", capability: "users:read" },
       { href: "/admin/trader-applications", label: "Trader applications", capability: "users:manage" },
       { href: "/admin/profiles", label: "Profiles", capability: "users:read" },
       { href: "/admin/verification", label: "Verification", capability: "admin:moderate" },
+    ],
+  },
+  {
+    title: "Marketplace & Deals",
+    links: [
       { href: "/admin/opportunities", label: "Opportunities", capability: "opportunity:moderate" },
       // Existing property listings still need moderation after the member-facing vertical was retired.
       { href: "/admin/real-estate", label: "Property (legacy)", capability: "opportunity:moderate" },
@@ -49,10 +54,15 @@ const navigationGroups: Array<{
     ],
   },
   {
-    title: "Administration",
+    title: "Support & communication",
     links: [
       { href: "/admin/broadcasts", label: "Broadcasts", capability: "broadcasts:create" },
       { href: "/admin/support", label: "Support", capability: "support:manage" },
+    ],
+  },
+  {
+    title: "System & security",
+    links: [
       { href: "/admin/audit", label: "Audit trail", capability: "audit:read" },
       { href: "/admin/policies", label: "Policies", capability: "policies:manage" },
       { href: "/admin/schema", label: "Schema status", capability: "settings:manage" },
@@ -120,7 +130,7 @@ export function AdminShell({
 
       <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-7 lg:px-8 lg:py-7">
         <AdminNavigation groups={groups} />
-        <main className="min-w-0 scroll-mt-24" id="admin-main">
+        <main className="min-w-0 scroll-mt-24" id="admin-main" tabIndex={-1}>
           {children}
         </main>
       </div>

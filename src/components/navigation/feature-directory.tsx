@@ -11,6 +11,7 @@ import {
   getFeatureById,
   searchFeatures,
 } from "@/lib/navigation/feature-registry";
+import { GuideShortcut } from "@/components/onboarding/guide-shortcut";
 import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { isNavigationItemActive } from "@/lib/navigation/navigation-state";
 
@@ -119,6 +120,7 @@ export function FeatureDirectory({
             {!query.trim() && (
               <div className="mt-4 rounded-2xl border border-[color:var(--px-border)] p-3 sm:p-4">
                 <AppearanceSelector />
+                <Dialog.Close asChild><GuideShortcut className="mt-3" /></Dialog.Close>
               </div>
             )}
 
