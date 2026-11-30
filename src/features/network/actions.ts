@@ -237,7 +237,8 @@ export async function acceptConnectionAction(connectionId: string) {
       user.id,
       candidate.requesterId,
     );
-    assertEligibleConnectionPair(accounts);
+    // Existing requests remain manageable when a member hides their profile.
+    assertEligibleAccountPair(accounts);
 
     const [block, current, pairConnections] = await Promise.all([
       tx.blockedUser.findFirst({
@@ -370,7 +371,8 @@ export async function rejectConnectionAction(connectionId: string) {
       user.id,
       candidate.requesterId,
     );
-    assertEligibleConnectionPair(accounts);
+    // Existing requests remain manageable when a member hides their profile.
+    assertEligibleAccountPair(accounts);
 
     const [block, current, pairConnections] = await Promise.all([
       tx.blockedUser.findFirst({

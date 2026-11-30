@@ -59,7 +59,7 @@ const tabs: {
 
 const emptyStates: Record<ConnectionTab, { body: string; title: string }> = {
   connections: {
-    body: "Accepted connections with eligible, visible PtahX members will appear here.",
+    body: "Accepted connections with eligible PtahX members will appear here. Private profiles stay hidden from discovery.",
     title: "No connections yet",
   },
   discover: {
@@ -235,20 +235,13 @@ function ConnectionCard({ entry }: { entry: NetworkEntry }) {
   return (
     <Card className="flex h-full min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
-        <Link
-          aria-label={`View ${entry.name} profile`}
-          className="shrink-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-          href={`/u/${encodeURIComponent(entry.username)}`}
-        >
-          <Avatar entry={entry} />
-        </Link>
+        {entry.profileVisible === false ? <Avatar entry={entry} /> : (
+          <Link aria-label={`View ${entry.name} profile`} className="shrink-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]" href={`/u/${encodeURIComponent(entry.username)}`}><Avatar entry={entry} /></Link>
+        )}
         <div className="min-w-0 flex-1">
-          <Link
-            className="block whitespace-normal break-words font-bold leading-5 text-[color:var(--px-text)] hover:underline [overflow-wrap:anywhere]"
-            href={`/u/${encodeURIComponent(entry.username)}`}
-          >
-            {entry.name}
-          </Link>
+          {entry.profileVisible === false ? <p className="break-words font-bold text-[color:var(--px-text)]">{entry.name}</p> : (
+            <Link className="block whitespace-normal break-words font-bold leading-5 text-[color:var(--px-text)] hover:underline [overflow-wrap:anywhere]" href={`/u/${encodeURIComponent(entry.username)}`}>{entry.name}</Link>
+          )}
           <p className="mt-1 break-all text-xs font-semibold text-[color:var(--px-text-muted)] sm:text-sm">
             @{entry.username}
           </p>
@@ -276,9 +269,7 @@ function ConnectionCard({ entry }: { entry: NetworkEntry }) {
             <p className="mr-auto text-xs font-semibold text-[color:var(--px-text-muted)]">
               Blocked {entry.blockedAt?.toLocaleDateString() ?? ""}
             </p>
-            <ButtonLink href={`/u/${entry.username}`} size="sm" variant="ghost">
-              View profile
-            </ButtonLink>
+            {entry.profileVisible !== false ? <ButtonLink href={`/u/${encodeURIComponent(entry.username)}`} size="sm" variant="ghost">View profile</ButtonLink> : null}
           </>
         ) : null}
         <RelationshipActions entry={entry} />

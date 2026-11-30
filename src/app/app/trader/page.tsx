@@ -115,7 +115,7 @@ export default async function TraderPage({
             {application.reviewerNote ??
               "Trading access is not available on this account."}
           </FormNotice>
-          <ButtonLink href="/app/support" variant="secondary">
+          <ButtonLink href="/app/service-center" variant="secondary">
             Contact support
           </ButtonLink>
         </Card>

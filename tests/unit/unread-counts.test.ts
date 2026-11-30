@@ -65,8 +65,10 @@ describe("unread count query contract", () => {
       "user-1",
     ]);
     expect(mocks.connectionCount).toHaveBeenCalledWith({
-      where: { receiverId: "user-1", status: "PENDING" },
+      where: { receiverId: "user-1", status: "PENDING", requester: expect.objectContaining({ id: { not: "user-1" }, blocksMade: { none: { blockedUserId: "user-1" } }, blocksReceived: { none: { blockerUserId: "user-1" } } }) },
     });
+    expect(sql).toContain('cp."removedAt" IS NULL');
+    expect(sql).toContain('m."deletedAt" IS NULL');
     expect(mocks.notificationCount).toHaveBeenNthCalledWith(1, {
       where: {
         OR: [

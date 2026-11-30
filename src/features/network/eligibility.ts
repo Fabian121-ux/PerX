@@ -75,7 +75,8 @@ export function getEligibleNetworkUserWhere(
   };
 }
 
-export function getDiscoverableNetworkTargetWhere(
+/** Use only inside a participant-scoped existing relationship query. */
+export function getExistingNetworkTargetWhere(
   viewerId: string,
   now = new Date(),
 ): Prisma.UserWhereInput {
@@ -84,6 +85,15 @@ export function getDiscoverableNetworkTargetWhere(
     blocksMade: { none: { blockedUserId: viewerId } },
     blocksReceived: { none: { blockerUserId: viewerId } },
     id: { not: viewerId },
+  };
+}
+
+export function getDiscoverableNetworkTargetWhere(
+  viewerId: string,
+  now = new Date(),
+): Prisma.UserWhereInput {
+  return {
+    ...getExistingNetworkTargetWhere(viewerId, now),
     profile: {
       is: {
         isDiscoverable: true,

@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ConnectionStatus, DealStatus } from "@/generated/prisma/enums";
 import { getPrisma } from "@/lib/db/prisma";
 
-import { getDiscoverableNetworkTargetWhere } from "./eligibility";
+import { getDiscoverableNetworkTargetWhere, getExistingNetworkTargetWhere } from "./eligibility";
 import type { ConnectionTab } from "./routes";
 
 export const CONNECTION_DISCOVER_LIMIT = 24;
@@ -39,6 +39,7 @@ export type NetworkEntry = {
   id: string;
   imageUrl: string | null;
   isPartner: boolean;
+  profileVisible?: boolean;
   name: string;
   relationship: NetworkRelationshipState;
   username: string;
@@ -55,6 +56,7 @@ const publicNetworkUserSelect = {
       allowConnectionRequests: true,
       allowMessagesFromConnections: true,
       headline: true,
+      isDiscoverable: true,
       profileImageUrl: true,
     },
   },
@@ -109,7 +111,9 @@ function toNetworkEntry(
   partnerUserIds: ReadonlySet<string>,
   blockedAt: Date | null = null,
 ): NetworkEntry {
+  const profileVisible = person.profile?.isDiscoverable === true;
   return {
+    profileVisible,
     canMessage:
       relationship === "CONNECTED" &&
       Boolean(person.profile?.allowMessagesFromConnections),
@@ -117,9 +121,9 @@ function toNetworkEntry(
       relationship === "AVAILABLE" &&
       Boolean(person.profile?.allowConnectionRequests),
     connectionId,
-    headline: person.profile?.headline || "PtahX member",
+    headline: profileVisible ? person.profile?.headline || "PtahX member" : "Private profile",
     id: person.id,
-    imageUrl: person.imageUrl ?? person.profile?.profileImageUrl ?? null,
+    imageUrl: profileVisible ? person.imageUrl ?? person.profile?.profileImageUrl ?? null : null,
     isPartner: partnerUserIds.has(person.id),
     name: person.name,
     relationship,
@@ -266,7 +270,7 @@ async function getDiscoverEntries(viewerId: string, q?: string | string[]) {
 }
 
 async function getIncomingEntries(viewerId: string) {
-  const eligibleTargetWhere = getDiscoverableNetworkTargetWhere(
+  const eligibleTargetWhere = getExistingNetworkTargetWhere(
     viewerId,
     new Date(),
   );
@@ -292,7 +296,7 @@ async function getIncomingEntries(viewerId: string) {
 }
 
 async function getSentEntries(viewerId: string) {
-  const eligibleTargetWhere = getDiscoverableNetworkTargetWhere(
+  const eligibleTargetWhere = getExistingNetworkTargetWhere(
     viewerId,
     new Date(),
   );
@@ -334,7 +338,7 @@ async function getBlockedEntries(viewerId: string) {
 }
 
 async function getAcceptedEntries(viewerId: string) {
-  const eligibleTargetWhere = getDiscoverableNetworkTargetWhere(
+  const eligibleTargetWhere = getExistingNetworkTargetWhere(
     viewerId,
     new Date(),
   );
@@ -378,7 +382,7 @@ export type ConnectionTabCounts = {
 
 export async function getConnectionTabCounts(viewerId: string): Promise<ConnectionTabCounts> {
   const now = new Date();
-  const eligibleTargetWhere = getDiscoverableNetworkTargetWhere(viewerId, now);
+  const eligibleTargetWhere = getExistingNetworkTargetWhere(viewerId, now);
   const [incoming, sent, connected, blocked] = await Promise.all([
     getPrisma().connection.count({
       where: { receiverId: viewerId, requester: eligibleTargetWhere, status: "PENDING" },
