@@ -121,12 +121,6 @@ export default async function TraderPage({
         </Card>
       ) : (
         <Card className="grid gap-4">
-          {params.status === "needs-changes" ? (
-            <FormNotice tone="success">
-              Please update the answers below and try again.
-            </FormNotice>
-          ) : null}
-
           {application?.status === "NEEDS_CHANGES" ? (
             <FormNotice tone="warning">
               {application.reviewerNote ??
