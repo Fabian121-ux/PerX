@@ -16,7 +16,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/session", () => ({ getCurrentUser: mocks.currentUser }));
 vi.mock("@/lib/db/prisma", () => ({ getPrisma: mocks.getPrisma }));
 vi.mock("@/lib/data/app", () => ({ getDealForUser: mocks.getDealForUser }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound, unstable_rethrow: vi.fn() }));
+vi.mock("@/lib/env", () => ({ getResolvedDataMode: () => "database" }));
 
 import AgreementDashboard from "@/app/app/escrow/page";
 import DealAgreementTimeline from "@/app/app/deals/[dealId]/escrow/page";
@@ -29,11 +30,11 @@ beforeEach(() => {
 });
 
 describe("Deal agreement dashboard free-tier query and honest UX", () => {
-  it("only requests the latest 30 authorized Deal records with minimal fields", async () => {
-    const view = render(await AgreementDashboard());
+  it("only requests a bounded page plus one authorized Deal record with minimal fields", async () => {
+    const view = render(await AgreementDashboard({}));
     expect(mocks.findMany).toHaveBeenCalledTimes(1);
     const query = mocks.findMany.mock.calls[0][0];
-    expect(query.take).toBe(30);
+    expect(query.take).toBe(21);
     expect(query.where.participants.some.userId).toBe("buyer-1");
     expect(query.select).toHaveProperty("status");
     expect(query.select).toHaveProperty("valueMinor");
@@ -50,16 +51,23 @@ describe("Deal agreement dashboard free-tier query and honest UX", () => {
       currency: "NGN", updatedAt: new Date("2026-10-19T12:00:00.000Z"),
       proposal: { opportunity: { title: "Delivery service" } },
     }]);
-    const view = render(await AgreementDashboard());
+    const view = render(await AgreementDashboard({}));
     expect(view.getByText(/funded · simulated/i)).toBeInTheDocument();
     expect(view.getByText(/Agreed value:/i)).toHaveTextContent(/not held/i);
     expect(view.getByRole("link", { name: "View state →" }).getAttribute("href"))
       .toBe("/app/deals/deal-abc/escrow");
   });
 
+  it("distinguishes unavailable records from an empty history", async () => {
+    mocks.findMany.mockRejectedValueOnce(new Error("database unavailable"));
+    const view = render(await AgreementDashboard({}));
+    expect(view.getByText(/Agreement records are temporarily unavailable/i)).toBeInTheDocument();
+    expect(view.queryByText(/No agreement records yet/i)).not.toBeInTheDocument();
+  });
+
   it("refuses a signed-out viewer before touching the Deal database", async () => {
     mocks.currentUser.mockResolvedValue(null);
-    await expect(AgreementDashboard()).rejects.toThrow("redirect:/sign-in");
+    await expect(AgreementDashboard({})).rejects.toThrow("redirect:/sign-in");
     expect(mocks.findMany).not.toHaveBeenCalled();
   });
 });
