@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { UserRound, Settings, LogOut, Sun, Moon, Monitor, ChevronRight, ChevronDown } from "lucide-react";
+import { Compass, UserRound, Settings, LogOut, Sun, Moon, Monitor, ChevronRight, ChevronDown } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -96,6 +96,7 @@ export function AccountMenu({ user, previewMode = false }: AccountMenuProps) {
             </Link>
           </DropdownMenu.Item>
           
+          {!previewMode && <DropdownMenu.Item onSelect={() => window.dispatchEvent(new Event("ptahx-open-guide"))} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[color:var(--px-text)] outline-none hover:bg-[color:var(--px-muted)] focus:bg-[color:var(--px-muted)]"><Compass aria-hidden size={16} />Start visual tour</DropdownMenu.Item>}
           <DropdownMenu.Sub>
             <DropdownMenu.SubTrigger className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[color:var(--px-text)] outline-none transition-colors hover:bg-[color:var(--px-muted)] focus:bg-[color:var(--px-muted)] data-[state=open]:bg-[color:var(--px-muted)]">
               <Sun size={16} className="text-[color:var(--px-text-muted)] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
