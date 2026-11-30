@@ -1,3 +1,4 @@
+import { DeviceAlertPreference } from "@/components/notifications/device-alert-preference";
 import { ActivityBannerPreference } from "@/components/notifications/activity-banner-preference";
 import { AppSection } from "@/components/app-section";
 import { ButtonLink } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export default async function SettingsPage() {
       <Card>
         <h2 className="mb-3 font-semibold text-[color:var(--px-text)]">Notifications</h2>
         <ActivityBannerPreference />
-        <p className="mt-3 text-xs text-[color:var(--px-text-muted)]">Background push notifications are not active yet. Alerts are shown while the website or installed app is open.</p>
+        <DeviceAlertPreference />
         <ButtonLink className="mt-3" href="/app/notifications" variant="secondary">View notifications</ButtonLink>
       </Card>
       <Card>

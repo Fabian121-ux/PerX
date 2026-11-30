@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NotificationActionLink } from "@/components/notifications/notification-action-link";
 import { useActivityBannersEnabled } from "@/components/notifications/activity-banner-preference";
+import { clearDeviceAlerts, showDeviceActivity, useDeviceAlertsEnabled } from "@/lib/notifications/device-alerts";
 import { ACTIVITY_POLL_MS, collectNewActivity, isCurrentActivityDestination, type ActivityBanner, type ActivityBannerSnapshot } from "@/lib/notifications/activity-banners";
 
 export function ActivityBanners({ userId }: { userId: string }) {
   const enabled = useActivityBannersEnabled();
-  return enabled ? <ActivityBannerFeed key={userId} userId={userId} /> : null;
+  const device = useDeviceAlertsEnabled();
+  return enabled || device ? <ActivityBannerFeed key={`${userId}:${enabled}:${device}`} userId={userId} foreground={enabled} device={device} /> : null;
 }
 
-function ActivityBannerFeed({ userId }: { userId: string }) {
+function ActivityBannerFeed({ userId, foreground, device }: { userId: string; foreground: boolean; device: boolean }) {
   const pathname = usePathname();
   const pathRef = useRef(pathname);
   const [queue, setQueue] = useState<ActivityBanner[]>([]);
@@ -28,31 +30,43 @@ function ActivityBannerFeed({ userId }: { userId: string }) {
     let controller: AbortController | null = null;
     let lastStart = 0;
     async function refresh() {
-      if (stopped || inFlight || document.visibilityState !== "visible" || !navigator.onLine || Date.now() - lastStart < 3000) return;
+      if (stopped || inFlight || (!device && document.visibilityState !== "visible") || !navigator.onLine || Date.now() - lastStart < (document.visibilityState === "visible" ? 3000 : 60_000)) return;
       inFlight = true;
       lastStart = Date.now();
       controller = new AbortController();
       try {
         const response = await fetch("/api/activity-banners", { cache: "no-store", signal: controller.signal });
         if (stopped) return;
-        if (response.status === 401) { setQueue([]); return; }
+        if (response.status === 401) { setQueue([]); void clearDeviceAlerts(); return; }
         if (!response.ok) return;
         const data = await response.json() as ActivityBannerSnapshot;
-        if (stopped || document.visibilityState !== "visible") return;
-        const notifications = collectNewActivity(data.notifications, notificationSeen, pathRef.current);
-        const posts = collectNewActivity(data.posts, postsSeen, pathRef.current);
+        if (stopped || (!device && document.visibilityState !== "visible")) return;
+        const notifications = collectNewActivity(data.notifications, notificationSeen, document.visibilityState === "visible" ? pathRef.current : "");
+        const posts = collectNewActivity(data.posts, postsSeen, document.visibilityState === "visible" ? pathRef.current : "");
         notificationSeen = notifications.seen;
         postsSeen = posts.seen;
         const fresh = [...notifications.fresh, ...posts.fresh];
+        if (document.visibilityState === "visible" && foreground) {
+          const validIds = new Set([...(data.notifications ?? []), ...(data.posts ?? [])].map((item) => item.id));
+          setQueue((old) => [...fresh, ...old.filter((item) => {
+            const sourceUnavailable = item.kind === "post" ? data.posts === null : data.notifications === null;
+            return (sourceUnavailable || validIds.has(item.id)) && !fresh.some((next) => next.id === item.id);
+          })].slice(0, 3));
+        }
         if (fresh.length) {
-          setQueue((old) => [...fresh, ...old.filter((item) => !fresh.some((next) => next.id === item.id))].slice(0, 3));
+          if (device && document.visibilityState !== "visible") {
+            void showDeviceActivity().catch(() => {});
+          }
           window.dispatchEvent(new Event("ptahx-unread-refresh"));
         }
       } catch {
         // Quietly recover after network errors, keeping the app usable.
       } finally { inFlight = false; }
     }
-    const onResume = () => { void refresh(); };
+    const onResume = () => {
+      if (device && document.visibilityState === "visible") void clearDeviceAlerts();
+      void refresh();
+    };
     const interval = window.setInterval(onResume, ACTIVITY_POLL_MS);
     window.addEventListener("focus", onResume);
     window.addEventListener("online", onResume);
@@ -61,12 +75,13 @@ function ActivityBannerFeed({ userId }: { userId: string }) {
     return () => {
       stopped = true;
       controller?.abort();
+      if (device) void clearDeviceAlerts();
       window.clearInterval(interval);
       window.removeEventListener("focus", onResume);
       window.removeEventListener("online", onResume);
       document.removeEventListener("visibilitychange", onResume);
     };
-  }, [userId]);
+  }, [userId, foreground, device]);
 
   const visibleQueue = queue.filter((item) => !isCurrentActivityDestination(pathname, item.href));
   const current = visibleQueue[0];

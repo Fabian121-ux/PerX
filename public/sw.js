@@ -1,6 +1,6 @@
-/* PtahX PWA v10 — public assets only. Authenticated HTML, RSC responses,
+/* PtahX PWA v11 — public assets only. Authenticated HTML, RSC responses,
    API data, deals, messages and Supabase media must NEVER enter CacheStorage. */
-const VERSION = "v10";
+const VERSION = "v11";
 const CACHE_PREFIX = "ptahx-";
 const SHELL_CACHE = `${CACHE_PREFIX}offline-shell-${VERSION}`;
 const BUILD_CACHE = `${CACHE_PREFIX}immutable-build-${VERSION}`;
@@ -135,4 +135,23 @@ self.addEventListener("fetch", (event) => {
   if (bucket && request.destination !== "document") {
     event.respondWith(serveImmutableAsset(event, bucket));
   }
+});
+
+
+// Device alerts contain no account identity, message text or arbitrary URL.
+// A click opens the signed-in notification center; server auth is rechecked.
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.data?.type !== "ptahx-activity") return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL("/app/notifications", self.location.origin).href;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find((client) => client.url === target);
+    if (existing) {
+      await existing.focus();
+      return;
+    }
+    // Do not navigate an existing unrelated window with potentially unsaved work.
+    await self.clients.openWindow(target);
+  })());
 });
