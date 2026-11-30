@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { redirect } from "next/navigation";
+import { CommerceNavigation } from "@/components/deals/commerce-navigation";
+import { PendingActionButton } from "@/components/ui/pending-action-button";
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { FormNotice } from "@/components/ui/form-notice";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/form";
@@ -22,8 +25,9 @@ export default async function ProposalsSentPage({
   searchParams: Promise<{ cursor?: string; draft?: string; error?: string }>;
 }) {
   const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
   const params = await searchParams;
-  const page = await getUserProposalsPage(user!.id, "sent", {
+  const page = await getUserProposalsPage(user.id, "sent", {
     cursor: params.cursor,
     pageSize: 20,
   });
@@ -31,10 +35,10 @@ export default async function ProposalsSentPage({
 
   return (
     <AppSection
-      description="Drafts stay editable and private. Every submitted version is locked and retained so accepted terms cannot be silently replaced."
+      description="Manage drafts, submitted terms and revisions in one place."
       title="Proposals sent"
     >
-      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/received" variant="secondary">Received proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
+      <CommerceNavigation active="/app/proposals/sent" />
       {params.draft === "existing" ? <FormNotice tone="info">An active proposal already exists. Continue from its existing record below.</FormNotice> : null}
       {params.error ? <FormNotice tone="warning">The proposal action could not be completed. Check the current record and your account eligibility.</FormNotice> : null}
       {proposals.length ? (
@@ -55,7 +59,7 @@ export default async function ProposalsSentPage({
                       <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
                         Proposal record
                       </p>
-                      <h2 className="mt-1 text-lg font-black">
+                      <h2 className="mt-1 break-words text-lg font-black">
                         {proposal.opportunity.title}
                       </h2>
                     </div>
@@ -109,6 +113,7 @@ export default async function ProposalsSentPage({
                           <Field label="Amount">
                             <Input
                               defaultValue={minorToInput(draft.amountMinor)}
+                              inputMode="decimal"
                               name="amount"
                               required
                             />
@@ -117,6 +122,7 @@ export default async function ProposalsSentPage({
                             <Input
                               defaultValue={draft.deliveryDays}
                               min={1}
+                              max={365}
                               name="deliveryDays"
                               required
                               type="number"
@@ -126,6 +132,7 @@ export default async function ProposalsSentPage({
                             <Input
                               defaultValue={draft.includedRevisions}
                               min={0}
+                              max={12}
                               name="revisions"
                               required
                               type="number"
@@ -135,25 +142,28 @@ export default async function ProposalsSentPage({
                         <Field label="Scope and acceptance details">
                           <Textarea
                             defaultValue={draft.description}
+                            minLength={40}
+                            maxLength={2000}
                             name="description"
                             required
                           />
                         </Field>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="submit" variant="secondary">
+                          <PendingActionButton type="submit" variant="secondary">
                             Save draft changes
-                          </Button>
-                          <Button formAction={submitProposalDraftAction} type="submit">
+                          </PendingActionButton>
+                          <PendingActionButton formAction={submitProposalDraftAction} pendingLabel="Submitting…" type="submit">
                             Submit and lock v{draft.versionNumber}
-                          </Button>
-                          <Button
+                          </PendingActionButton>
+                          <PendingActionButton
                             formAction={deleteProposalDraftAction}
                             formNoValidate
+                            pendingLabel="Deleting…"
                             type="submit"
                             variant="destructive"
                           >
                             Delete draft
-                          </Button>
+                          </PendingActionButton>
                         </div>
                       </form>
                     </div>
@@ -173,9 +183,9 @@ export default async function ProposalsSentPage({
                           type="hidden"
                           value={latestSubmitted.id}
                         />
-                        <Button type="submit" variant="secondary">
+                        <PendingActionButton type="submit" variant="secondary" pendingLabel="Creating…">
                           Create revision
-                        </Button>
+                        </PendingActionButton>
                       </form>
                     </div>
                   ) : null}
@@ -196,7 +206,7 @@ export default async function ProposalsSentPage({
                               {formatMoney(version.amountMinor, version.currency)}
                             </span>
                           </div>
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[color:var(--px-text-muted)]">
+                          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text-muted)]">
                             {version.description}
                           </p>
                           <p className="mt-3 text-xs font-bold text-[color:var(--px-text-muted)]">
@@ -212,7 +222,8 @@ export default async function ProposalsSentPage({
         </div>
       ) : (
         <EmptyState
-          body="Create a private draft or submit a proposal from an opportunity detail page."
+          action={<ButtonLink href="/app/discover">Find an opportunity</ButtonLink>}
+          body="Choose an opportunity to create a private draft or submit a proposal."
           title="No proposals yet"
         />
       )}

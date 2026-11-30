@@ -13,6 +13,7 @@ import type { ReactElement } from "react";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { UnreadCounts } from "@/lib/data/unread-counts";
 import {
+  canAccessFeature,
   getFeatureById,
   secondaryNavigation,
 } from "@/lib/navigation/feature-registry";
@@ -81,6 +82,16 @@ export function SecondaryMenu({
             aria-label="Secondary navigation"
             className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
           >
+            <section aria-label="Work and business" className="mb-4">
+              <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--px-text-muted)]">Work and business</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {(["trader", "proposals", "deals", "reviews", "wallet", "escrow"] as const).map((id) => getFeatureById(id)).filter((feature) => canAccessFeature(feature, user.roles)).map((feature) => {
+                  const Icon = feature.icon;
+                  return <Dialog.Close asChild key={feature.id}><Link href={feature.href} className="flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl border border-[color:var(--px-border)] px-3 py-2 text-xs font-semibold leading-4 text-[color:var(--px-text)] hover:bg-[color:var(--px-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><Icon aria-hidden size={17} className="text-[color:var(--px-primary-ink)]" />{feature.label}</Link></Dialog.Close>;
+                })}
+              </div>
+            </section>
+            <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--px-text-muted)]">Account and support</h3>
             <div className="grid gap-1">
               {secondaryNavigation.map((item) => {
                 const feature = getFeatureById(item.featureId);
