@@ -77,6 +77,7 @@ export function DiscoverExperience({
       : activeType === "MARKETPLACE" && mode !== "app"
         ? "Marketplace"
         : null;
+  const compact = mode === "app";
   const resultCount = showPeople
     ? profiles.length
     : unavailableView
@@ -100,23 +101,19 @@ export function DiscoverExperience({
   };
 
   return (
-    <div className="grid gap-6">
-      <section className="overflow-hidden rounded-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 shadow-[var(--px-shadow)] sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+    <div className={compact ? "grid min-w-0 gap-4" : "grid gap-6"}>
+      <section className={`overflow-hidden rounded-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow)] ${compact ? "p-4" : "p-5 sm:p-6"}`}>
+        <div className={compact ? "min-w-0" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"}>
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-[color:var(--px-primary)]">
-              Discovery
-            </p>
-            <h1 className="mt-2 text-3xl font-black text-[color:var(--px-text)] sm:text-4xl">
-              Find trusted people, work and business opportunities.
+            {!compact ? <p className="text-sm font-bold uppercase tracking-wide text-[color:var(--px-primary)]">Discovery</p> : null}
+            <h1 className={compact ? "text-2xl font-black text-[color:var(--px-text)] sm:text-3xl" : "mt-2 text-3xl font-black text-[color:var(--px-text)] sm:text-4xl"}>
+              {compact ? "Discover" : "Find trusted people, work and business opportunities."}
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[color:var(--px-text-muted)]">
-              Search across active PtahX listings with simple filters, clear
-              trust indicators and enquiry-first marketplace behavior during
-              beta.
+              {compact ? "Find people, startups, work and services." : "Search across active PtahX listings with simple filters, clear trust indicators and enquiry-first marketplace behavior during beta."}
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
+          {!compact ? <div className="grid grid-cols-3 gap-2 text-center">
             {[
               ["People", "Profiles"],
               ["Work", "Listings"],
@@ -134,12 +131,12 @@ export function DiscoverExperience({
                 </p>
               </div>
             ))}
-          </div>
+          </div> : null}
         </div>
 
         <form
           action={basePath}
-          className="mt-5 grid gap-3 rounded-[18px] border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]"
+          className={compact ? "mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "mt-5 grid gap-3 rounded-[18px] border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]"}
         >
           <Field label="Search">
             <Input
@@ -149,6 +146,7 @@ export function DiscoverExperience({
               placeholder="Role, skill, company or keyword"
             />
           </Field>
+          {compact ? <><input name="type" type="hidden" value={activeType} /><input name="category" type="hidden" value={params.category ?? ""} /></> : <>
           <Field label="Type">
             <Select defaultValue={params.type ?? ""} name="type">
               {typeTabs.map((tab) => (
@@ -168,6 +166,7 @@ export function DiscoverExperience({
               ))}
             </Select>
           </Field>
+          </>}
           <Button className="self-end" type="submit">
             <Search aria-hidden className="mr-2" size={16} />
             Search
@@ -175,7 +174,7 @@ export function DiscoverExperience({
         </form>
       </section>
 
-      <div className="dashboard-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+      <nav aria-label="Discovery types" className="dashboard-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         {typeTabs.map((tab) => {
           const active = activeType === tab.value;
           const Icon = tab.icon;
@@ -186,6 +185,7 @@ export function DiscoverExperience({
                   ? "bg-[color:var(--px-primary)] text-white ring-[color:var(--px-primary)]"
                   : "bg-[color:var(--px-surface)] text-[color:var(--px-text-muted)] ring-[color:var(--px-border)] hover:text-[color:var(--px-primary)]"
               }`}
+              aria-current={active ? "page" : undefined}
               href={tabHref(tab.value)}
               key={tab.label}
             >
@@ -194,9 +194,9 @@ export function DiscoverExperience({
             </a>
           );
         })}
-      </div>
+      </nav>
 
-      <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
+      <div className={compact ? "grid min-w-0 gap-4 xl:grid-cols-[240px_minmax(0,1fr)]" : "grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)_320px]"}>
         <aside className="hidden self-start rounded-[24px] bg-[color:var(--px-surface)] p-5 shadow-sm ring-1 ring-[color:var(--px-border)] xl:block">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-[color:var(--px-text)]">Refine</h2>
@@ -254,10 +254,10 @@ export function DiscoverExperience({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--px-radius)] bg-[color:var(--px-surface)] px-4 py-3 shadow-sm ring-1 ring-[color:var(--px-border)]">
             <div>
               <p className="text-sm font-bold text-[color:var(--px-text)]">
-                {resultCount} results on this page
+                {dataUnavailable ? "Results unavailable" : `${resultCount} results on this page`}
               </p>
                 <p className="text-xs text-[color:var(--px-text-muted)]">
-                Newest first
+                {!dataUnavailable ? "Newest first" : "Try again shortly"}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -266,13 +266,7 @@ export function DiscoverExperience({
                 categories={categories}
                 params={params}
               />
-              <span
-                className="grid h-10 w-10 place-items-center rounded-[var(--px-radius-sm)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]"
-                aria-label="Grid view"
-                role="img"
-              >
-                <Grid2X2 size={17} />
-              </span>
+              {params.q || params.category || activeType ? <Link className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-bold text-[color:var(--px-primary-ink)] hover:underline" href={basePath}>Clear filters</Link> : null}
             </div>
           </div>
 
@@ -328,7 +322,7 @@ export function DiscoverExperience({
           ) : null}
         </section>
 
-        <aside className="grid gap-5 self-start">
+        {!compact ? <aside className="grid gap-5 self-start">
           <Card>
             <h2 className="font-bold text-[color:var(--px-text)]">
               Trust signals
@@ -420,7 +414,7 @@ export function DiscoverExperience({
               ))}
             </div>
           </Card>
-        </aside>
+        </aside> : null}
       </div>
     </div>
   );
