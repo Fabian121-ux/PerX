@@ -51,6 +51,30 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "Open the PtahX getting started guide" })).toHaveCount(0);
+    if (testInfo.project.name === "mobile-chrome") {
+      await page.getByRole("button", { name: "Open secondary menu" }).click();
+      await page.getByRole("dialog", { name: "More from PtahX" }).getByRole("button", { name: "Start visual tour" }).click();
+    } else {
+      await page.getByRole("button", { name: "Open account menu" }).click();
+      await page.getByRole("menuitem", { name: "Start visual tour" }).click();
+    }
+    await expect(page.getByRole("dialog", { name: "Your Home feed" })).toBeVisible();
+    const spotlight = page.getByTestId("product-tour-spotlight");
+    await expect(spotlight).toBeVisible();
+    const spot = await spotlight.boundingBox();
+    expect(spot?.x).toBeGreaterThanOrEqual(0);
+    expect(spot?.width).toBeGreaterThan(2);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Explore shortcuts" })).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/discover$/);
+    await expect(page.getByRole("dialog", { name: "Find opportunities" })).toBeVisible();
+    await expect(spotlight).toBeVisible();
+    await page.getByRole("button", { name: "Skip tour" }).click();
+    await expect(page.getByTestId("product-tour-overlay")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Expand the getting started guide" })).toHaveCount(0);
+    await page.goto("/app");
     if (testInfo.project.name === "mobile-chrome") {
       await page.getByRole("button", { name: "Open secondary menu" }).click();
       const menu = page.getByRole("dialog", { name: "More from PtahX" });
