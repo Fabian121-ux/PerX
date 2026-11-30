@@ -950,6 +950,7 @@ export function MessageWorkspace({
       if (syncInFlight) return;
       syncInFlight = true;
       const requestVersion = ++syncVersion;
+      let expiredCursor = false;
       try {
         const params = new URLSearchParams();
         if (activeId) {
@@ -967,6 +968,7 @@ export function MessageWorkspace({
           // snapshot and discard potentially stale older message history.
           delete mutationCursorsRef.current[activeId];
           freshHistoryId = activeId;
+          expiredCursor = true;
           params.delete("mutationCursor");
           response = await fetch(`/api/messages/sync?${params}`, { cache: "no-store" });
           if (!active || requestVersion !== syncVersion) return;
@@ -983,6 +985,9 @@ export function MessageWorkspace({
           }
           replaceExpiredHistory(incoming);
           await reconcileConversationSnapshot(incoming);
+          if (expiredCursor && active && requestVersion === syncVersion) {
+            setLiveConnectionVersion((version) => version + 1);
+          }
         }
       } catch {
         // Polling is the fallback freshness path; persisted messages remain available after refresh.
