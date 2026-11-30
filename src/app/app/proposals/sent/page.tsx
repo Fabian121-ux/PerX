@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { redirect, unstable_rethrow } from "next/navigation";
+import { WorkNavigation } from "@/components/workspace/work-navigation";
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
@@ -22,22 +24,24 @@ export default async function ProposalsSentPage({
   searchParams: Promise<{ cursor?: string; draft?: string; error?: string }>;
 }) {
   const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
   const params = await searchParams;
-  const page = await getUserProposalsPage(user!.id, "sent", {
-    cursor: params.cursor,
-    pageSize: 20,
+  const page = await getUserProposalsPage(user.id, "sent", { cursor: params.cursor, pageSize: 20 }).catch((error: unknown) => {
+    unstable_rethrow(error);
+    console.error("[ptahx:proposals] unavailable", { direction: "sent" });
+    return null;
   });
-  const proposals = page.items;
+  const proposals = page?.items ?? [];
 
   return (
     <AppSection
       description="Drafts stay editable and private. Every submitted version is locked and retained so accepted terms cannot be silently replaced."
       title="Proposals sent"
     >
-      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/received" variant="secondary">Received proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
+      <WorkNavigation current="sent" />
       {params.draft === "existing" ? <FormNotice tone="info">An active proposal already exists. Continue from its existing record below.</FormNotice> : null}
       {params.error ? <FormNotice tone="warning">The proposal action could not be completed. Check the current record and your account eligibility.</FormNotice> : null}
-      {proposals.length ? (
+      {!page ? <FormNotice tone="warning">Proposals are temporarily unavailable. Your records have not changed.</FormNotice> : proposals.length ? (
         <div className="grid gap-5">
           {proposals.map((proposal: any) => {
             const draft = proposal.versions.find(
@@ -212,16 +216,17 @@ export default async function ProposalsSentPage({
         </div>
       ) : (
         <EmptyState
+          action={<ButtonLink href="/app/discover">Find opportunities</ButtonLink>}
           body="Create a private draft or submit a proposal from an opportunity detail page."
           title="No proposals yet"
         />
       )}
-      <CursorPagination
+      {page && <CursorPagination
         basePath="/app/proposals/sent"
         cursor={page.cursor}
         label="Sent proposals pagination"
         nextCursor={page.nextCursor}
-      />
+      />}
     </AppSection>
   );
 }
