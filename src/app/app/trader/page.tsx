@@ -1,6 +1,7 @@
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormNotice } from "@/components/ui/form-notice";
+import { ActivatePendingTraderApplication } from "@/components/trader/activate-pending-application";
 import { TraderApplicationForm } from "@/components/trader/trader-application-form";
 import { TraderStatusRetry } from "@/components/trader/trader-status-retry";
 import { requireUser } from "@/lib/auth/session";
@@ -87,14 +88,13 @@ export default async function TraderPage({
       ) : application?.status === "PENDING_REVIEW" ? (
         <Card className="grid gap-3">
           <FormNotice tone="info">
-            Under review
+            Application received
             {application.submittedAt
               ? ` · submitted ${application.submittedAt.toLocaleDateString()}`
               : ""}
           </FormNotice>
           <p className="text-sm leading-6 text-[color:var(--px-text-muted)]">
-            We&apos;ll notify you when a decision has been made. Nothing else on
-            your account changes in the meantime.
+            You can now activate trading access through our automatic eligibility checks. No manual approval is required for eligible accounts.
           </p>
           <dl className="grid gap-2 text-sm">
             <div>
@@ -106,6 +106,7 @@ export default async function TraderPage({
               </dd>
             </div>
           </dl>
+          <ActivatePendingTraderApplication />
         </Card>
       ) : application?.status === "REJECTED" ||
         application?.status === "SUSPENDED" ? (
@@ -120,17 +121,16 @@ export default async function TraderPage({
         </Card>
       ) : (
         <Card className="grid gap-4">
-          {params.status === "submitted" ? (
+          {params.status === "needs-changes" ? (
             <FormNotice tone="success">
-              Application received. We&apos;ll let you know when it has been
-              reviewed.
+              Please update the answers below and try again.
             </FormNotice>
           ) : null}
 
           {application?.status === "NEEDS_CHANGES" ? (
             <FormNotice tone="warning">
               {application.reviewerNote ??
-                "A reviewer asked for a little more detail."}
+                "Your application needs a little more detail."}
             </FormNotice>
           ) : null}
 
