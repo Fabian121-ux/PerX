@@ -1,3 +1,4 @@
+import { getEligibleNetworkUserWhere } from "@/features/network/eligibility";
 import { getPrisma } from "@/lib/db/prisma";
 import { roleLabels, type RoleName } from "@/lib/permissions/capabilities";
 import {
@@ -181,9 +182,7 @@ export async function getPeopleDirectory(
     skip: params.cursor ? 1 : 0,
     take: pageSize + 1,
     where: {
-      accountClassification: "PUBLIC_BETA_USER",
-      emailVerifiedAt: { not: null },
-      verificationStatus: "VERIFIED",
+      AND: [getEligibleNetworkUserWhere()],
       id: { notIn: [...excludedIds] },
       isActive: true,
       profile: {
@@ -296,9 +295,7 @@ export async function getPublicPeopleDirectory(
     skip: params.cursor ? 1 : 0,
     take: take + 1,
     where: {
-      accountClassification: "PUBLIC_BETA_USER",
-      emailVerifiedAt: { not: null },
-      verificationStatus: "VERIFIED",
+      AND: [getEligibleNetworkUserWhere()],
       isActive: true,
       profile: {
         is: {
