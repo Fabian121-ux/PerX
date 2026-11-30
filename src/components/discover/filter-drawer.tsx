@@ -75,7 +75,7 @@ export function MobileFilterDrawer({
             </Field>
             <Field label="Listing type">
               <Select defaultValue={params.type ?? ""} name="type">
-                {typeOptions.map(([value, label]) => (
+                {(basePath === "/app/discover" ? [...typeOptions, ["FOUNDERS", "Founders"], ["STARTUP", "Startups"], ["COFOUNDER", "Cofounders"], ["FREELANCE_PROJECT", "Freelance"]] : typeOptions).map(([value, label]) => (
                   <option key={value || "all"} value={value}>
                     {label}
                   </option>
