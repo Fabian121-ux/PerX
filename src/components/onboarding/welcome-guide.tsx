@@ -56,12 +56,17 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
   }, [dismiss, pathname, router]);
 
   useEffect(() => {
+    let frame = 0;
     const handle = () => {
+      window.cancelAnimationFrame(frame);
       // Let the launch menu finish its Radix close/focus lifecycle first.
-      window.requestAnimationFrame(begin);
+      frame = window.requestAnimationFrame(begin);
     };
     window.addEventListener("ptahx-open-guide", handle);
-    return () => window.removeEventListener("ptahx-open-guide", handle);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("ptahx-open-guide", handle);
+    };
   }, [begin]);
 
   const end = () => {
@@ -103,7 +108,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       if (!scrolled) {
         scrolled = true;
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        target?.scrollIntoView?.({ block: "center", inline: "nearest", behavior: reduceMotion ? "instant" : "smooth" });
+        target?.scrollIntoView?.({ block: "center", inline: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
       }
       const rect = clampSpotlight(next.getBoundingClientRect(), window.innerWidth, window.innerHeight);
       setSpotlight((previous) => {
@@ -178,6 +183,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
             <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-[color:var(--px-muted)]"><div className="h-full rounded-full bg-[color:var(--px-primary)] motion-safe:transition-all" style={{ width: `${((index + 1) / Math.max(1, steps.length)) * 100}%` }} /></div>
             <Dialog.Title className="text-lg font-black">{step?.title ?? "Visual tour"}</Dialog.Title>
             <Dialog.Description className="text-sm leading-5 text-[color:var(--px-text-muted)]">{step?.body}</Dialog.Description>
+            {ready && !hole ? <p className="text-xs text-[color:var(--px-text-muted)]">If this control is unavailable in your current view, you can continue to the next step.</p> : null}
             {!ready && step ? <p role="status" className="text-xs text-[color:var(--px-text-muted)]">Opening section… <button type="button" className="font-bold underline" onClick={() => router.push(step.route)}>Retry</button></p> : null}
             <div className="flex items-center justify-between gap-2">
               <Button type="button" variant="ghost" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous step"><ArrowLeft aria-hidden size={18} /></Button>
