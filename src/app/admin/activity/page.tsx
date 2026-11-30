@@ -18,7 +18,8 @@ type ActivityMetric = {
 
 export default async function AdminActivityPage() {
   const admin = await requireCapabilityOrNotFound("admin:access");
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+  const since = new Date();
+  since.setTime(since.getTime() - 7 * 24 * 60 * 60_000);
   const metrics: ActivityMetric[] = [
     {
       label: "New accounts", detail: "Accounts registered in the last 7 days",
