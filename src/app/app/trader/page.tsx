@@ -79,7 +79,7 @@ export default async function TraderPage({
       ) : alreadyTrader ? (
         <Card className="grid gap-4">
           <FormNotice tone="success">
-            Trading access is active on this account.
+            {params.status === "approved" ? "Your application was approved automatically. Trading access is active." : "Trading access is active on this account."}
           </FormNotice>
           <ButtonLink href="/app/opportunities/new">
             Create your first opportunity
