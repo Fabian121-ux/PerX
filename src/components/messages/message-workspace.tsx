@@ -32,7 +32,6 @@ import {
   Info,
   Menu,
   MessageSquarePlus,
-  Loader2,
   LockKeyhole,
   MoreVertical,
   Pencil,
