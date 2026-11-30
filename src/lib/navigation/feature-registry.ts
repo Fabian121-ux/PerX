@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   SquarePen,
+  Star,
   MapPinned,
   Truck,
   UserCircle,
@@ -128,6 +129,15 @@ export const featureRegistry = [
       route still enforces `opportunity:create` server-side, and the composer is
       never rendered for a user without it.
     */
+  },
+  {
+    description: "Activate eligible publishing access or check your trader status.",
+    group: "work",
+    href: "/app/trader",
+    icon: BriefcaseBusiness,
+    id: "trader",
+    keywords: ["become a trader", "activation", "publish", "application"],
+    label: "Trader access",
   },
   {
     description: "Review your drafts and published posts.",
@@ -245,6 +255,15 @@ export const featureRegistry = [
     keywords: ["escrow", "transaction protection", "being prepared"],
     label: "Escrow",
     showInSidebar: true,
+  },
+  {
+    description: "Give feedback on completed agreements and read your recent reviews.",
+    group: "finance",
+    href: getAppRoute("reviews"),
+    icon: Star,
+    id: "reviews",
+    keywords: ["feedback", "ratings", "completed agreements"],
+    label: "Reviews",
   },
   {
     description: "Review trust signals, verification, and platform guidance.",
