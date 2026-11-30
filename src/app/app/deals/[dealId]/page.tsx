@@ -18,6 +18,12 @@ import { AppSection } from "@/components/app-section";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { FormNotice } from "@/components/ui/form-notice";
+import { DealSubmitButton } from "@/components/deals/deal-submit-button";
+import { createReviewAction } from "@/features/deals/actions";
+import { hasCapability } from "@/lib/permissions/capabilities";
+import { unstable_rethrow } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getConversationForUser, getDealForUser } from "@/lib/data/app";
 import { formatMoney } from "@/lib/money";
@@ -26,8 +32,10 @@ import { getPaymentReadiness } from "@/lib/payments/service";
 
 export default async function DealWorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ dealId: string }>;
+  searchParams?: Promise<{ review?: string; error?: string }>;
 }) {
   const { dealId } = await params;
   const user = await getCurrentUser();
@@ -50,9 +58,17 @@ export default async function DealWorkspacePage({
 
   // The original conversation may have been removed or may not include this
   // viewer in legacy data. Verify chat access rather than leaking a link.
-  const relatedConversation = originalConversationId
-    ? await getConversationForUser(originalConversationId, user.id)
-    : null;
+  let discussionUnavailable = false;
+  let relatedConversation = null;
+  if (originalConversationId) {
+    try {
+      relatedConversation = await getConversationForUser(originalConversationId, user.id);
+    } catch (error) {
+      unstable_rethrow(error);
+      discussionUnavailable = true;
+      console.error("[ptahx:deal-discussion]", { route: "/app/deals/[dealId]", operation: "load-linked-discussion" });
+    }
+  }
   const discussionHref = relatedConversation
     ? `/app/messages/${originalConversationId}`
     : null;
@@ -60,6 +76,11 @@ export default async function DealWorkspacePage({
   const acceptedTerms = deal.proposalVersion;
   const paymentReadiness = getPaymentReadiness();
   const amount = formatMoney(deal.valueMinor, deal.currency);
+  const query = (await searchParams) ?? {};
+  const completed = ["APPROVED", "RELEASED"].includes(deal.status);
+  const reviewTargets = completed && hasCapability(user.roles, "review:create:eligible")
+    ? participants.filter((participant: { userId: string }) => participant.userId !== user.id && !(deal.reviews ?? []).some((review: { authorId: string; subjectId: string }) => review.authorId === user.id && review.subjectId === participant.userId))
+    : [];
 
   return (
     <AppSection
@@ -203,7 +224,7 @@ export default async function DealWorkspacePage({
               </Link>
             ) : (
               <p className="mt-3 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 text-sm leading-5 text-[color:var(--px-text-muted)]">
-                No accessible linked conversation is available for this Deal. Use the agreement records instead.
+                {discussionUnavailable ? "Discussion is temporarily unavailable. The agreement records remain available." : "No accessible linked conversation is available for this Deal. Use the agreement records instead."}
               </p>
             )}
           </Card>
@@ -218,6 +239,24 @@ export default async function DealWorkspacePage({
               ))}
             </ul>
           </Card>
+          {completed ? (
+            <Card>
+              <h2 className="text-base font-black text-[color:var(--px-text)]">Agreement feedback</h2>
+              <p className="mt-2 text-sm text-[color:var(--px-text-muted)]">Work approval is recorded. Leave feedback on the other participant; this is not confirmation of a payment.</p>
+              {query.review === "saved" ? <FormNotice className="mt-3" tone="success">Your review is recorded.</FormNotice> : null}
+              {query.error === "invalid-review" ? <FormNotice className="mt-3" tone="error">Enter a rating from 1 to 5, a title and your feedback.</FormNotice> : null}
+              {reviewTargets.length ? (
+                <form action={createReviewAction} className="mt-4 grid gap-3">
+                  <input name="dealId" type="hidden" value={deal.id} />
+                  <Field label="Participant"><Select name="subjectId" required>{reviewTargets.map((target: { userId: string; user?: { name?: string | null } }) => <option key={target.userId} value={target.userId}>{target.user?.name || "Participant"}</option>)}</Select></Field>
+                  <Field label="Rating"><Select name="rating" required defaultValue=""><option value="" disabled>Choose a rating</option>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</Select></Field>
+                  <Field label="Review title"><Input name="title" required maxLength={120} /></Field>
+                  <Field label="Your feedback"><Textarea name="body" required maxLength={1200} /></Field>
+                  <DealSubmitButton label="Submit review" pendingLabel="Saving review…" />
+                </form>
+              ) : <p className="mt-3 text-sm text-[color:var(--px-text-muted)]">No further reviews are available for you on this agreement.</p>}
+            </Card>
+          ) : null}
           {deal.proposal.opportunity.type === "PRODUCT" ? (
             <Card>
               <h2 className="flex items-center gap-2 font-black text-[color:var(--px-text)]"><Truck aria-hidden size={18} /> Delivery tracking</h2>

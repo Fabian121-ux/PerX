@@ -1207,8 +1207,22 @@ export async function acceptProposalAction(formData: FormData) {
     },
     where: { id: parsed.data, status: "SUBMITTED" },
   });
+  if (!version) {
+    // Retrying a completed acceptance (double tap, lost response, refresh)
+    // should reopen the exact existing agreement, not make a second one.
+    const acceptedDeal = await getPrisma().deal.findFirst({
+      select: { id: true },
+      where: {
+        proposalVersionId: parsed.data,
+        proposal: { opportunity: { ownerId: user.id } },
+        participants: { some: { userId: user.id } },
+        proposalVersion: { status: "ACCEPTED" },
+      },
+    });
+    if (acceptedDeal) redirect(`/app/deals/${acceptedDeal.id}`);
+    redirect("/app?error=forbidden");
+  }
   if (
-    !version ||
     version.proposal.deal ||
     version.proposal.opportunity.ownerId !== user.id ||
     !version.proposal.conversationId

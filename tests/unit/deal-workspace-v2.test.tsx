@@ -19,9 +19,11 @@ vi.mock("@/lib/data/app", () => ({
   getConversationForUser: mocks.getConversationForUser,
 }));
 vi.mock("@/lib/payments/service", () => ({ getPaymentReadiness: mocks.getPaymentReadiness }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: mocks.notFound, unstable_rethrow: vi.fn() }));
+vi.mock("@/features/deals/actions", () => ({ createReviewAction: vi.fn(), submitDeliveryAction: vi.fn(), approveDeliveryAction: vi.fn() }));
 
 import DealWorkspacePage from "@/app/app/deals/[dealId]/page";
+import DeliveriesPage from "@/app/app/deals/[dealId]/deliveries/page";
 
 const deal = {
   id: "deal-real-1",
@@ -82,6 +84,44 @@ describe("participant-authorized Deal room", () => {
     const view = render(await page());
     expect(view.getByText(/No accessible linked conversation/i)).toBeInTheDocument();
     expect(view.queryByRole("link", { name: /Open conversation/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps locked agreement terms accessible during a linked chat outage", async () => {
+    mocks.getConversationForUser.mockRejectedValueOnce(new Error("Database unavailable"));
+    const view = render(await page());
+    expect(view.getByText(/Discussion is temporarily unavailable/i)).toBeInTheDocument();
+    expect(view.getByText(/Terms v2 locked/i)).toBeInTheDocument();
+    expect(view.queryByRole("link", { name: /Open conversation/i })).not.toBeInTheDocument();
+  });
+
+  it("allows feedback on approved non-custodial deals and hides already-reviewed targets", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
+    const completed = { ...deal, status: "APPROVED", milestones: deal.milestones.map((item) => ({ ...item, status: "APPROVED" })) };
+    mocks.getDealForUser.mockResolvedValue(completed);
+    const view = render(await page());
+    expect(view.getByRole("button", { name: "Submit review" })).toBeInTheDocument();
+    expect(view.getByRole("option", { name: "Provider" })).toBeInTheDocument();
+    view.unmount();
+    mocks.getDealForUser.mockResolvedValue({ ...completed, reviews: [{ authorId: "user-buyer", subjectId: "user-provider" }] });
+    const second = render(await page());
+    expect(second.queryByRole("button", { name: "Submit review" })).not.toBeInTheDocument();
+  });
+
+  it("shows the actual submitted work before the client can approve it", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
+    mocks.getDealForUser.mockResolvedValue({
+      ...deal, status: "SUBMITTED",
+      milestones: [{ ...deal.milestones[1], status: "SUBMITTED" }],
+      deliveries: [{ id: "delivery-1", milestoneId: "m2", title: "Completed shipment", notes: "Shipment record is ready for review.", status: "SUBMITTED", createdAt: new Date() }],
+    });
+    const view = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(view.getAllByText("Shipment record is ready for review.").length).toBeGreaterThan(0);
+    expect(view.getByRole("button", { name: "Approve submitted milestone" })).toBeInTheDocument();
+    view.unmount();
+    mocks.getDealForUser.mockResolvedValue({ ...deal, status: "SUBMITTED", milestones: [{ ...deal.milestones[1], status: "SUBMITTED" }], deliveries: [] });
+    const second = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(second.queryByRole("button", { name: "Approve submitted milestone" })).not.toBeInTheDocument();
+    expect(second.getByText(/Approval is unavailable/i)).toBeInTheDocument();
   });
 
   it("does not fetch related conversation for a Deal that the viewer cannot access", async () => {

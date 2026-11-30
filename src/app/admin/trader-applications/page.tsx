@@ -88,7 +88,7 @@ export default async function AdminTraderApplicationsPage() {
 
   return (
     <AdminSection
-      description="Applications for trading access. Approving grants the capability that allows publishing; declining withdraws it without removing existing content."
+      description="Eligible trader applications are approved automatically. This queue is for legacy pending applications and exceptions that may require support. Automated decisions are recorded in the Audit trail."
       title="Trader applications"
     >
       {applicationsUnavailable ? (
