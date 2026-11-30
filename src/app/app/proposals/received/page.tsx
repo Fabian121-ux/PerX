@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { redirect } from "next/navigation";
+import { CommerceNavigation } from "@/components/deals/commerce-navigation";
+import { PendingActionButton } from "@/components/ui/pending-action-button";
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/form";
 import {
@@ -20,8 +22,9 @@ export default async function ProposalsReceivedPage({
   searchParams: Promise<{ cursor?: string }>;
 }) {
   const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
   const params = await searchParams;
-  const page = await getUserProposalsPage(user!.id, "received", {
+  const page = await getUserProposalsPage(user.id, "received", {
     cursor: params.cursor,
     pageSize: 20,
   });
@@ -29,13 +32,13 @@ export default async function ProposalsReceivedPage({
 
   return (
     <AppSection
-      description="Review exact submitted versions. Accept, reject, or record an objection; ordinary chat messages never count as acceptance."
+      description="Review submitted terms, request changes or accept an agreement."
       title="Proposals received"
     >
-      <div className="mb-5 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-300/20 dark:bg-amber-950/20 dark:text-amber-100">
+      <CommerceNavigation active="/app/proposals/received" />
+      <div className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-300/20 dark:bg-amber-950/20 dark:text-amber-100">
         Accepting creates a Deal record from the selected locked version. Online payment and escrow custody are not active; no funds are collected or held.
       </div>
-      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/sent" variant="secondary">Sent proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
       {proposals.length ? (
         <div className="grid gap-5">
           {proposals.map((proposal: any) => {
@@ -51,7 +54,7 @@ export default async function ProposalsReceivedPage({
                     <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[color:var(--px-text-muted)]">
                       From {proposal.sender.name}
                     </p>
-                    <h2 className="mt-1 text-lg font-black text-[color:var(--px-text)]">
+                    <h2 className="mt-1 break-words text-lg font-black text-[color:var(--px-text)]">
                       {proposal.opportunity.title}
                     </h2>
                   </div>
@@ -68,7 +71,7 @@ export default async function ProposalsReceivedPage({
                         {formatMoney(displayedVersion.amountMinor, displayedVersion.currency)}
                       </p>
                     </div>
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[color:var(--px-text-muted)]">
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text-muted)]">
                       {displayedVersion.description}
                     </p>
                     <p className="mt-3 text-xs font-bold text-[color:var(--px-text-muted)]">
@@ -82,18 +85,18 @@ export default async function ProposalsReceivedPage({
                     <div className="flex flex-wrap gap-2">
                       <form action={acceptProposalAction}>
                         <input name="versionId" type="hidden" value={submittedVersion.id} />
-                        <Button type="submit">Accept exact version</Button>
+                        <PendingActionButton pendingLabel="Accepting…" type="submit">Accept exact version</PendingActionButton>
                       </form>
                       <form action={rejectProposalAction}>
                         <input name="versionId" type="hidden" value={submittedVersion.id} />
-                        <Button type="submit" variant="destructive">
+                        <PendingActionButton pendingLabel="Rejecting…" type="submit" variant="destructive">
                           Reject version
-                        </Button>
+                        </PendingActionButton>
                       </form>
                     </div>
                     <details className="rounded-2xl border border-[color:var(--px-border)] p-4">
                       <summary className="cursor-pointer text-sm font-black text-[color:var(--px-text)]">
-                        Request a revision with an objection
+                        Request changes
                       </summary>
                       <form action={raiseProposalObjectionAction} className="mt-4 grid gap-3">
                         <input name="versionId" type="hidden" value={submittedVersion.id} />
@@ -108,9 +111,9 @@ export default async function ProposalsReceivedPage({
                           placeholder="Reference the exact scope, amount, delivery, or acceptance term."
                           required
                         />
-                        <Button type="submit" variant="secondary">
-                          Record objection
-                        </Button>
+                        <PendingActionButton type="submit" variant="secondary">
+                          Send revision request
+                        </PendingActionButton>
                       </form>
                     </details>
                   </div>
