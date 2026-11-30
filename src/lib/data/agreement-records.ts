@@ -15,7 +15,7 @@ export async function getAgreementRecords(userId: string, mode: "completed" | "a
     };
     const records = await getPrisma().deal.findMany({
       where: withCursor(where, cursor, { field: "updatedAt", direction: "desc" }),
-      select: { id: true, status: true, settlementMode: true, valueMinor: true, currency: true, updatedAt: true, proposal: { select: { opportunity: { select: { title: true } } } }, participants: { where: { userId }, select: { role: true } } },
+      select: { id: true, status: true, settlementMode: true, valueMinor: true, currency: true, updatedAt: true, proposal: { select: { opportunity: { select: { title: true } } } } },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       take: pageSize + 1,
     });
