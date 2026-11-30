@@ -114,6 +114,68 @@ describe("message events route", () => {
     expect(mocks.closeRealtime).toHaveBeenCalledTimes(1);
   });
 
+  it("signals realtime readiness only after successful subscribed reconciliation", async () => {
+    const response = await GET(request());
+    const reader = response.body!.getReader();
+    const output = await readUntil(reader, "event: realtime-ready");
+    expect(output).toContain("event: conversations");
+    expect(output).toContain("event: realtime-ready");
+    expect(output.indexOf("event: conversations")).toBeLessThan(output.indexOf("event: realtime-ready"));
+    await reader.cancel();
+  });
+
+  it("keeps degraded periodic snapshots separate from realtime readiness", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.subscribeToConversationRealtime.mockRejectedValue(new Error("offline"));
+      const response = await GET(request());
+      const reader = response.body!.getReader();
+      await readUntil(reader, "event: stream-error");
+      await vi.advanceTimersByTimeAsync(60_000);
+      const output = await readUntil(reader, "event: conversations");
+      expect(output).toContain("event: conversations");
+      expect(output).not.toContain("event: realtime-ready");
+      await reader.cancel();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
+  it("recycles the stream before the hosting timeout and resumes the mutation cursor", async () => {
+    vi.useFakeTimers();
+    try {
+      const response = await GET(request());
+      const reader = response.body!.getReader();
+      const first = await readUntil(reader, "event: realtime-ready");
+      expect(first).toContain("id: checkpoint-1");
+
+      await vi.advanceTimersByTimeAsync(240_000);
+      expect(mocks.closeRealtime).toHaveBeenCalledTimes(1);
+      let done = false;
+      for (let index = 0; index < 100 && !done; index += 1) {
+        done = (await reader.read()).done === true;
+      }
+      expect(done).toBe(true);
+      const snapshotCalls = mocks.getMessageSnapshot.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.getMessageSnapshot).toHaveBeenCalledTimes(snapshotCalls);
+
+      const resumed = await GET(new Request(request().url, {
+        headers: { "Last-Event-ID": "checkpoint-1" },
+      }));
+      const resumedReader = resumed.body!.getReader();
+      await readUntil(resumedReader, "event: realtime-ready");
+      expect(mocks.getMessageMutationsAfter).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: "checkpoint-1" }),
+      );
+      await resumedReader.cancel();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
   it("closes a subscription that resolves after the stream is cancelled", async () => {
     const pending = deferred<{ close: () => Promise<void> }>();
     mocks.subscribeToConversationRealtime.mockReturnValue(pending.promise);

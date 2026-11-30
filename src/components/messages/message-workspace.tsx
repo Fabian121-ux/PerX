@@ -32,7 +32,6 @@ import {
   Info,
   Menu,
   MessageSquarePlus,
-  Loader2,
   LockKeyhole,
   MoreVertical,
   Pencil,
@@ -251,7 +250,7 @@ export function MessageWorkspace({
     "connecting" | "live" | "reconnecting" | "fallback"
   >("connecting");
   const [liveConnectionVersion, setLiveConnectionVersion] = useState(0);
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [isOlderPending, startOlderTransition] = useTransition();
   const [isOlderConversationsPending, startOlderConversationsTransition] =
     useTransition();
@@ -399,12 +398,12 @@ export function MessageWorkspace({
     const node = listRef.current;
     if (!node) return;
     const saved = Number(
-      window.sessionStorage.getItem(listScrollStorageKey) ?? 0,
+      readChatStorage(listScrollStorageKey) ?? 0,
     );
     if (saved > 0) node.scrollTop = saved;
 
     const save = () =>
-      window.sessionStorage.setItem(
+      writeChatStorage(
         listScrollStorageKey,
         String(node.scrollTop),
       );
@@ -416,7 +415,7 @@ export function MessageWorkspace({
     let restoredDrafts: Record<string, string> = {};
     try {
       const storedDrafts = JSON.parse(
-        window.sessionStorage.getItem(draftStorageKey) ?? "{}",
+        readChatStorage(draftStorageKey) ?? "{}",
       ) as Record<string, unknown>;
       restoredDrafts = Object.fromEntries(
         Object.entries(storedDrafts).filter(
@@ -425,11 +424,11 @@ export function MessageWorkspace({
         ),
       );
     } catch {
-      window.sessionStorage.removeItem(draftStorageKey);
+      writeChatStorage(draftStorageKey, "{}");
     }
     const restoredQuery =
-      window.sessionStorage.getItem(queryStorageKey)?.slice(0, 120) ?? "";
-    const restoredFilter = window.sessionStorage.getItem(filterStorageKey);
+      readChatStorage(queryStorageKey)?.slice(0, 120) ?? "";
+    const restoredFilter = readChatStorage(filterStorageKey);
     let active = true;
     window.queueMicrotask(() => {
       if (!active) return;
@@ -462,10 +461,24 @@ export function MessageWorkspace({
   useEffect(() => {
     const updateVisibility = () =>
       setDocumentVisible(document.visibilityState === "visible");
+    const resume = () => {
+      updateVisibility();
+      if (document.visibilityState === "visible") {
+        setLiveConnectionVersion((version) => version + 1);
+      }
+    };
+    const restorePage = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
     updateVisibility();
     document.addEventListener("visibilitychange", updateVisibility);
-    return () =>
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", restorePage);
+    };
   }, []);
 
   useEffect(() => () => conversationAuthorizationAbortRef.current?.abort(), []);
@@ -838,6 +851,8 @@ export function MessageWorkspace({
     let active = true;
     let eventSource: EventSource | null = null;
     let fallbackTimer: number | null = null;
+    let readinessTimer: number | null = null;
+    let realtimeReady = false;
     let fallbackTicks = 0;
     let fallbackRunning = false;
     // Bumped whenever degraded mode is torn down. An in-flight probe or sync
@@ -856,6 +871,7 @@ export function MessageWorkspace({
     let unavailableHandled = false;
     let syncInFlight = false;
     let syncVersion = 0;
+    let freshHistoryId: string | null = null;
     /**
      * Stops degraded polling.
      *
@@ -890,6 +906,7 @@ export function MessageWorkspace({
       syncVersion += 1;
       conversationOpenRequestRef.current += 1;
       eventSource?.close();
+      if (readinessTimer !== null) window.clearTimeout(readinessTimer);
       stopFallback({ resetBackoff: true });
       setActivatedConversationId("");
       setMobileDetailOpen(false);
@@ -920,10 +937,20 @@ export function MessageWorkspace({
         // Private conversation state remains cleared when access cannot be recovered.
       }
     };
+    const replaceExpiredHistory = (incoming: NonNullable<ReturnType<typeof parseConversationStreamEnvelope>>) => {
+      const id = freshHistoryId;
+      if (!id) return;
+      const fresh = incoming.conversations.find((item) => item.id === id && item.historyLoaded === true);
+      if (!fresh) return;
+      freshHistoryId = null;
+      setSyncedConversations((current) => current.map((item) => item.id === id ? fresh : item));
+      setReplyTarget(null);
+    };
     const sync = async () => {
       if (syncInFlight) return;
       syncInFlight = true;
       const requestVersion = ++syncVersion;
+      let expiredCursor = false;
       try {
         const params = new URLSearchParams();
         if (activeId) {
@@ -931,15 +958,20 @@ export function MessageWorkspace({
           const mutationCursor = mutationCursorsRef.current[activeId];
           if (mutationCursor) params.set("mutationCursor", mutationCursor);
         }
-        const response = await fetch(
+        let response = await fetch(
           `/api/messages/sync${params.size ? `?${params}` : ""}`,
           { cache: "no-store" },
         );
         if (!active || requestVersion !== syncVersion) return;
-        if (response.status === 400 && activeId) {
+        if (response.status === 400 && activeId && params.has("mutationCursor")) {
+          // A stale cursor is not loss of access. Get a fresh authorized
+          // snapshot and discard potentially stale older message history.
           delete mutationCursorsRef.current[activeId];
-          void recoverAuthorizedList();
-          return;
+          freshHistoryId = activeId;
+          expiredCursor = true;
+          params.delete("mutationCursor");
+          response = await fetch(`/api/messages/sync?${params}`, { cache: "no-store" });
+          if (!active || requestVersion !== syncVersion) return;
         }
         if ([401, 403, 404].includes(response.status)) {
           void recoverAuthorizedList();
@@ -951,7 +983,11 @@ export function MessageWorkspace({
           if (activeId && incoming.mutationCursor) {
             mutationCursorsRef.current[activeId] = incoming.mutationCursor;
           }
+          replaceExpiredHistory(incoming);
           await reconcileConversationSnapshot(incoming);
+          if (expiredCursor && active && requestVersion === syncVersion) {
+            setLiveConnectionVersion((version) => version + 1);
+          }
         }
       } catch {
         // Polling is the fallback freshness path; persisted messages remain available after refresh.
@@ -1057,8 +1093,22 @@ export function MessageWorkspace({
       eventSource = new EventSource(url);
       eventSource.addEventListener("open", () => {
         if (!active) return;
-        setLiveState("live");
+        realtimeReady = false;
+        if (readinessTimer !== null) window.clearTimeout(readinessTimer);
+        // A connected HTTP stream is not proof that the database subscription
+        // is healthy. Fall back if it never completes its initial handshake.
+        readinessTimer = window.setTimeout(() => {
+          readinessTimer = null;
+          if (active && !realtimeReady) startFallback();
+        }, 3_000);
+      });
+      eventSource.addEventListener("realtime-ready", () => {
+        if (!active) return;
+        realtimeReady = true;
+        if (readinessTimer !== null) window.clearTimeout(readinessTimer);
+        readinessTimer = null;
         stopFallback({ resetBackoff: true });
+        setLiveState("live");
       });
       eventSource.addEventListener("conversations", (event) => {
         if (!active) return;
@@ -1076,9 +1126,12 @@ export function MessageWorkspace({
           if (activeId && messageEvent.lastEventId) {
             mutationCursorsRef.current[activeId] = messageEvent.lastEventId;
           }
+          replaceExpiredHistory(incoming);
           void reconcileConversationSnapshot(incoming);
-          stopFallback({ resetBackoff: true });
-          setLiveState("live");
+          if (realtimeReady) {
+            stopFallback({ resetBackoff: true });
+            setLiveState("live");
+          }
           window.dispatchEvent(new Event("ptahx-unread-refresh"));
         }
       });
@@ -1094,8 +1147,10 @@ export function MessageWorkspace({
         }
         if (!incoming) return;
         applyRealtimeMessage(incoming);
-        stopFallback({ resetBackoff: true });
-        setLiveState("live");
+        if (realtimeReady) {
+          stopFallback({ resetBackoff: true });
+          setLiveState("live");
+        }
       });
       eventSource.addEventListener("mutation-checkpoint", (event) => {
         if (!active || !activeId) return;
@@ -1106,6 +1161,7 @@ export function MessageWorkspace({
       });
       eventSource.addEventListener("stream-error", () => {
         if (!active) return;
+        realtimeReady = false;
         setLiveState("reconnecting");
         startFallback();
       });
@@ -1115,6 +1171,7 @@ export function MessageWorkspace({
       });
       eventSource.onerror = () => {
         if (!active) return;
+        realtimeReady = false;
         setLiveState("reconnecting");
         // A mutation cursor older than the server's retention window is
         // rejected with 400, which closes the stream permanently. Replaying it
@@ -1125,8 +1182,13 @@ export function MessageWorkspace({
           eventSource?.readyState === EventSource.CLOSED &&
           mutationCursorsRef.current[activeId]
         ) {
+          // Keep this transport generation alive while the fallback obtains
+          // a fresh authorized snapshot, then reopen the SSE connection.
+          freshHistoryId = activeId;
           delete mutationCursorsRef.current[activeId];
-          setLiveConnectionVersion((version) => version + 1);
+          void sync().finally(() => {
+            if (active) setLiveConnectionVersion((version) => version + 1);
+          });
           return;
         }
         startFallback();
@@ -1137,6 +1199,7 @@ export function MessageWorkspace({
       active = false;
       syncVersion += 1;
       eventSource?.close();
+      if (readinessTimer !== null) window.clearTimeout(readinessTimer);
       stopFallback({ resetBackoff: true });
     };
   }, [activeId, documentVisible, liveConnectionVersion]);
@@ -1862,12 +1925,13 @@ export function MessageWorkspace({
   };
 
   const stopTyping = useCallback((conversationId: string) => {
+    const wasTyping = typingLastSentAtRef.current !== 0;
     if (typingStopTimerRef.current !== null) {
       window.clearTimeout(typingStopTimerRef.current);
       typingStopTimerRef.current = null;
     }
     typingLastSentAtRef.current = 0;
-    void setConversationTypingAction(conversationId, false);
+    if (wasTyping) void setConversationTypingAction(conversationId, false);
   }, []);
 
   const updateTyping = useCallback((conversationId: string, value: string) => {
@@ -1897,18 +1961,21 @@ export function MessageWorkspace({
         window.clearTimeout(typingStopTimerRef.current);
         typingStopTimerRef.current = null;
       }
-      if (conversationId) void setConversationTypingAction(conversationId, false);
+      if (conversationId && typingLastSentAtRef.current !== 0) {
+        typingLastSentAtRef.current = 0;
+        void setConversationTypingAction(conversationId, false);
+      }
     };
   }, [activeConversation?.id]);
 
   const sendMessage = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!draft.trim() || !activeConversation || isPending) return;
+    if (!draft.trim() || !activeConversation) return;
     // Sending marks the thread active, so a degraded session reconciles at the
     // responsive interval instead of the backed-off one.
     markInteraction();
-    stopTyping(activeConversation.id);
     if (isDealComposerTrigger(draft) && !isComposingRef.current) {
+      stopTyping(activeConversation.id);
       setDealRoomOpen(true);
       const conversationId = activeConversation.id;
       setDrafts((current) => ({ ...current, [conversationId]: "" }));
@@ -1928,6 +1995,7 @@ export function MessageWorkspace({
     persistDraft(draftStorageKey, conversationId, "");
     setReplyTarget(null);
     dispatchMessage({ body, conversationId, replyPreview: localReply });
+    stopTyping(conversationId);
   };
 
   /**
@@ -2097,7 +2165,6 @@ export function MessageWorkspace({
   };
 
   const retryFailedMessage = (message: WorkspaceMessage) => {
-    if (isPending) return;
     setSendError("");
     dispatchMessage({
       body: message.body,
@@ -2366,7 +2433,7 @@ export function MessageWorkspace({
               className="min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-white/85"
               onChange={(event) => {
                 setConversationQuery(event.target.value);
-                window.sessionStorage.setItem(
+                writeChatStorage(
                   queryStorageKey,
                   event.target.value,
                 );
@@ -2392,7 +2459,7 @@ export function MessageWorkspace({
                 key={filter}
                 onClick={() => {
                   setConversationFilter(filter);
-                  window.sessionStorage.setItem(filterStorageKey, filter);
+                  writeChatStorage(filterStorageKey, filter);
                 }}
                 type="button"
               >
@@ -2949,14 +3016,10 @@ export function MessageWorkspace({
                 <button
                   aria-label="Send message"
                   className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#07866c] text-white transition hover:bg-[#056650] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-                  disabled={!draft.trim() || isPending}
+                  disabled={!draft.trim()}
                   type="submit"
                 >
-                  {isPending ? (
-                    <Loader2 className="animate-spin" size={18} />
-                  ) : (
-                    <Send size={18} />
-                  )}
+                  <Send size={18} />
                 </button>
               </div>
               <p className="hidden px-1 text-[10px] font-semibold text-[color:var(--px-text-muted)] sm:block">
@@ -4126,23 +4189,30 @@ function autoResize(event: FormEvent<HTMLTextAreaElement>) {
   target.style.overflowY = target.scrollHeight > 160 ? "auto" : "hidden";
 }
 
-function persistDraft(
-  storageKey: string,
-  conversationId: string,
-  draft: string,
-) {
+function readChatStorage(key: string) {
   try {
-    const stored = JSON.parse(
-      window.sessionStorage.getItem(storageKey) ?? "{}",
-    ) as Record<string, unknown>;
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeChatStorage(key: string, value: string) {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage can be disabled or full. Keep the in-memory chat usable.
+  }
+}
+
+function persistDraft(storageKey: string, conversationId: string, draft: string) {
+  try {
+    const stored = JSON.parse(readChatStorage(storageKey) ?? "{}") as Record<string, unknown>;
     if (draft) stored[conversationId] = draft;
     else delete stored[conversationId];
-    window.sessionStorage.setItem(storageKey, JSON.stringify(stored));
+    writeChatStorage(storageKey, JSON.stringify(stored));
   } catch {
-    window.sessionStorage.setItem(
-      storageKey,
-      draft ? JSON.stringify({ [conversationId]: draft }) : "{}",
-    );
+    writeChatStorage(storageKey, draft ? JSON.stringify({ [conversationId]: draft }) : "{}");
   }
 }
 

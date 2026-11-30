@@ -10,7 +10,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
   const db = new Pool({ connectionString: process.env.TEST_DATABASE_URL!, ssl: false });
   const viewer = randomUUID();
   const other = randomUUID();
-  const conversation = randomUUID();
+  const conversation = `c${randomBytes(12).toString("hex")}`;
   const original = randomUUID();
   const reply = randomUUID();
   const password = randomBytes(24).toString("base64url");
@@ -34,6 +34,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
         [randomUUID(), id],
       );
     }
+    await db.query('INSERT INTO "Connection" (id, "requesterId", "receiverId", status, "updatedAt") VALUES ($1, $2, $3, \'ACCEPTED\', NOW())', [randomUUID(), viewer, other]);
     await db.query('INSERT INTO "Conversation" (id, "updatedAt") VALUES ($1, NOW())', [conversation]);
     for (const user of [viewer, other]) {
       await db.query('INSERT INTO "ConversationParticipant" (id, "conversationId", "userId", "lastReadAt") VALUES ($1, $2, $3, NOW())', [randomUUID(), conversation, user]);
@@ -102,6 +103,44 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(82, 97, 116)");
     await expect(outgoing).toHaveCSS("background-color", "rgb(221, 247, 220)");
     await expect(section).toHaveCSS("background-color", "rgb(247, 245, 240)");
+
+    // Simulate a slow send response. The second message should be accepted
+    // locally while the first is still waiting for its database confirmation.
+    const firstBody = "First queued message";
+    const secondBody = "Second queued message";
+    const composer = page.getByPlaceholder("Type a message...");
+    const send = page.getByRole("button", { name: "Send message" });
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    let firstHeld = false;
+    await page.route("**/app/messages/**", async (route) => {
+      const request = route.request();
+      if (!firstHeld && request.method() === "POST" && request.postData()?.includes(firstBody)) {
+        firstHeld = true;
+        await firstGate;
+      }
+      await route.continue();
+    });
+    try {
+      await composer.fill(firstBody);
+      await send.click();
+      await expect.poll(() => firstHeld).toBe(true);
+      await expect(history.getByText(firstBody, { exact: true })).toBeVisible();
+      await composer.fill(secondBody);
+      await expect(send).toBeEnabled();
+      await send.click();
+      await expect(history.getByText(secondBody, { exact: true })).toBeVisible();
+    } finally {
+      releaseFirst();
+    }
+    await expect.poll(async () => {
+      const result = await db.query<{ body: string }>('SELECT body FROM "Message" WHERE "conversationId" = $1 AND "senderId" = $2 AND body IN ($3, $4) ORDER BY "createdAt" ASC, id ASC', [conversation, viewer, firstBody, secondBody]);
+      return result.rows.map((row) => row.body);
+    }, { timeout: 30_000 }).toEqual([firstBody, secondBody]);
+    await page.unroute("**/app/messages/**");
+    await page.reload();
+    await expect(history.getByText(firstBody, { exact: true })).toHaveCount(1);
+    await expect(history.getByText(secondBody, { exact: true })).toHaveCount(1);
   } finally {
     enforceTestDatabaseIsolation();
     try {
