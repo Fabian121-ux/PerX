@@ -157,7 +157,7 @@ it("composes real social cards before opportunities with server counts and guest
   expect(view.container.querySelector("article")).toHaveAttribute("data-social-post-id","social-id");
   expect(view.getByTestId("reaction-count")).toHaveTextContent("3 reactions");
   expect(view.getByTestId("comment-count")).toHaveTextContent("2 comments");
-  expect(view.getByRole("link",{name:"Like"})).toHaveAttribute("href","/sign-in?next=%2Fposts%2Fsocial-id");
+  expect(view.getByRole("link",{name:"Sign in to react"})).toHaveAttribute("href","/sign-in?next=%2Fposts%2Fsocial-id");
   expect(view.queryByRole("button",{name:"Like"})).toBeNull();
   expect(view.getByRole("heading",{name:post.title})).toBeVisible();
 });
