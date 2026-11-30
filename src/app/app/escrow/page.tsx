@@ -4,34 +4,19 @@ import { ShieldAlert } from "lucide-react";
 
 import { AppSection } from "@/components/app-section";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getPrisma } from "@/lib/db/prisma";
+import { getAgreementRecords } from "@/lib/data/agreement-records";
+import { CursorPagination } from "@/components/cursor-pagination";
+import { FormNotice } from "@/components/ui/form-notice";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/money";
 
-const PAGE_LIMIT = 30;
-
-/** Bounded and participant-authorized. No real escrow/funds are represented. */
-export default async function EscrowPage() {
+/** Agreement tracking only. No real escrow/funds are represented. */
+export default async function EscrowPage({ searchParams }: { searchParams?: Promise<{ cursor?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-
-  const deals = await getPrisma().deal.findMany({
-    where: {
-      participants: { some: { userId: user.id } },
-      status: { notIn: ["DRAFT", "CANCELLED"] },
-    },
-    select: {
-      id: true,
-      status: true,
-      valueMinor: true,
-      currency: true,
-      updatedAt: true,
-      proposal: { select: { opportunity: { select: { title: true } } } },
-    },
-    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    take: PAGE_LIMIT,
-  });
+  const page = await getAgreementRecords(user.id, "all", (await searchParams)?.cursor);
+  const deals = page.items;
 
   return (
     <AppSection
@@ -52,7 +37,8 @@ export default async function EscrowPage() {
         <h2 className="text-lg font-black text-[color:var(--px-text)]">Latest agreement records</h2>
         <Link href="/app/deals" className="inline-flex min-h-11 items-center text-sm font-bold text-[color:var(--px-primary-ink)] underline underline-offset-4">All my Deals →</Link>
       </div>
-      {deals.length ? (
+      <Link href="/app/wallet" className="inline-flex min-h-11 items-center text-sm font-bold text-[color:var(--px-primary-ink)] underline underline-offset-4">Wallet and completed history →</Link>
+      {page.unavailable ? <FormNotice tone="warning">Agreement records are temporarily unavailable. No financial status has been inferred.</FormNotice> : deals.length ? (
         <div className="grid gap-3">
           {deals.map((deal) => (
             <Card key={deal.id} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -76,13 +62,12 @@ export default async function EscrowPage() {
               </div>
             </Card>
           ))}
-          {deals.length === PAGE_LIMIT ? (
-            <p className="text-sm text-[color:var(--px-text-muted)]">Showing the latest 30 records. Open All my Deals for older agreements.</p>
-          ) : null}
+
         </div>
       ) : (
         <EmptyState title="No agreement records yet" body="You have no eligible Deal states to review. No real funds are collected or held by PtahX." />
       )}
+      <CursorPagination basePath="/app/escrow" cursor={page.cursor} nextCursor={page.nextCursor} label="Agreement states pagination" />
     </AppSection>
   );
 }

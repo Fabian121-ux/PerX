@@ -2,7 +2,7 @@
 import { AppSection } from "@/components/app-section";
 import { CursorPagination } from "@/components/cursor-pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/form";
 import {
@@ -35,6 +35,7 @@ export default async function ProposalsReceivedPage({
       <div className="mb-5 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-300/20 dark:bg-amber-950/20 dark:text-amber-100">
         Accepting creates a Deal record from the selected locked version. Online payment and escrow custody are not active; no funds are collected or held.
       </div>
+      <div className="flex flex-wrap gap-2"><ButtonLink href="/app/proposals/sent" variant="secondary">Sent proposals</ButtonLink><ButtonLink href="/app/deals" variant="secondary">My agreements</ButtonLink></div>
       {proposals.length ? (
         <div className="grid gap-5">
           {proposals.map((proposal: any) => {

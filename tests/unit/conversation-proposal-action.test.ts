@@ -17,13 +17,14 @@ const tx = vi.hoisted(() => ({
   conversationParticipant: { updateMany: vi.fn() },
   notification: { create: vi.fn() },
   opportunity: { findFirst: vi.fn() },
-  proposal: { create: vi.fn() },
+  proposal: { create: vi.fn(), findFirst: vi.fn() },
   proposalVersion: { create: vi.fn() },
   session: { findFirst: vi.fn() },
 }));
 
 const prisma = vi.hoisted(() => ({
   $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
+  opportunity: tx.opportunity,
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
@@ -46,7 +47,7 @@ vi.mock("@/lib/env", () => ({
   hasDatabaseUrl: () => true,
 }));
 
-import { submitConversationProposalAction } from "@/features/proposals/actions";
+import { saveProposalDraftAction, submitProposalAction, submitConversationProposalAction } from "@/features/proposals/actions";
 
 const conversationId = "cl01234567890123456789012";
 const clientRequestId = "123e4567-e89b-42d3-a456-426614174000";
@@ -93,6 +94,7 @@ describe("conversation proposal submission", () => {
     tx.session.findFirst.mockResolvedValue({ id: "session-1" });
     tx.blockedUser.findFirst.mockResolvedValue(null);
     tx.opportunity.findFirst.mockResolvedValue(eligibleConversation().opportunity);
+    tx.proposal.findFirst.mockResolvedValue(null);
     tx.proposal.create.mockResolvedValue({ id: "proposal-1" });
     tx.proposalVersion.create.mockResolvedValue({
       amountMinor: 25_000_050n,
@@ -286,6 +288,32 @@ describe("conversation proposal submission", () => {
     ).resolves.toEqual({
       error: "Enter a valid amount with up to two decimal places.",
     });
+    expect(tx.proposal.create).not.toHaveBeenCalled();
+  });
+
+  it.each([saveProposalDraftAction, submitProposalAction])("keeps the existing proposal for repeated direct form submissions", async (action) => {
+    const form = new FormData();
+    form.set("opportunityId", "opportunity-1");
+    form.set("amount", input.amount);
+    form.set("description", input.description);
+    form.set("deliveryDays", String(input.deliveryDays));
+    form.set("revisions", String(input.revisions));
+    tx.proposal.findFirst.mockResolvedValueOnce({ id: "proposal-existing", status: "DRAFT", conversationId: null });
+    await expect(action(form)).rejects.toThrow("redirect:/app/proposals/sent?draft=existing");
+    expect(tx.proposal.create).not.toHaveBeenCalled();
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "account:user-1");
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "user-1:user-2");
+  });
+
+  it("does not create a second proposal when an active record exists outside this conversation", async () => {
+    tx.proposal.findFirst.mockResolvedValueOnce({ id: "existing-direct-proposal" });
+    await expect(submitConversationProposalAction(input)).resolves.toEqual({
+      error: "You already have an active proposal for this opportunity.",
+      existingProposalHref: "/app/proposals/sent",
+    });
+    expect(tx.proposal.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { opportunityId: "opportunity-1", senderId: "user-1", status: { in: ["DRAFT", "SENT", "COUNTERED", "ACCEPTED"] } },
+    }));
     expect(tx.proposal.create).not.toHaveBeenCalled();
   });
 

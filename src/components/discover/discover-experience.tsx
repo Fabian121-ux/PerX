@@ -47,6 +47,7 @@ export function DiscoverExperience({
   opportunities,
   params = {},
   profiles = [],
+  pagination,
 }: {
   basePath: "/discover" | "/app/discover" | "/market" | "/preview/discover";
   categories: DiscoverCategory[];
@@ -55,11 +56,13 @@ export function DiscoverExperience({
   opportunities: DiscoverOpportunity[];
   params?: { category?: string; q?: string; sort?: string; type?: string };
   profiles?: DiscoverProfile[];
+  pagination?: { cursor?: string | null; nextCursor?: string | null };
 }) {
   const typeTabs = [
     { icon: Grid2X2, label: "All", value: "" },
     { icon: BriefcaseBusiness, label: "Opportunities", value: "OPPORTUNITY" },
     { icon: UserRound, label: "People", value: "PEOPLE" },
+    ...(mode === "app" ? [{ icon: Users, label: "Founders", value: "FOUNDERS" }, { icon: Building2, label: "Startups", value: "STARTUP" }, { icon: Handshake, label: "Cofounders", value: "COFOUNDER" }, { icon: BriefcaseBusiness, label: "Freelance", value: "FREELANCE_PROJECT" }] : []),
     { icon: BriefcaseBusiness, label: "Work", value: "JOB" },
     { icon: UserRound, label: "Services", value: "SERVICE" },
     { icon: Handshake, label: "Partnerships", value: "PARTNERSHIP" },
@@ -67,11 +70,11 @@ export function DiscoverExperience({
     { icon: ShoppingBag, label: "Marketplace", value: "MARKETPLACE" },
   ];
   const activeType = params.type ?? "";
-  const showPeople = activeType === "PEOPLE";
+  const showPeople = activeType === "PEOPLE" || (mode === "app" && activeType === "FOUNDERS");
   const unavailableView =
     activeType === "BUSINESS"
       ? "Businesses"
-      : activeType === "MARKETPLACE"
+      : activeType === "MARKETPLACE" && mode !== "app"
         ? "Marketplace"
         : null;
   const resultCount = showPeople
@@ -242,7 +245,7 @@ export function DiscoverExperience({
                 Discovery is temporarily unavailable
               </h2>
               <p className="mt-2 text-sm leading-6 text-amber-900">
-                Opportunity search could not reach the database. Please try
+                Discovery could not reach the database. Please try
                 again shortly.
               </p>
             </Card>
@@ -251,46 +254,13 @@ export function DiscoverExperience({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--px-radius)] bg-[color:var(--px-surface)] px-4 py-3 shadow-sm ring-1 ring-[color:var(--px-border)]">
             <div>
               <p className="text-sm font-bold text-[color:var(--px-text)]">
-                {resultCount} results
+                {resultCount} results on this page
               </p>
                 <p className="text-xs text-[color:var(--px-text-muted)]">
-                Sorted by relevance and recent activity
+                Newest first
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <form
-                action={basePath}
-                className="hidden items-center gap-2 sm:flex"
-              >
-                {params.q ? (
-                  <input name="q" type="hidden" value={params.q} />
-                ) : null}
-                {params.type ? (
-                  <input name="type" type="hidden" value={params.type} />
-                ) : null}
-                {params.category ? (
-                  <input
-                    name="category"
-                    type="hidden"
-                    value={params.category}
-                  />
-                ) : null}
-                <label className="sr-only" htmlFor="discover-sort">
-                  Sort results
-                </label>
-                <Select
-                  className="min-h-10"
-                  defaultValue={params.sort ?? "relevance"}
-                  id="discover-sort"
-                  name="sort"
-                >
-                  <option value="relevance">Relevant</option>
-                  <option value="recent">Recent</option>
-                </Select>
-                <Button size="sm" type="submit" variant="secondary">
-                  Sort
-                </Button>
-              </form>
               <MobileFilterDrawer
                 basePath={basePath}
                 categories={categories}
@@ -319,8 +289,8 @@ export function DiscoverExperience({
               </div>
             ) : (
               <EmptyState
-                body="No matching member profiles were found. Members can hide their profiles at any time in Profile settings. Your own profile and accounts you have blocked are not shown here."
-                title="No matching people"
+                body={dataUnavailable ? "Member discovery is temporarily unavailable. Please try again." : "No matching member profiles were found. Members can hide their profiles at any time in Profile settings. Your own profile and blocked accounts are not shown here."}
+                title={dataUnavailable ? "People unavailable" : "No matching people"}
               />
             )
           ) : unavailableView ? (
@@ -350,27 +320,12 @@ export function DiscoverExperience({
             />
           )}
 
-          <div className="mt-6 flex items-center justify-between rounded-[20px] bg-[color:var(--px-surface)] px-4 py-3 text-sm ring-1 ring-[color:var(--px-border)]">
-            <span className="font-semibold text-[color:var(--px-text-muted)]">
-              Page 1 of 1
-            </span>
-            <div className="flex gap-2">
-              <button
-                className="rounded-[var(--px-radius-sm)] border border-[color:var(--px-border)] px-3 py-2 font-semibold text-[color:var(--px-text-muted)]"
-                type="button"
-                disabled
-              >
-                Previous
-              </button>
-              <button
-                className="rounded-[var(--px-radius-sm)] border border-[color:var(--px-border)] px-3 py-2 font-semibold text-[color:var(--px-text-muted)]"
-                type="button"
-                disabled
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          {pagination && !dataUnavailable && (pagination.cursor || pagination.nextCursor) ? (
+            <nav aria-label="Discovery pages" className="mt-6 flex flex-wrap justify-between gap-2">
+              {pagination.cursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={tabHref(activeType)}>First page</Link> : <span />}
+              {pagination.nextCursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={`${tabHref(activeType)}${tabHref(activeType).includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pagination.nextCursor)}`}>Next page</Link> : null}
+            </nav>
+          ) : null}
         </section>
 
         <aside className="grid gap-5 self-start">

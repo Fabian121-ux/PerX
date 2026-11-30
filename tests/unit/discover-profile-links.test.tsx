@@ -48,4 +48,13 @@ describe("discovery profile navigation", () => {
     expect(markup).toContain('aria-label="View Ada Lovelace profile"');
     expect(markup).toContain("View profile");
   });
+  it("exposes founder and startup discovery and preserves filters on real next-page links", () => {
+    const html = renderToStaticMarkup(<DiscoverExperience basePath="/app/discover" mode="app" categories={[]} opportunities={[]} params={{ type: "STARTUP", q: "software", category: "technology" }} pagination={{ nextCursor: "next-id" }} />);
+    expect(html).toContain("Founders");
+    expect(html).toContain("Cofounders");
+    expect(html).toContain("Next page");
+    expect(html).toContain('href="/app/discover?type=STARTUP&amp;q=software&amp;category=technology&amp;cursor=next-id"');
+    expect(html).not.toContain("Page 1 of 1");
+  });
+
 });
