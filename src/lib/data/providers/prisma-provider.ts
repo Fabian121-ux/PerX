@@ -1,3 +1,4 @@
+import { adminUserSearchScope } from "@/lib/data/admin-user-search";
 import { getPrisma } from "@/lib/db/prisma";
 import {
   buildPublicOpportunityWhere,
@@ -361,7 +362,7 @@ async function getAdminUsersPage(
   params?: CursorPageParams & { query?: string },
 ): Promise<CursorPage<AdminUserSummary>> {
   const query = params?.query?.trim().slice(0, 100) ?? "";
-  const scope = query ? "admin:users:filtered" : "admin:users";
+  const scope = adminUserSearchScope(query);
   const { cursor, pageSize, requestedCursor } = normalizeCursorPageParams(
     params,
     scope,
