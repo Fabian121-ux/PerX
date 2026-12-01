@@ -848,3 +848,25 @@ fieldset {
 :root[data-ptahx-keyboard="open"] .ptahx-guide-launcher {
   display: none !important;
 }
+
+
+/* Messages is a full-width workspace, not a card nested inside the app. */
+@media (max-width: 1023px) {
+  .dashboard-main:has(.message-workspace[data-mobile-view="list"]) {
+    padding-top: 0;
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  .dashboard-content:has(.message-workspace[data-mobile-view="list"]) {
+    height: 100%;
+    max-width: none;
+  }
+  .message-workspace[data-mobile-view="list"] {
+    height: 100%;
+  }
+  :root[data-ptahx-keyboard="open"] .dashboard-main:has(.message-workspace[data-mobile-view="list"]) {
+    padding-bottom: var(--px-keyboard-inset, 0px);
+  }
+}

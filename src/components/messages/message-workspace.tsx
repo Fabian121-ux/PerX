@@ -2366,7 +2366,7 @@ export function MessageWorkspace({
 
   if (!syncedConversations.length) {
     return (
-      <section className="grid min-h-[58dvh] place-items-center rounded-[24px] bg-[color:var(--px-surface)] p-8 text-center shadow-sm ring-1 ring-[color:var(--px-border)]">
+      <section className="grid min-h-[58dvh] place-items-center bg-[color:var(--px-page)] p-8 text-center">
         <div className="max-w-md">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]">
             <ShieldCheck size={24} />
@@ -2378,6 +2378,7 @@ export function MessageWorkspace({
             Conversations open after accepted connections or approved
             opportunity workflows.
           </p>
+          <Link href="/app/connections?tab=discover" className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold text-[color:var(--px-primary-ink)] underline underline-offset-4"><MessageSquarePlus aria-hidden size={19} /> Find people</Link>
         </div>
       </section>
     );
@@ -2386,51 +2387,43 @@ export function MessageWorkspace({
   return (
     <section
       aria-label="Message workspace"
-      className="message-workspace relative grid h-[calc(100dvh-9rem)] min-h-0 max-w-full overflow-hidden rounded-[18px] bg-[color:var(--px-surface)] shadow-[var(--px-shadow)] ring-1 ring-[color:var(--px-border)] sm:h-[min(780px,calc(100dvh-7rem))] sm:rounded-[24px] lg:grid-cols-[330px_minmax(0,1fr)] 2xl:grid-cols-[330px_minmax(0,1fr)_320px]"
+      className="message-workspace relative grid h-[calc(100dvh-9rem)] min-h-0 max-w-full overflow-hidden bg-[color:var(--px-page)] lg:h-[calc(100dvh-8rem)] lg:grid-cols-[330px_minmax(0,1fr)] 2xl:grid-cols-[330px_minmax(0,1fr)_320px]"
       data-mobile-view={mobileDetailOpen ? "conversation" : "list"}
     >
       <aside
         aria-label="Conversation list"
-        className={`${mobileDetailOpen ? "hidden lg:flex" : "flex"} relative min-h-0 flex-col border-r border-[color:var(--px-border)] bg-[color:var(--px-surface)]`}
+        className={`${mobileDetailOpen ? "hidden lg:flex" : "flex"} relative min-h-0 flex-col bg-[color:var(--px-page)] lg:border-r lg:border-[color:var(--px-border)]`}
       >
-        <div className="shrink-0 border-b border-white/10 bg-[linear-gradient(145deg,#061936,#0d3370)] p-4 pb-5 text-white">
+        <div className="shrink-0 bg-[color:var(--px-page)] px-4 pt-4 sm:px-5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-white/85">
-                PtahX workspace
-              </p>
-              <h1 className="mt-1 text-2xl font-black leading-8 text-white">Messages</h1>
-              <p className="mt-1 text-xs leading-5 text-white/90">
-                Conversations, connections and Deal records.
-              </p>
+              <h1 className="text-2xl font-bold leading-8 tracking-tight text-[color:var(--px-text)]">Messages</h1>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
-                liveState === "live"
-                  ? "bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-300/20"
-                  : "bg-amber-300/15 text-amber-100 ring-1 ring-amber-200/20"
-              }`}
+              className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${liveState === "live" ? "text-emerald-700 dark:text-emerald-300" : "text-[color:var(--px-text-muted)]"}`} role="status"
             >
+              <span aria-hidden className={`size-2 rounded-full ${liveState === "live" ? "bg-emerald-500" : "bg-amber-500"}`} />
               {liveState === "live"
                 ? "Live"
                 : liveState === "connecting"
                   ? "Connecting"
-                  : "Reconnecting"}
+                  : liveState === "fallback" ? "Periodic sync" : "Reconnecting"}
             </span>
             {backHref ? (
               <Link
-                className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[color:var(--px-primary-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                 href={backHref}
               >
                 Back
               </Link>
             ) : null}
+            <Link aria-label="Find people to message" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]" href="/app/connections?tab=discover"><MessageSquarePlus aria-hidden size={20} /><span className="sr-only sm:not-sr-only lg:sr-only">Find people</span></Link>
           </div>
-          <label className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl border border-white/30 bg-white/15 px-4 focus-within:border-white/80 focus-within:ring-2 focus-within:ring-white/60">
-            <Search aria-hidden size={19} className="text-white/90" />
+          <label data-tour="conversation-search" className="mt-3 flex min-h-11 items-center gap-2 rounded-lg bg-[color:var(--px-muted)] px-3 focus-within:ring-2 focus-within:ring-[color:var(--px-focus)]">
+            <Search aria-hidden size={19} className="text-[color:var(--px-text-muted)]" />
             <span className="sr-only">Search conversations</span>
             <input
-              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:text-white/85"
+              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[color:var(--px-text)] outline-none placeholder:text-[color:var(--px-text-muted)]"
               onChange={(event) => {
                 setConversationQuery(event.target.value);
                 writeChatStorage(
@@ -2445,17 +2438,13 @@ export function MessageWorkspace({
           </label>
           <div
             aria-label="Conversation filters"
-            className="mt-4 flex flex-wrap gap-2"
+            className="mt-2 flex gap-4 border-b border-[color:var(--px-border)]"
             role="group"
           >
             {(["all", "unread", "deals"] as const).map((filter) => (
               <button
                 aria-pressed={conversationFilter === filter}
-                className={`min-h-10 rounded-xl px-3 text-[11px] font-black capitalize transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                  conversationFilter === filter
-                    ? "ptahx-navy-tab-active shadow-sm"
-                    : "ptahx-navy-tab-inactive"
-                }`}
+                className={`min-h-11 border-b-2 px-2 text-sm font-semibold capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${conversationFilter === filter ? "border-[color:var(--px-primary)] text-[color:var(--px-primary-ink)]" : "border-transparent text-[color:var(--px-text-muted)] hover:text-[color:var(--px-text)]"}`}
                 key={filter}
                 onClick={() => {
                   setConversationFilter(filter);
@@ -2470,15 +2459,15 @@ export function MessageWorkspace({
         </div>
 
         <div
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[color:var(--px-page)] p-3 pb-24"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[color:var(--px-page)] pb-2"
           data-conversation-list-scroll="true"
           ref={listRef}
         >
-          <div className="flex items-center justify-between gap-2 px-1 pb-1 pt-1">
-            <p className="text-[11px] font-black uppercase tracking-[0.13em] text-[color:var(--px-text-muted)]">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-5">
+            <p className="text-xs font-semibold text-[color:var(--px-text-muted)]">
               {conversationFilter === "all" ? "Recent conversations" : conversationFilter === "unread" ? "Unread messages" : "Deal conversations"}
             </p>
-            <span className="rounded-full bg-[color:var(--px-muted)] px-2 py-0.5 text-[11px] font-bold text-[color:var(--px-text-muted)]">
+            <span className="text-xs tabular-nums font-semibold text-[color:var(--px-text-muted)]">
               {visibleConversations.length}
             </span>
           </div>
@@ -2486,11 +2475,7 @@ export function MessageWorkspace({
             const active = conversation.id === activeConversation?.id;
             return (
               <div
-                className={`flex min-h-[92px] w-full min-w-0 items-start gap-3 rounded-2xl border p-3 text-left shadow-[0_2px_12px_rgba(10,25,55,0.04)] transition ${
-                  active
-                    ? "border-[color:var(--px-primary)] bg-[color:var(--px-primary-soft)] ring-1 ring-[color:var(--px-primary)]/20"
-                    : "border-[color:var(--px-border)] bg-[color:var(--px-surface)] hover:border-[color:var(--px-primary)]/35 hover:bg-[color:var(--px-surface-soft)]"
-                }`}
+                className={`message-list-row flex min-h-[76px] w-full min-w-0 items-center gap-3 border-b border-[color:var(--px-border)] px-4 py-2.5 text-left transition-colors sm:px-5 ${active ? "lg:bg-[color:var(--px-primary-soft)]" : "hover:bg-[color:var(--px-surface-soft)]"}`}
                 data-conversation-id={conversation.id}
                 key={conversation.id}
               >
@@ -2516,7 +2501,7 @@ export function MessageWorkspace({
                 <button
                   aria-current={active ? "true" : undefined}
                   aria-label={`Open conversation with ${conversation.participantName}`}
-                  className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+                  className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                   onClick={() => void openMobileConversation(conversation.id)}
                   ref={(node) => {
                     conversationButtonRefs.current[conversation.id] = node;
@@ -2525,7 +2510,7 @@ export function MessageWorkspace({
                 >
                   <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[14px] font-black text-[color:var(--px-text)]">
+                    <p className="truncate text-sm font-semibold text-[color:var(--px-text)]">
                       {conversation.participantName}
                     </p>
                     <span className="shrink-0 text-[11px] font-bold text-[color:var(--px-text-muted)]">
@@ -2535,7 +2520,7 @@ export function MessageWorkspace({
                       )}
                     </span>
                   </div>
-                  {conversation.opportunityTitle || conversation.context ? (
+                  {conversation.opportunityTitle || (conversation.context && conversation.context !== "Professional conversation") ? (
                     <p className="mt-0.5 truncate text-[11px] font-semibold text-[color:var(--px-primary-ink)]">
                       {conversation.opportunityTitle ?? conversation.context}
                     </p>
@@ -2546,7 +2531,7 @@ export function MessageWorkspace({
                       Deal record
                     </span>
                   ) : null}
-                  <p className="mt-1 line-clamp-1 text-[13px] leading-5 text-[color:var(--px-text)]">
+                  <p className={`mt-1 line-clamp-1 text-[13px] leading-5 ${conversation.unreadCount ? "font-semibold text-[color:var(--px-text)]" : "text-[color:var(--px-text-muted)]"}`}>
                     {drafts[conversation.id]?.trim() ? (
                       <>
                         <span className="font-black text-[color:var(--px-error)]">
@@ -2574,7 +2559,7 @@ export function MessageWorkspace({
             );
           })}
           {!visibleConversations.length ? (
-            <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-[color:var(--px-border-strong)] p-5 text-center">
+            <div className="grid min-h-40 place-items-center p-5 text-center">
               <div>
                 <Search
                   className="mx-auto text-[color:var(--px-text-muted)]"
@@ -2602,20 +2587,12 @@ export function MessageWorkspace({
             </button>
           ) : null}
         </div>
-        <Link
-          aria-label="Find people to message"
-          className="absolute bottom-4 right-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1659d4] px-4 text-sm font-black text-white shadow-[0_12px_28px_rgba(37,99,235,0.28)] transition hover:bg-[#0b469e] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] focus-visible:ring-offset-2"
-          href="/app/connections?tab=discover"
-        >
-          <MessageSquarePlus aria-hidden size={19} />
-          Find people
-        </Link>
       </aside>
 
       {activeConversation ? (
         <section
           aria-label="Active conversation"
-          className={`${mobileDetailOpen ? "flex" : "hidden lg:flex"} relative min-w-0 min-h-0 flex-col bg-[#f7f5f0] dark:bg-[#111d31]`}
+          className={`${mobileDetailOpen ? "flex" : "hidden lg:flex"} relative min-w-0 min-h-0 flex-col bg-[color:var(--px-page)]`}
         >
           <div
             className="message-conversation-header flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-2 outline-none sm:gap-3 sm:px-4"
@@ -2718,7 +2695,7 @@ export function MessageWorkspace({
             <div
               aria-label="Message history"
               aria-live="off"
-              className="bg-dot-pattern h-full overflow-y-auto overscroll-contain p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)] sm:p-5"
+              className="h-full overflow-y-auto overscroll-contain p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)] sm:p-5"
               data-history-positioned={historyPositioned}
               onFocusCapture={() =>
                 setActivatedConversationId(activeConversation.id)
@@ -2743,7 +2720,7 @@ export function MessageWorkspace({
                       : "Load older messages"}
                   </button>
                 ) : null}
-                <div className="rounded-2xl border border-[#efdcac] bg-[#fff6df] p-3 text-[#4c3a12] shadow-sm dark:border-amber-500/40 dark:bg-[#3b311b] dark:text-amber-100 sm:p-4">
+                <div className="border-b border-[color:var(--px-border)] px-1 pb-3 text-[#4c3a12] dark:text-amber-100">
                   <div className="flex items-center gap-2 text-[#80570b] dark:text-amber-200">
                     <ShieldCheck aria-hidden size={16} />
                     <p className="text-xs font-bold uppercase tracking-wide">
