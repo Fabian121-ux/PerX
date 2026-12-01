@@ -180,8 +180,10 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     };
   }, [open, step, ready, destination]);
 
-  const hole = ready && spotlight?.id === step?.id ? spotlight : null;
-  const pendingSection = destination && !hole;
+  // Keep the cursor mounted across adjacent controls on the same page so its
+  // position can animate, instead of removing it for every step.
+  const hole = ready ? spotlight : null;
+  const pendingSection = destination && (!hole || hole.id !== step?.id);
 
   return (
     <>
@@ -203,7 +205,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
         <Dialog.Portal>
           <Dialog.Overlay data-testid="product-tour-overlay" className="fixed inset-0 z-[120] overflow-hidden" style={{ background: hole ? "transparent" : "rgba(2,6,23,.72)" }}>
             {hole ? <div data-testid="product-tour-spotlight" aria-hidden="true" className="pointer-events-none absolute rounded-lg border-2 border-cyan-300 shadow-[0_0_0_200vmax_rgba(2,6,23,0.72)]" style={{ left: hole.rect.x, top: hole.rect.y, width: hole.rect.width, height: hole.rect.height }} /> : null}
-            {hole ? <div data-testid="product-tour-pointer" aria-hidden="true" className={`pointer-events-none absolute text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)] ${clicking ? "motion-safe:scale-75" : ""} motion-safe:transition-[left,top,transform] motion-safe:duration-300`} style={{ left: Math.max(8, Math.min(window.innerWidth - 32, hole.rect.x + hole.rect.width - 18)), top: Math.max(8, Math.min(window.innerHeight - 32, hole.rect.y + hole.rect.height - 12)) }}><MousePointer2 aria-hidden size={28} fill="#2563eb" strokeWidth={2} /></div> : null}
+            {hole ? <div data-testid="product-tour-pointer" aria-hidden="true" className={`pointer-events-none absolute text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)] ${clicking ? "motion-safe:scale-75" : ""} motion-safe:transition-[left,top,transform] motion-safe:duration-300`} style={{ left: Math.max(8, Math.min(window.innerWidth - 32, hole.rect.x + hole.rect.width / 2)), top: Math.max(8, Math.min(window.innerHeight - 32, hole.rect.y + hole.rect.height / 2)) }}><MousePointer2 aria-hidden size={28} fill="#2563eb" strokeWidth={2} /></div> : null}
           </Dialog.Overlay>
           <Dialog.Content
             ref={panel}
