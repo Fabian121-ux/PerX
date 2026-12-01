@@ -278,18 +278,19 @@ async function loadCurrentUser(): Promise<CurrentUser | null> {
 export const getCurrentUser: () => Promise<CurrentUser | null> =
   cache(loadCurrentUser);
 
-export async function validateCurrentSessionAccess() {
-  if (!hasDatabaseUrl()) return false;
+async function getValidatedPresenceSession() {
+  if (!hasDatabaseUrl()) return null;
 
   const cookieStore = await cookies();
   const token = cookieStore.get(sessionCookieName())?.value;
-  if (!token) return false;
+  if (!token) return null;
 
   const session = await getPrisma().session.findUnique({
     where: { tokenHash: hashToken(token) },
     select: {
       expiresAt: true,
       id: true,
+      lastSeenAt: true,
       user: {
         select: {
           bannedAt: true,
@@ -309,35 +310,40 @@ export async function validateCurrentSessionAccess() {
 
   if (!session || session.expiresAt <= new Date()) {
     if (session) await getPrisma().session.delete({ where: { id: session.id } }).catch(() => {});
-    return false;
+    return null;
   }
 
   const access = evaluateAccountAccess(session.user);
   if (!access.canAccessApplication) {
     await getPrisma().session.delete({ where: { id: session.id } }).catch(() => {});
-    return false;
+    return null;
   }
 
-  return true;
+  return session;
+}
+
+export async function validateCurrentSessionAccess() {
+  return Boolean(await getValidatedPresenceSession());
 }
 
 export async function touchCurrentSession() {
-  if (!hasDatabaseUrl()) return false;
-
-  if (!(await validateCurrentSessionAccess())) return false;
-  const cookieStore = await cookies();
-  const token = cookieStore.get(sessionCookieName())?.value;
-  if (!token) return false;
-
+  const session = await getValidatedPresenceSession();
+  if (!session) return false;
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 60_000);
+  // Presence is approximate. Avoid writes from overlapping tabs and frequent
+  // foreground refreshes while preserving expiry and account enforcement.
+  if (session.lastSeenAt && session.lastSeenAt > cutoff) return true;
   const result = await getPrisma().session.updateMany({
-    data: { lastSeenAt: new Date() },
+    data: { lastSeenAt: now },
     where: {
-      expiresAt: { gt: new Date() },
-      tokenHash: hashToken(token),
+      id: session.id,
+      expiresAt: { gt: now },
+      lastSeenAt: { lte: cutoff },
     },
   });
-
-  return result.count > 0;
+  // A concurrent heartbeat may have won the conditional update.
+  return result.count > 0 || Boolean(await getValidatedPresenceSession());
 }
 
 export async function requireUser(): Promise<NonNullable<CurrentUser>> {
