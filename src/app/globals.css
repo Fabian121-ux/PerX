@@ -848,3 +848,36 @@ fieldset {
 :root[data-ptahx-keyboard="open"] .ptahx-guide-launcher {
   display: none !important;
 }
+
+
+/* Messages are a continuous workspace, not a card inside the dashboard. */
+.ptahx-messages-page .dashboard-main {
+  padding: 0;
+  background: var(--px-surface);
+}
+.ptahx-messages-page .dashboard-content {
+  height: 100%;
+  max-width: none;
+}
+.ptahx-messages-page .message-workspace {
+  height: 100%;
+}
+@media (max-width: 1023px) {
+  .ptahx-messages-page:not(.ptahx-mobile-conversation-active) .dashboard-main {
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  }
+  .ptahx-messages-page .message-workspace[data-mobile-view="conversation"] {
+    height: 100dvh;
+  }
+  :root[data-ptahx-keyboard="open"] .ptahx-messages-page .message-workspace[data-mobile-view="conversation"] {
+    height: calc(100dvh - var(--px-keyboard-inset, 0px));
+  }
+}
+
+@keyframes ptahx-tour-tap {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.88); opacity: .85; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ptahx-tour-pointer-icon { animation: ptahx-tour-tap 1.5s ease-in-out infinite; }
+}
