@@ -1,5 +1,7 @@
 "use client";
 
+import { useTourNavigationMenu } from "@/components/onboarding/use-tour-navigation-menu";
+
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Compass, UserRound, Settings, LogOut, Sun, Moon, Monitor, ChevronRight, ChevronDown } from "lucide-react";
 import Image from "next/image";
@@ -15,6 +17,7 @@ interface AccountMenuProps {
 
 export function AccountMenu({ user, previewMode = false }: AccountMenuProps) {
   const { theme, setTheme } = useTheme();
+  const menu = useTourNavigationMenu<HTMLButtonElement>();
   
   const getInitials = (name: string) =>
     name
@@ -54,8 +57,8 @@ export function AccountMenu({ user, previewMode = false }: AccountMenuProps) {
           <UserRound size={20} />
         )}
       </Link>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
+      <DropdownMenu.Root open={menu.open} onOpenChange={menu.onOpenChange} modal={!menu.tourOpen}>
+        <DropdownMenu.Trigger asChild ref={menu.triggerRef}>
           <button
             aria-label="Open account menu"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[color:var(--px-text-muted)] transition hover:bg-[color:var(--px-surface-soft)] hover:text-[color:var(--px-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
@@ -66,6 +69,9 @@ export function AccountMenu({ user, previewMode = false }: AccountMenuProps) {
         </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          data-tour-menu="account"
+          onInteractOutside={(event) => { if (menu.tourOpen) event.preventDefault(); }}
+          onCloseAutoFocus={(event) => { if (menu.tourOpen) event.preventDefault(); }}
           className="z-[100] w-64 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-1 shadow-lg animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
           sideOffset={8}
           align="end"
