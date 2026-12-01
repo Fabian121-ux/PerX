@@ -1,3 +1,4 @@
+import { adminUserSearchScope } from "@/lib/data/admin-user-search";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type {
   AdminDealSummary,
@@ -353,7 +354,7 @@ export const mockProvider: PtahXDataProvider = {
     getAdminUsersPage: async (params?: CursorPageParams & { query?: string }) => {
       const query = params?.query?.trim().slice(0, 100) ?? "";
       const rows = getMockAdminRows("users") as AdminUserSummary[];
-      return paginateMockRows(query ? rows.filter((row) => row.id === query || row.email.toLowerCase() === query.toLowerCase() || row.username.toLowerCase() === query.replace(/^@/, "").toLowerCase()) : rows, params, { scope: query ? "admin:users:filtered" : "admin:users" });
+      return paginateMockRows(query ? rows.filter((row) => row.id === query || row.email.toLowerCase() === query.toLowerCase() || row.username.toLowerCase() === query.replace(/^@/, "").toLowerCase()) : rows, params, { scope: adminUserSearchScope(query) });
     },
   },
 };
