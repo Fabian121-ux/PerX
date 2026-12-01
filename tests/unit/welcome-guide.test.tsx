@@ -46,6 +46,7 @@ afterEach(() => {
 
 describe("visual product tour", () => {
   const start = async () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
     await act(async () => { window.dispatchEvent(new Event("ptahx-open-guide")); });
     await screen.findByRole("dialog");
   };
@@ -62,21 +63,23 @@ describe("visual product tour", () => {
     expect(mocks.dismiss).not.toHaveBeenCalled();
   });
 
-  it("highlights an actual target and moves through steps without changing user data", async () => {
-    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
-    render(<><main id="main-content"><button data-tour="home-feed">Home</button></main><WelcomeGuide showWelcome={false} /></>);
-    const target = screen.getByRole("button", { name: "Home" });
+  it("keeps one pointer and clicks a real navigation link instead of pushing a route", async () => {
+    const click = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(<><main id="main-content"><button data-tour="home-feed">Home</button><div aria-label="Explore PtahX">Explore</div><a href="/app/discover" onClick={click}>Discover</a></main><WelcomeGuide showWelcome={false} /></>);
     const rect = { x: 20, y: 30, left: 20, top: 30, right: 120, bottom: 70, width: 100, height: 40, toJSON: () => ({}) };
-    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(rect);
-    vi.spyOn(target, "getClientRects").mockReturnValue(Object.assign([rect], { item: (i: number) => i === 0 ? rect : null }) as unknown as DOMRectList);
+    for (const target of [screen.getByRole("button", { name: "Home" }), screen.getByLabelText("Explore PtahX"), screen.getByRole("link", { name: "Discover" })]) {
+      vi.spyOn(target, "getBoundingClientRect").mockReturnValue(rect);
+      vi.spyOn(target, "getClientRects").mockReturnValue(Object.assign([rect], { item: (i: number) => i === 0 ? rect : null }) as unknown as DOMRectList);
+    }
     await start();
     expect(await screen.findByTestId("product-tour-spotlight")).toHaveStyle({ left: "14px", top: "24px" });
-    expect(screen.getByTestId("product-tour-pointer")).toBeInTheDocument();
+    const pointer = screen.getByTestId("product-tour-pointer");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("dialog", { name: "Explore shortcuts" })).toBeInTheDocument();
-    expect(screen.getByText(/Next page: Find opportunities/)).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Explore shortcuts" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(mocks.push).toHaveBeenCalledWith("/app/discover", { scroll: false });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(screen.getByTestId("product-tour-pointer")).toBe(pointer);
     fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
