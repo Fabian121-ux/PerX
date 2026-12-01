@@ -34,7 +34,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
   const invitation = !invitationDismissed && youngAccount && !open;
   const destination = navigationIndex === null ? null : steps[navigationIndex];
   const currentStep = steps[index];
-  const step = useMemo(() => destination ? { id: `navigate:${destination.id}`, route: pathname, selector: `a[href="${destination.route}"]`, title: `Open ${destination.title.replace(/^Your /, "").replace(/^Find opportunities$/, "Discover").replace(/^Build connections$/, "Network").replace(/^Manage agreements$/, "Agreements")}`, body: "Follow the highlighted navigation control. Continue when you are ready to open this page." } : currentStep, [destination, pathname, currentStep]);
+  const step = useMemo(() => destination ? { id: `navigate:${destination.id}`, route: pathname, selector: "a[href]", title: `Open ${destination.title.replace(/^Your /, "").replace(/^Find opportunities$/, "Discover").replace(/^Build connections$/, "Network").replace(/^Manage agreements$/, "Agreements")}`, body: "Follow the highlighted navigation control. Continue when you are ready to open this page." } : currentStep, [destination, pathname, currentStep]);
   const ready = !!step && pathname === step.route;
 
   const dismiss = useCallback(() => {
@@ -123,7 +123,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     let target: HTMLElement | undefined;
     let scrolled = false;
     const findTarget = () => {
-      const nodes = Array.from(document.querySelectorAll<HTMLElement>(step.selector));
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>(step.selector)).filter((node) => !destination || node.getAttribute("href")?.split("?")[0] === destination.route);
       const visible = nodes.filter((node) => {
         const r = node.getBoundingClientRect();
         return r.width > 2 && r.height > 2 && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
@@ -150,8 +150,8 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       }
       const rect = clampSpotlight(next.getBoundingClientRect(), window.innerWidth, window.innerHeight);
       setSpotlight((previous) => {
-        if (!rect) return previous;
-        const panelAtTop = previous?.id === step.id ? previous.panelAtTop : rect.y + rect.height / 2 > window.innerHeight / 2;
+        if (!rect) return null;
+        const panelAtTop = rect.y + rect.height / 2 > window.innerHeight * (previous?.id === step.id && previous.panelAtTop ? 0.4 : 0.6);
         if (previous?.id === step.id && previous.panelAtTop === panelAtTop &&
           Object.keys(rect).every((key) => Math.abs(rect[key as keyof SpotlightRect] - previous.rect[key as keyof SpotlightRect]) < 1)) return previous;
         return { id: step.id, rect, panelAtTop };
@@ -212,8 +212,8 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               const focus = launchFocus.current;
-              if (focus?.isConnected && focus.getClientRects().length) focus.focus();
-              else document.getElementById("main-content")?.focus();
+              if (focus?.isConnected && focus.getClientRects().length) focus.focus({ preventScroll: true });
+              else document.getElementById("main-content")?.focus({ preventScroll: true });
             }}
             onPointerDownOutside={(event) => event.preventDefault()}
             className={`fixed left-1/2 z-[121] grid w-[min(94vw,25rem)] -translate-x-1/2 gap-3 overflow-y-auto rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 text-[color:var(--px-text)] shadow-2xl outline-none max-h-[45dvh] ${hole?.panelAtTop ? "top-[max(12px,env(safe-area-inset-top))]" : "bottom-[max(12px,env(safe-area-inset-bottom))]"}`}
