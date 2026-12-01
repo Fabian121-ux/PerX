@@ -1,5 +1,7 @@
 "use client";
 
+import { useTourNavigationMenu } from "@/components/onboarding/use-tour-navigation-menu";
+
 import * as Dialog from "@radix-ui/react-dialog";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
@@ -31,10 +33,11 @@ export function SecondaryMenu({
   user: CurrentUser;
 }) {
   const pathname = usePathname();
+  const menu = useTourNavigationMenu<HTMLButtonElement>();
 
   return (
-    <Dialog.Root>
-      <Dialog.Trigger asChild>
+    <Dialog.Root open={menu.open} onOpenChange={menu.onOpenChange} modal={!menu.tourOpen}>
+      <Dialog.Trigger asChild ref={menu.triggerRef}>
         {children ?? (
           <button
             aria-label="Open secondary menu"
@@ -47,7 +50,7 @@ export function SecondaryMenu({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-[color:var(--px-overlay)] backdrop-blur-[2px] lg:hidden" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-[71] flex h-dvh w-[min(22rem,calc(100vw-2rem))] flex-col border-l border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow-strong)] focus:outline-none lg:hidden">
+        <Dialog.Content data-tour-menu="secondary" onInteractOutside={(event) => { if (menu.tourOpen) event.preventDefault(); }} onOpenAutoFocus={(event) => { if (menu.tourOpen) event.preventDefault(); }} onCloseAutoFocus={(event) => { if (menu.tourOpen) event.preventDefault(); }} className="fixed inset-y-0 right-0 z-[71] flex h-dvh w-[min(22rem,calc(100vw-2rem))] flex-col border-l border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow-strong)] focus:outline-none lg:hidden">
           <div className="flex min-h-16 items-center justify-between border-b border-[color:var(--px-border)] px-4">
             <div>
               <Dialog.Title className="font-black text-[color:var(--px-text)]">
