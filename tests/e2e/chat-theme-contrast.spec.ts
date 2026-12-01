@@ -62,11 +62,13 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(page.getByRole("dialog", { name: "Your Home feed" })).toBeVisible();
     const spotlight = page.getByTestId("product-tour-spotlight");
     await expect(spotlight).toBeVisible();
+    await expect(page.getByTestId("product-tour-pointer")).toBeVisible();
     const spot = await spotlight.boundingBox();
     expect(spot?.x).toBeGreaterThanOrEqual(0);
     expect(spot?.width).toBeGreaterThan(2);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Explore shortcuts" })).toBeVisible();
+    await expect(page.getByText(/Next page: Find opportunities/)).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/discover$/);
     await expect(page.getByRole("dialog", { name: "Find opportunities" })).toBeVisible();
@@ -89,6 +91,17 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/app/messages");
+    const workspace = page.getByRole("region", { name: "Message workspace" });
+    const list = page.getByRole("complementary", { name: "Conversation list" });
+    const row = list.locator(`[data-conversation-id="${conversation}"]`);
+    await expect(workspace).toHaveCSS("border-top-left-radius", "0px");
+    await expect(row).toBeVisible();
+    await expect(row).toHaveCSS("border-top-left-radius", "0px");
+    await expect(row).toHaveCSS("box-shadow", "none");
+    await expect(list.getByRole("link", { name: "Find people to message" })).toBeVisible();
+    await expect(list.getByRole("searchbox", { name: "Search conversations" })).toBeVisible();
+    await expect(list.getByRole("button", { name: "Open conversation with Chat Partner" })).toBeVisible();
     await page.goto(`/app/messages/${conversation}`);
 
     const history = page.getByRole("log", { name: "Message history" });

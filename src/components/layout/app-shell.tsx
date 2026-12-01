@@ -43,6 +43,7 @@ export function AppShell({
       ? liveUnreadState.counts
       : unreadCounts;
   const pathname = usePathname();
+  const messagesRoute = pathname === "/app/messages" || pathname.startsWith("/app/messages/");
   const immersive = isImmersiveRoute(pathname);
   const directMessageConversation = immersive === "mobile-conversation";
   const distractionFreeCreate = immersive === "distraction-free";
@@ -139,7 +140,7 @@ export function AppShell({
   return (
     <SoftwareKeyboardProvider>
       <div
-        className={`ptahx-shell relative flex h-dvh overflow-hidden bg-[color:var(--px-page)] text-[color:var(--px-text)] transition-colors duration-200 ${directMessageConversation ? "ptahx-mobile-conversation-active" : ""} ${distractionFreeCreate ? "ptahx-distraction-free" : ""}`}
+        className={`ptahx-shell relative flex h-dvh overflow-hidden bg-[color:var(--px-page)] text-[color:var(--px-text)] transition-colors duration-200 ${messagesRoute ? "ptahx-messages-page" : ""} ${directMessageConversation ? "ptahx-mobile-conversation-active" : ""} ${distractionFreeCreate ? "ptahx-distraction-free" : ""}`}
       >
         <a
           className="ptahx-skip-link rounded-lg bg-[color:var(--px-primary)] px-4 py-2 text-sm font-bold text-white shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"

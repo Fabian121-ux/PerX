@@ -17,15 +17,16 @@ function ratio(a: string, b: string) {
 }
 
 describe("fixed foreground/background pairs on mobile navy surfaces", () => {
-  it("prevents selected Unread/All/Deals tabs from getting dark-on-dark in dark mode", () => {
-    expect(messages).toContain('ptahx-navy-tab-active');
-    expect(messages).toContain('ptahx-navy-tab-inactive');
-    expect(css).toContain(".dark .ptahx-navy-tab-active");
-    expect(css).toContain(".dark .ptahx-navy-tab-inactive");
-    expect(css).toContain("background-color: #ffffff !important;");
-    expect(css).toContain("color: #092554 !important;");
-    expect(ratio("#092554", "#ffffff")).toBeGreaterThan(7);
-    expect(ratio("#ffffff", "#294c7c")).toBeGreaterThan(7);
+  it("uses theme-aware, high-contrast foregrounds for flat conversation filters", () => {
+    expect(messages).toContain('border-[color:var(--px-primary)] text-[color:var(--px-primary-ink)]');
+    expect(messages).toContain('border-transparent text-[color:var(--px-text-muted)]');
+    expect(messages).toContain('placeholder:text-[color:var(--px-text-muted)]');
+    expect(css).toContain("--px-primary-ink: #1d4ed8;");
+    expect(css).toContain("--px-primary-ink: #b8b0ff;");
+    expect(ratio("#1d4ed8", "#ffffff")).toBeGreaterThan(4.5);
+    expect(ratio("#b8b0ff", "#162235")).toBeGreaterThan(4.5);
+    expect(ratio("#526174", "#eef3fb")).toBeGreaterThan(4.5);
+    expect(ratio("#ced7e7", "#243650")).toBeGreaterThan(4.5);
   });
 
   it("hides the floating button in chat, Deal and keyboard workflows", () => {
