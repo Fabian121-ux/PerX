@@ -15,7 +15,7 @@ const BAR =
 
 function ConversationRowSkeleton() {
   return (
-    <div className="flex items-center gap-3 px-3 py-3">
+    <div className="flex min-h-[76px] items-center gap-3 border-b border-[color:var(--px-border)] px-4 py-3">
       <div className={`h-11 w-11 shrink-0 rounded-full ${BAR}`} />
       <div className="min-w-0 flex-1 space-y-2">
         <div className={`h-3.5 w-1/2 ${BAR}`} />
@@ -40,9 +40,9 @@ export function MessagesSkeleton() {
     <>
       <div
         aria-hidden
-        className="grid h-full min-h-0 grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]"
+        className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)]"
       >
-        <div className="hidden min-h-0 flex-col overflow-hidden rounded-[var(--px-radius)] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] lg:flex">
+        <div className="flex min-h-0 flex-col overflow-hidden bg-[color:var(--px-page)] lg:border-r lg:border-[color:var(--px-border)]">
           <div className="border-b border-[color:var(--px-border)] p-3">
             <div className={`h-9 w-full ${BAR}`} />
           </div>
@@ -51,7 +51,7 @@ export function MessagesSkeleton() {
           ))}
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-[var(--px-radius)] border border-[color:var(--px-border)] bg-[color:var(--px-surface)]">
+        <div className="hidden min-h-0 flex-col overflow-hidden bg-[color:var(--px-page)] lg:flex">
           <div className="flex items-center gap-3 border-b border-[color:var(--px-border)] p-3">
             <div className={`h-10 w-10 shrink-0 rounded-full ${BAR}`} />
             <div className="min-w-0 flex-1 space-y-2">
