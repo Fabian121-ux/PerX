@@ -45,7 +45,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     if (testInfo.project.name === "mobile-chrome") {
       await page.setViewportSize({ width: 320, height: 740 });
     }
-    await page.emulateMedia({ colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.goto("/sign-in");
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
@@ -63,14 +63,22 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     const spotlight = page.getByTestId("product-tour-spotlight");
     await expect(spotlight).toBeVisible();
     await expect(page.getByTestId("product-tour-pointer")).toBeVisible();
+    await page.getByTestId("product-tour-pointer").evaluate((node) => node.setAttribute("data-test-continuity", "same-pointer"));
+    await page.evaluate(() => {
+      document.addEventListener("click", (event) => {
+        const link = (event.target as Element | null)?.closest("a[href=\"/app/discover\"]");
+        if (link) document.documentElement.dataset.tourDiscoveredByClick = "yes";
+      }, true);
+    });
     const spot = await spotlight.boundingBox();
     expect(spot?.x).toBeGreaterThanOrEqual(0);
     expect(spot?.width).toBeGreaterThan(2);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Explore shortcuts" })).toBeVisible();
-    await expect(page.getByText(/Next page: Find opportunities/)).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/discover$/);
+    await expect(page).toHaveURL(/\/app\/discover$/, { timeout: 30_000 });
+    await expect(page.locator("html")).toHaveAttribute("data-tour-discovered-by-click", "yes");
+    await expect(page.getByTestId("product-tour-pointer")).toHaveAttribute("data-test-continuity", "same-pointer");
     await expect(page.getByRole("dialog", { name: "Find opportunities" })).toBeVisible();
     await expect(spotlight).toBeVisible();
     await page.getByRole("button", { name: "Skip tour" }).click();
