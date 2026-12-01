@@ -10,7 +10,7 @@ import { GuideShortcut } from "@/components/onboarding/guide-shortcut";
 import { AppearanceSelector } from "@/components/settings/appearance-selector";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { usePathname } from "next/navigation";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 
 import type { CurrentUser } from "@/lib/auth/session";
 import type { UnreadCounts } from "@/lib/data/unread-counts";
@@ -33,11 +33,12 @@ export function SecondaryMenu({
   user: CurrentUser;
 }) {
   const pathname = usePathname();
-  const menu = useTourNavigationMenu<HTMLButtonElement>();
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
+  const { open: menuOpen, tourOpen, onOpenChange: changeMenuOpen } = useTourNavigationMenu(tourTriggerRef);
 
   return (
-    <Dialog.Root open={menu.open} onOpenChange={menu.onOpenChange} modal={!menu.tourOpen}>
-      <Dialog.Trigger asChild ref={menu.triggerRef}>
+    <Dialog.Root open={menuOpen} onOpenChange={changeMenuOpen} modal={!tourOpen}>
+      <Dialog.Trigger asChild ref={tourTriggerRef}>
         {children ?? (
           <button
             aria-label="Open secondary menu"
@@ -50,7 +51,7 @@ export function SecondaryMenu({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-[color:var(--px-overlay)] backdrop-blur-[2px] lg:hidden" />
-        <Dialog.Content data-tour-menu="secondary" onInteractOutside={(event) => { if (menu.tourOpen) event.preventDefault(); }} onOpenAutoFocus={(event) => { if (menu.tourOpen) event.preventDefault(); }} onCloseAutoFocus={(event) => { if (menu.tourOpen) event.preventDefault(); }} className="fixed inset-y-0 right-0 z-[71] flex h-dvh w-[min(22rem,calc(100vw-2rem))] flex-col border-l border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow-strong)] focus:outline-none lg:hidden">
+        <Dialog.Content data-tour-menu="secondary" onInteractOutside={(event) => { if (tourOpen) event.preventDefault(); }} onOpenAutoFocus={(event) => { if (tourOpen) event.preventDefault(); }} onCloseAutoFocus={(event) => { if (tourOpen) event.preventDefault(); }} className="fixed inset-y-0 right-0 z-[71] flex h-dvh w-[min(22rem,calc(100vw-2rem))] flex-col border-l border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow-strong)] focus:outline-none lg:hidden">
           <div className="flex min-h-16 items-center justify-between border-b border-[color:var(--px-border)] px-4">
             <div>
               <Dialog.Title className="font-black text-[color:var(--px-text)]">
