@@ -33,7 +33,8 @@ export function FeatureDirectory({
   userRoles?: readonly string[];
 }) {
   const [query, setQuery] = useState("");
-  const menu = useTourNavigationMenu<HTMLButtonElement>((nextOpen) => {
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
+  const { open: menuOpen, tourOpen, onOpenChange: changeMenuOpen } = useTourNavigationMenu(tourTriggerRef, (nextOpen) => {
     onOpenChange?.(nextOpen);
     if (!nextOpen) setQuery("");
   });
@@ -47,21 +48,21 @@ export function FeatureDirectory({
 
   return (
     <Dialog.Root
-      open={menu.open}
-      onOpenChange={menu.onOpenChange}
-      modal={!menu.tourOpen}
+      open={menuOpen}
+      onOpenChange={changeMenuOpen}
+      modal={!tourOpen}
     >
-      <Dialog.Trigger asChild ref={menu.triggerRef}>{children}</Dialog.Trigger>
+      <Dialog.Trigger asChild ref={tourTriggerRef}>{children}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-[color:var(--px-overlay)] backdrop-blur-[2px]" />
         <Dialog.Content
           data-app-navigation="true"
           data-tour-menu="directory"
-          onInteractOutside={(event) => { if (menu.tourOpen) event.preventDefault(); }}
+          onInteractOutside={(event) => { if (tourOpen) event.preventDefault(); }}
           className="fixed inset-x-0 bottom-0 z-[71] flex max-h-[94dvh] flex-col overflow-hidden rounded-t-[28px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[var(--px-shadow-strong)] focus:outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(960px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px]"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            if (!menu.tourOpen) closeButtonRef.current?.focus();
+            if (!tourOpen) closeButtonRef.current?.focus();
           }}
         >
           <div className="flex items-start justify-between gap-4 border-b border-[color:var(--px-border)] px-4 py-4 sm:px-6 sm:py-5">
