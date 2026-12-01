@@ -2520,7 +2520,7 @@ export function MessageWorkspace({
                       )}
                     </span>
                   </div>
-                  {conversation.opportunityTitle || conversation.context ? (
+                  {conversation.opportunityTitle || (conversation.context && conversation.context !== "Professional conversation") ? (
                     <p className="mt-0.5 truncate text-[11px] font-semibold text-[color:var(--px-primary-ink)]">
                       {conversation.opportunityTitle ?? conversation.context}
                     </p>
