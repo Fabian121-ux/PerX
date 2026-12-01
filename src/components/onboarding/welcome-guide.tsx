@@ -65,7 +65,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     setScene({ title: next[0]?.title ?? "Visual tour", body: next[0]?.body ?? "", rect: null, pointer: { x: window.innerWidth / 2, y: window.innerHeight / 3 }, tapping: false, loading: false, atTop: false });
     setSteps(next);
     setIndex(0);
-    changeMode(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "manual" : "playing");
+    changeMode((window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false) ? "manual" : "playing");
   }, [changeMode, dismiss, pathname]);
 
   const end = useCallback(() => {
@@ -128,7 +128,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     const controller = new AbortController();
     activeRun.current = controller;
     const signal = controller.signal;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
     const duration = reduceMotion ? 0 : 650;
     const check = () => { if (signal.aborted) throw new Error("cancelled"); };
     const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -168,7 +168,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       }
       const rect = await until(() => getTourRect(target) ?? undefined, 24);
       if (!rect || !target.isConnected) return false;
-      update({ title, body, rect, pointer: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, atTop: rect.y + rect.height / 2 > window.innerHeight / 2 });
+      update({ title, body, rect, pointer: { x: Math.max(0, Math.min(rect.x + rect.width / 2, window.innerWidth - 28)), y: Math.max(0, Math.min(rect.y + rect.height / 2, window.innerHeight - 28)) }, atTop: rect.y + rect.height / 2 > window.innerHeight / 2 });
       await wait(duration);
       return true;
     }
@@ -215,24 +215,28 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       return true;
     }
 
+    async function advance(dwell: number) {
+      while (modeRef.current !== "playing") { check(); await sleep(100); }
+      await wait(dwell);
+      if (index === steps.length - 1) end();
+      else setIndex(index + 1);
+    }
     async function play() {
       if (!(await navigate(step.route))) {
         update({ rect: null, title: "Section unavailable", body: "This navigation link could not be opened. Use Next to continue.", loading: false });
-        changeMode("manual");
+        await advance(4500);
         return;
       }
+      update({ title: step.title, body: step.body, loading: false });
       const target = await until(() => findTourElement(step.selector), 32);
       if (!target || !(await point(target, step.title, step.body))) {
         update({ rect: null, title: step.title, body: "This control is not available in your current view. Select Next to continue.", loading: false });
-        changeMode("manual");
+        await advance(4500);
         return;
       }
       // Play automatically after the explanation has been visible long enough.
       // Reduced-motion users start in manual mode; pause freezes every action.
-      while (modeRef.current !== "playing") { check(); await sleep(100); }
-      await wait(Math.max(3500, Math.min(6000, step.body.length * 36)));
-      if (index === steps.length - 1) end();
-      else setIndex(index + 1);
+      await advance(Math.max(3500, Math.min(6000, step.body.length * 36)));
     }
     void play().catch(() => {
       if (!signal.aborted) {
