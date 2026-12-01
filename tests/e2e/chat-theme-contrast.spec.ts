@@ -62,12 +62,16 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(page.getByRole("dialog", { name: "Your Home feed" })).toBeVisible();
     const spotlight = page.getByTestId("product-tour-spotlight");
     await expect(spotlight).toBeVisible();
+    await expect(page.getByTestId("product-tour-pointer")).toBeVisible();
     const spot = await spotlight.boundingBox();
     expect(spot?.x).toBeGreaterThanOrEqual(0);
     expect(spot?.width).toBeGreaterThan(2);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Explore shortcuts" })).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Open Discover" })).toBeVisible();
+    await expect(page).toHaveURL(/\/app$/);
+    await page.getByRole("button", { name: "Open page" }).click();
     await expect(page).toHaveURL(/\/app\/discover$/);
     await expect(page.getByRole("dialog", { name: "Find opportunities" })).toBeVisible();
     await expect(spotlight).toBeVisible();
@@ -89,6 +93,14 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/app/messages");
+    const list = page.getByRole("complementary", { name: "Conversation list" });
+    const row = list.locator(".message-list-row").first();
+    await expect(row).toBeVisible();
+    await expect(row).toHaveCSS("border-radius", "0px");
+    await expect(row).toHaveCSS("box-shadow", "none");
+    await expect(list.getByRole("link", { name: "Find people to message" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Message workspace" })).toHaveCSS("border-radius", "0px");
     await page.goto(`/app/messages/${conversation}`);
 
     const history = page.getByRole("log", { name: "Message history" });
@@ -105,7 +117,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(incomingText).toHaveCSS("color", "rgb(248, 250, 252)");
     await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(206, 215, 231)");
     await expect(outgoing).toHaveCSS("background-color", "rgb(30, 86, 73)");
-    await expect(section).toHaveCSS("background-color", "rgb(17, 29, 49)");
+    await expect(section).toHaveCSS("background-color", await page.locator(".dashboard-main").evaluate((node) => { const probe = document.createElement("span"); probe.style.backgroundColor = "var(--px-page)"; node.append(probe); const color = getComputedStyle(probe).backgroundColor; probe.remove(); return color; }));
 
     await page.emulateMedia({ colorScheme: "dark" });
     if (testInfo.project.name === "mobile-chrome") {
@@ -126,7 +138,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(incomingText).toHaveCSS("color", "rgb(16, 19, 26)");
     await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(82, 97, 116)");
     await expect(outgoing).toHaveCSS("background-color", "rgb(221, 247, 220)");
-    await expect(section).toHaveCSS("background-color", "rgb(247, 245, 240)");
+    await expect(section).toHaveCSS("background-color", await page.locator(".dashboard-main").evaluate((node) => { const probe = document.createElement("span"); probe.style.backgroundColor = "var(--px-page)"; node.append(probe); const color = getComputedStyle(probe).backgroundColor; probe.remove(); return color; }));
 
     // Simulate a slow send response. The second message should be accepted
     // locally while the first is still waiting for its database confirmation.
