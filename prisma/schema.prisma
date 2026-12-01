@@ -923,6 +923,7 @@ model Proposal {
 
   @@index([opportunityId, status])
   @@index([senderId, status])
+  @@index([conversationId, status])
 }
 
 model ProposalVersion {
@@ -1066,6 +1067,7 @@ model DealMilestone {
   releases    Release[]
 
   @@unique([id, dealId])
+  @@index([dealId, status])
 }
 
 model Delivery {
@@ -1080,6 +1082,8 @@ model Delivery {
   deal        Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
   milestone   DealMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   submitter   User           @relation(fields: [submitterId], references: [id], onDelete: Cascade)
+  @@index([dealId, createdAt])
+  @@index([milestoneId, status])
 }
 
 model Approval {
@@ -1094,6 +1098,7 @@ model Approval {
   actor       User           @relation(fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([milestoneId])
+  @@index([dealId])
 }
 
 model Release {
@@ -1110,6 +1115,7 @@ model Release {
   actor          User           @relation(fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([milestoneId])
+  @@index([dealId])
 }
 
 model Refund {
