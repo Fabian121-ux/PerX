@@ -71,10 +71,14 @@ describe("visual product tour", () => {
     vi.spyOn(target, "getClientRects").mockReturnValue(Object.assign([rect], { item: (i: number) => i === 0 ? rect : null }) as unknown as DOMRectList);
     await start();
     expect(await screen.findByTestId("product-tour-spotlight")).toHaveStyle({ left: "14px", top: "24px" });
+    expect(screen.getByTestId("product-tour-pointer")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("dialog", { name: "Explore shortcuts" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(mocks.push).toHaveBeenCalledWith("/app/discover");
+    expect(screen.getByRole("dialog", { name: "Open Discover" })).toBeInTheDocument();
+    expect(mocks.push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Open page" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/app/discover", { scroll: false }));
     fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
