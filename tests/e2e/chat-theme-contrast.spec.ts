@@ -91,6 +91,17 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/app/messages");
+    const workspace = page.getByRole("region", { name: "Message workspace" });
+    const list = page.getByRole("complementary", { name: "Conversation list" });
+    const row = list.locator(`[data-conversation-id="${conversation}"]`);
+    await expect(workspace).toHaveCSS("border-top-left-radius", "0px");
+    await expect(row).toBeVisible();
+    await expect(row).toHaveCSS("border-top-left-radius", "0px");
+    await expect(row).toHaveCSS("box-shadow", "none");
+    await expect(list.getByRole("link", { name: "Find people to message" })).toBeVisible();
+    await expect(list.getByRole("searchbox", { name: "Search conversations" })).toBeVisible();
+    await expect(list.getByRole("button", { name: "Open conversation with Chat Partner" })).toBeVisible();
     await page.goto(`/app/messages/${conversation}`);
 
     const history = page.getByRole("log", { name: "Message history" });
