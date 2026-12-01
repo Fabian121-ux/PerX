@@ -62,11 +62,13 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(page.getByRole("dialog", { name: "Your Home feed" })).toBeVisible();
     const spotlight = page.getByTestId("product-tour-spotlight");
     await expect(spotlight).toBeVisible();
+    await expect(page.getByTestId("product-tour-pointer")).toBeVisible();
     const spot = await spotlight.boundingBox();
     expect(spot?.x).toBeGreaterThanOrEqual(0);
     expect(spot?.width).toBeGreaterThan(2);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Explore shortcuts" })).toBeVisible();
+    await expect(page.getByText(/Next page: Find opportunities/)).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/discover$/);
     await expect(page.getByRole("dialog", { name: "Find opportunities" })).toBeVisible();
