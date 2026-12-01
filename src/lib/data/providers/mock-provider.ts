@@ -350,12 +350,11 @@ export const mockProvider: PtahXDataProvider = {
       paginateMockRows(getMockAdminRows(kind), params, {
         scope: `admin:${kind}`,
       }),
-    getAdminUsersPage: async (params?: CursorPageParams) =>
-      paginateMockRows(
-        getMockAdminRows("users") as AdminUserSummary[],
-        params,
-        { scope: "admin:users" },
-      ),
+    getAdminUsersPage: async (params?: CursorPageParams & { query?: string }) => {
+      const query = params?.query?.trim().slice(0, 100) ?? "";
+      const rows = getMockAdminRows("users") as AdminUserSummary[];
+      return paginateMockRows(query ? rows.filter((row) => row.id === query || row.email.toLowerCase() === query.toLowerCase() || row.username.toLowerCase() === query.replace(/^@/, "").toLowerCase()) : rows, params, { scope: query ? "admin:users:filtered" : "admin:users" });
+    },
   },
 };
 
