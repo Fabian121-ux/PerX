@@ -101,6 +101,28 @@ describe("session account enforcement", () => {
     expect(mocks.sessionUpdateMany).toHaveBeenCalled();
   });
 
+  it("skips redundant presence writes for a recently touched valid session", async () => {
+    mocks.sessionFindUnique.mockResolvedValue({
+      expiresAt: new Date("2099-01-01"),
+      id: "session-1",
+      lastSeenAt: new Date(),
+      user: sessionUser(),
+    });
+    await expect(touchCurrentSession()).resolves.toBe(true);
+    expect(mocks.sessionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("still checks enforcement before any presence write", async () => {
+    mocks.sessionFindUnique.mockResolvedValue({
+      expiresAt: new Date("2099-01-01"),
+      id: "session-1",
+      lastSeenAt: new Date(),
+      user: sessionUser({ bannedAt: new Date() }),
+    });
+    await expect(touchCurrentSession()).resolves.toBe(false);
+    expect(mocks.sessionUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("maps profile discovery and messaging privacy from the session", async () => {
     mocks.sessionFindUnique.mockResolvedValue({
       expiresAt: new Date("2099-01-01T00:00:00.000Z"),
