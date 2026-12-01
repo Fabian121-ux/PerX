@@ -104,7 +104,7 @@ export interface PtahXAdminProvider {
   getAdminMetrics(): Promise<any>;
   getAdminList(kind: AdminListKind): Promise<any[]>;
   getAdminListPage(kind: AdminListKind, params?: CursorPageParams): Promise<CursorPage<any>>;
-  getAdminUsersPage(params?: CursorPageParams): Promise<CursorPage<AdminUserSummary>>;
+  getAdminUsersPage(params?: CursorPageParams & { query?: string }): Promise<CursorPage<AdminUserSummary>>;
 }
 
 export interface PtahXDataProvider {
