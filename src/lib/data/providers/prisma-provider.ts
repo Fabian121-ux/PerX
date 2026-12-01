@@ -361,7 +361,7 @@ async function getAdminUsersPage(
   params?: CursorPageParams & { query?: string },
 ): Promise<CursorPage<AdminUserSummary>> {
   const query = params?.query?.trim().slice(0, 100) ?? "";
-  const scope = query ? `admin:users:${query}` : "admin:users";
+  const scope = query ? "admin:users:filtered" : "admin:users";
   const { cursor, pageSize, requestedCursor } = normalizeCursorPageParams(
     params,
     scope,
