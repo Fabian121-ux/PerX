@@ -55,7 +55,10 @@ describe("unread count query contract", () => {
     ];
     const sql = Array.from(template).join(" ? ");
 
-    expect(sql).toContain('COUNT(DISTINCT cp."conversationId")');
+    expect(sql).toContain('COUNT(*)');
+    expect(sql).toContain('AND EXISTS (');
+    expect(sql).toContain('SELECT 1 FROM "Message" m');
+    expect(sql).not.toContain('JOIN "Message"');
     expect(sql).toContain('c."status" = \'ACTIVE\'');
     expect(sql).toContain('m."senderId" <>');
     expect(parameters).toEqual([

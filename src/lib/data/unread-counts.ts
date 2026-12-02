@@ -38,23 +38,23 @@ async function loadUnreadCounts(userId: string): Promise<UnreadCounts> {
   const [messageRows, pendingConnectionRequests, unreadNews, generalActivity] =
     await Promise.all([
       prisma.$queryRaw<Array<{ count: bigint | number }>>`
-      SELECT COUNT(DISTINCT cp."conversationId") AS count
+      SELECT COUNT(*) AS count
       FROM "ConversationParticipant" cp
       JOIN "Conversation" c ON c."id" = cp."conversationId"
-      JOIN "Message" m ON m."conversationId" = cp."conversationId"
       WHERE cp."userId" = ${userId}
         AND cp."removedAt" IS NULL
-        AND m."deletedAt" IS NULL
         AND c."status" = 'ACTIVE'
-        AND m."senderId" <> ${userId}
-        AND (cp."lastReadAt" IS NULL OR m."createdAt" > cp."lastReadAt")
-        AND NOT EXISTS (
-          SELECT 1
-          FROM "BlockedUser" b
-          WHERE
-            (b."blockerUserId" = ${userId} AND b."blockedUserId" = m."senderId")
-            OR
-            (b."blockedUserId" = ${userId} AND b."blockerUserId" = m."senderId")
+        AND EXISTS (
+          SELECT 1 FROM "Message" m
+          WHERE m."conversationId" = cp."conversationId"
+            AND m."deletedAt" IS NULL
+            AND m."senderId" <> ${userId}
+            AND (cp."lastReadAt" IS NULL OR m."createdAt" > cp."lastReadAt")
+            AND NOT EXISTS (
+              SELECT 1 FROM "BlockedUser" b
+              WHERE (b."blockerUserId" = ${userId} AND b."blockedUserId" = m."senderId")
+                 OR (b."blockedUserId" = ${userId} AND b."blockerUserId" = m."senderId")
+            )
         )
     `,
       prisma.connection.count({

@@ -94,7 +94,11 @@ export function AppShell({
           headers: { [ACTIVITY_VIEWER_HEADER]: user.id },
         });
         if (stopped) return;
-        if (response.status === 401 || response.status === 409) { stopped = true; return; }
+        if (response.status === 401 || response.status === 409) {
+          stopped = true;
+          setLiveUnreadState({ counts: { generalActivity: 0, pendingConnectionRequests: 0, unreadConversations: 0, unreadNews: 0 }, serverKey: serverUnreadKey, viewerId: user.id });
+          return;
+        }
         if (!response.ok) { nextAttempt = Date.now() + retryDelayMs(++failures, response.headers.get("Retry-After")); return; }
         if (response.headers.get(ACTIVITY_VIEWER_HEADER) !== user.id) { nextAttempt = Date.now() + retryDelayMs(++failures); return; }
         failures = 0;

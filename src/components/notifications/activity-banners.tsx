@@ -44,14 +44,16 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
         if (response.status === 401 || response.status === 409) { stopped = true; setQueue([]); void clearDeviceAlerts(); return; }
         if (!response.ok) { retryAt = Date.now() + retryDelayMs(++failures, response.headers.get("Retry-After")); return; }
         if (response.headers.get(ACTIVITY_VIEWER_HEADER) !== userId) { setQueue([]); retryAt = Date.now() + retryDelayMs(++failures); return; }
-        failures = 0;
         const data = await response.json() as ActivityBannerSnapshot;
         if (stopped || (!device && document.visibilityState !== "visible")) return;
+        if (data.notifications === null || (posts && data.posts === null)) {
+          retryAt = Date.now() + retryDelayMs(++failures);
+        } else { failures = 0; retryAt = 0; }
         const notifications = collectNewActivity(data.notifications, notificationSeen, document.visibilityState === "visible" ? pathRef.current : "");
-        const posts = collectNewActivity(data.posts, postsSeen, document.visibilityState === "visible" ? pathRef.current : "");
+        const postActivity = collectNewActivity(data.posts, postsSeen, document.visibilityState === "visible" ? pathRef.current : "");
         notificationSeen = notifications.seen;
-        postsSeen = posts.seen;
-        const fresh = [...notifications.fresh, ...posts.fresh];
+        postsSeen = postActivity.seen;
+        const fresh = [...notifications.fresh, ...postActivity.fresh];
         if (document.visibilityState === "visible" && foreground) {
           const validIds = new Set([...(data.notifications ?? []), ...(data.posts ?? [])].map((item) => item.id));
           setQueue((old) => [...fresh, ...old.filter((item) => {
@@ -75,8 +77,10 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
       void refresh();
     };
     // Small jitter prevents all resumed clients hitting the API together.
-    const interval = window.setInterval(onResume, ACTIVITY_POLL_MS + Math.floor(Math.random() * 5000));
-    window.addEventListener("ptahx-unread-refresh", onResume);
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const interval = window.setInterval(() => void refresh(), (connection?.saveData ? 60_000 : ACTIVITY_POLL_MS) + Math.floor(Math.random() * 5000));
+    const onActivity = () => { if (Date.now() - lastStart >= 10_000) void refresh(); };
+    window.addEventListener("ptahx-unread-refresh", onActivity);
     window.addEventListener("focus", onResume);
     window.addEventListener("online", onResume);
     document.addEventListener("visibilitychange", onResume);
@@ -88,7 +92,7 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
       window.clearInterval(interval);
       window.removeEventListener("focus", onResume);
       window.removeEventListener("online", onResume);
-      window.removeEventListener("ptahx-unread-refresh", onResume);
+      window.removeEventListener("ptahx-unread-refresh", onActivity);
       document.removeEventListener("visibilitychange", onResume);
     };
   }, [userId, foreground, device, posts]);
