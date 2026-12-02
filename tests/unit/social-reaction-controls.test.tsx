@@ -29,6 +29,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("mobile social reaction controls", () => {
+  it("renders Home posts directly on the feed body with no card surface or shadow", () => {
+    const { rerender } = render(<SocialPostCard post={post} viewerId="viewer-1" flat />);
+    const article = screen.getByRole("article");
+    expect(article).toHaveClass("bg-transparent", "border-b");
+    expect(article).not.toHaveClass("rounded-2xl", "shadow-sm");
+    rerender(<SocialPostCard post={post} viewerId="viewer-1" />);
+    expect(article).toHaveClass("rounded-2xl", "shadow-sm");
+  });
+
   it("expands long feed posts in place and keeps full post details readable", () => {
     const body = "First paragraph. ".repeat(35) + "Final sentence.";
     const { rerender } = render(<SocialPostCard post={{ ...post, body }} viewerId="viewer-1" />);
