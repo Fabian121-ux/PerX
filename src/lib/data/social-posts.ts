@@ -120,6 +120,13 @@ export async function getSocialFeedResult(viewerId?: string) {
     return { items: [], nextCursor: null, unavailable: true };
   }
 }
+export async function getSocialPostSummary(id: string, viewerId?: string): Promise<SocialPostView | null> {
+  const post = await getPrisma().post.findFirst({
+    where: { ...socialPostWhere(viewerId), id },
+    select: postSelect(viewerId),
+  });
+  return post ? project(post, viewerId) : null;
+}
 export async function getSocialPost(
   id: string,
   viewerId?: string,
