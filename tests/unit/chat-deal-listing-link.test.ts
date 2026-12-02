@@ -109,7 +109,8 @@ describe("link approved counterpart listing to ordinary chat", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/app/messages/${conversationId}`);
   });
 
-  it("refuses blocked chats and does not leak counterpart listings", async () => {
+  it("refuses blocked chats and does not leak counterpart listings even for ordinary members", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "user-1", roles: ["MEMBER"] });
     db.blockedUser.findFirst.mockResolvedValueOnce({ id: "block-1" });
     expect(await getChatDealListingsAction(conversationId)).toEqual({ listings: [] });
     expect(db.opportunity.findMany).not.toHaveBeenCalled();
