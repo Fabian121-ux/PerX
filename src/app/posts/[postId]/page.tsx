@@ -84,10 +84,10 @@ export default async function PostPage({
         )}
         <section
           id="comments"
-          className="grid min-w-0 gap-4"
+          className="grid min-w-0 scroll-mt-24 gap-4 rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 sm:p-5"
           aria-label="Comments"
         >
-          <h2 className="text-lg font-bold">Comments</h2>
+          <h2 className="text-lg font-bold text-[color:var(--px-text)]">Comments</h2>
           {user ? (
             <SocialForm
               action={createCommentAction}
@@ -95,6 +95,8 @@ export default async function PostPage({
               label="Post comment"
               inputLabel="Your comment"
               maxLength={COMMENT_MAX_LENGTH}
+              variant="comment"
+              draftKey={`ptahx:comment-draft:${user.id}:${postId}`}
             />
           ) : (
             <Link
@@ -104,9 +106,10 @@ export default async function PostPage({
               Sign in to write a comment
             </Link>
           )}
-          <SocialCommentsList comments={detail.comments} postId={postId} viewerId={user?.id} />
+          {detail.comments.length === 0 ? <p className="py-6 text-center text-sm text-[color:var(--px-text-muted)]">No comments yet. Start the conversation.</p> : <SocialCommentsList comments={detail.comments} postId={postId} viewerId={user?.id} />}
           {detail.nextCursor && (
             <Link
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[color:var(--px-border)] text-sm font-semibold text-[color:var(--px-primary-ink)] hover:bg-[color:var(--px-muted)]"
               href={`${socialPostPath(postId)}?cursor=${encodeURIComponent(detail.nextCursor)}#comments`}
             >
               More comments
