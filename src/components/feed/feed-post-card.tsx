@@ -66,7 +66,7 @@ export function FeedPostCard(props: FeedPostCardProps) {
 
   return (
     <article
-      className={`flex min-w-0 flex-col overflow-hidden bg-[color:var(--px-surface)] ${props.flat ? "border-b border-[color:var(--px-border)]" : "rounded-2xl border border-[color:var(--px-border)] shadow-sm"}`}
+      className={`flex min-w-0 flex-col overflow-hidden ${props.flat ? "border-b border-[color:var(--px-border)] bg-transparent" : "rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-sm"}`}
       data-post-id={post.id}
       ref={articleRef}
     >

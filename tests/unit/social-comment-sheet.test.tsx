@@ -16,6 +16,32 @@ const post = { kind: "SOCIAL_POST" as const, id: "post-1", body: "A real update"
 const parent = { id: "comment-1", body: "How does this work?", author, createdAt: "2026-11-30T12:00:00Z", updatedAt: "2026-11-30T12:00:00Z" };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe("in-feed comments", () => {
+  it("dismisses a long downward drag, but not short or cancelled gestures", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ comments: [], count: 0, nextCursor: null }) }));
+    render(<SocialPostCard post={post} viewerId="viewer" flat />);
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    await screen.findByText("No comments to show here.");
+    const handle = screen.getByTestId("comment-sheet-drag-handle");
+    function pointer(type: string, y: number) {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientY: y });
+      Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+      fireEvent(handle, event);
+    }
+    pointer("pointerdown", 100);
+    pointer("pointermove", 120);
+    pointer("pointerup", 120);
+    expect(screen.getByRole("dialog", { name: "Comments" })).toBeVisible();
+    pointer("pointerdown", 100);
+    pointer("pointermove", 250);
+    pointer("pointercancel", 250);
+    expect(screen.getByRole("dialog", { name: "Comments" })).toBeVisible();
+    pointer("pointerdown", 100);
+    pointer("pointermove", 250);
+    pointer("pointerup", 250);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
   it("loads only when opened, persists a reply and closes back to the original post", async () => {
     const fetcher = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ comments: [parent], count: 1, nextCursor: null }) }).mockResolvedValue({ ok: true, json: async () => ({ comments: [parent, { ...parent, id: "reply-1", body: "This is an answer", replyTo: { id: parent.id, authorId: author.id, authorName: author.name } }], count: 2, nextCursor: null }) });
     vi.stubGlobal("fetch", fetcher);

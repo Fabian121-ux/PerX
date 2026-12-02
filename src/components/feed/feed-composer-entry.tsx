@@ -17,7 +17,7 @@ export function FeedComposerEntry({
   const firstName = name.split(" ")[0] || name;
 
   return (
-    <div className={`bg-[color:var(--px-surface)] p-3 sm:p-4 ${flat ? "border-b border-[color:var(--px-border)]" : "rounded-[22px] border border-[color:var(--px-border)] shadow-sm"}`}>
+    <div className={`p-3 sm:p-4 ${flat ? "border-b border-[color:var(--px-border)] bg-transparent" : "rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-sm"}`}>
       <div className="flex items-center gap-3">
         <Link
           aria-label="View your profile"

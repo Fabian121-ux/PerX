@@ -15,6 +15,7 @@ export function SocialForm({
   deletedPost = false,
   draftKey,
   compact = false,
+  inlineComposer = false,
   placeholder,
   onCommitted,
   onPendingChange,
@@ -29,6 +30,7 @@ export function SocialForm({
   deletedPost?: boolean;
   draftKey?: string;
   compact?: boolean;
+  inlineComposer?: boolean;
   placeholder?: string;
   onCommitted?: () => void;
   onPendingChange?: (pending: boolean) => void;
@@ -64,15 +66,16 @@ export function SocialForm({
     router.refresh();
   }, [state, router, navigateToPost, deletedPost, initialBody, onCommitted]);
   return (
-    <form action={submit} className={`grid min-w-0 ${compact ? "gap-2" : "gap-3"}`} aria-busy={pending}>
+    <form action={submit} className={`grid min-w-0 ${inlineComposer ? "grid-cols-[minmax(0,1fr)_44px] items-end gap-x-2 gap-y-1" : compact ? "gap-2" : "gap-3"}`} aria-busy={pending}>
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} name={name} type="hidden" value={value} />
       ))}
       {inputLabel && (
         <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
-          {inputLabel}
+          <span className={inlineComposer ? "sr-only" : undefined}>{inputLabel}</span>
           <textarea
-            className={`w-full min-w-0 resize-y rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 py-3 text-base font-normal leading-6 text-[color:var(--px-text)] outline-none placeholder:text-[color:var(--px-text-muted)] focus:border-[color:var(--px-primary)] focus:ring-2 focus:ring-[color:var(--px-focus)] ${compact ? "min-h-20" : navigateToPost ? "min-h-48" : "min-h-28"}`}
+            className={`w-full min-w-0 border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 text-base font-normal leading-6 text-[color:var(--px-text)] outline-none placeholder:text-[color:var(--px-text-muted)] focus:border-[color:var(--px-primary)] focus:ring-2 focus:ring-[color:var(--px-focus)] ${inlineComposer ? "min-h-11 max-h-28 resize-none rounded-3xl py-2 [field-sizing:content]" : `resize-y rounded-xl py-3 ${compact ? "min-h-20" : navigateToPost ? "min-h-48" : "min-h-28"}`}`}
+            rows={inlineComposer ? 1 : undefined}
             name="body"
             value={text}
             onChange={(e) => {
@@ -89,16 +92,17 @@ export function SocialForm({
           
         </label>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {inputLabel && maxLength ? <span className="mr-auto text-xs font-normal tabular-nums text-[color:var(--px-text-muted)]">{text.length} / {maxLength} characters</span> : null}
-        <Button className="gap-2" variant={label.startsWith("Delete") ? "destructive" : "primary"} disabled={pending || Boolean(inputLabel && !text.trim())} type="submit">
+      <div className={inlineComposer ? "flex items-center justify-end" : "flex flex-wrap items-center justify-end gap-2"}>
+        {!inlineComposer && inputLabel && maxLength ? <span className="mr-auto text-xs font-normal tabular-nums text-[color:var(--px-text-muted)]">{text.length} / {maxLength} characters</span> : null}
+        <Button className={inlineComposer ? "rounded-full p-0" : "gap-2"} size={inlineComposer ? "icon" : "default"} aria-label={inlineComposer ? label : undefined} title={inlineComposer ? label : undefined} variant={label.startsWith("Delete") ? "destructive" : "primary"} disabled={pending || Boolean(inputLabel && !text.trim())} type="submit">
           {pending ? <Loader2 aria-hidden size={16} className="animate-spin motion-reduce:animate-none" /> : compact && inputLabel ? <Send aria-hidden size={16} /> : null}
-          {pending ? "Saving…" : label}
+          {inlineComposer ? <span className="sr-only">{pending ? "Saving…" : label}</span> : pending ? "Saving…" : label}
         </Button>
       </div>
+      {inlineComposer && maxLength && text.length >= maxLength - 100 ? <span className="col-span-2 text-right text-xs tabular-nums text-[color:var(--px-text-muted)]">{text.length} / {maxLength}</span> : null}
       {state.message && (
         <p
-          className={`text-sm ${state.status === "error" ? "text-[color:var(--px-error)]" : "text-[color:var(--px-text-muted)]"}`}
+          className={`${inlineComposer ? "col-span-2 text-xs" : "text-sm"} ${state.status === "error" ? "text-[color:var(--px-error)]" : "text-[color:var(--px-text-muted)]"}`}
           role={state.status === "error" ? "alert" : "status"}
         >
           {state.message}
