@@ -101,7 +101,7 @@ function CommentSheetBody({ postId, viewerId, onCount, onPendingChange }: {
   const onChanged = useCallback(() => { void load(); }, [load]);
   const onSent = useCallback(() => {
     setReply(null);
-    list.current?.scrollTo({ top: 0 });
+    list.current?.scrollTo?.({ top: 0 });
     void load();
   }, [load]);
   const onSending = useCallback((pending: boolean) => {
