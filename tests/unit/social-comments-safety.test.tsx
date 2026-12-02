@@ -43,15 +43,13 @@ describe("social comment safety", () => {
     expect(screen.queryByText("No comments to show here.")).toBeNull();
   });
 
-  it("provides a direct comment permalink and member/content reporting", async () => {
+  it("provides one contextual menu with member/content reporting, not a separate permalink", async () => {
     render(
       <FeedbackProvider>
         <SocialCommentsList comments={comments} postId="post-1" viewerId="me" />
       </FeedbackProvider>,
     );
-    expect(screen.getAllByRole("link", { name: "Link to comment by Ada" })[0]).toHaveAttribute(
-      "href", "/posts/post-1#comment-comment-1",
-    );
+    expect(screen.queryByRole("link", { name: /Link to comment/ })).toBeNull();
     const menus = screen.getAllByRole("button", { name: "More options for Ada" });
     fireEvent.pointerDown(menus[0], { button: 0, ctrlKey: false, pointerType: "mouse" });
     expect(await screen.findByRole("menuitem", { name: "Report comment" })).toHaveAttribute(
@@ -61,7 +59,24 @@ describe("social comment safety", () => {
       "href", "/app/reports/new?targetType=USER&targetId=ada-id",
     );
     expect(screen.getAllByText("My own response").length).toBeGreaterThan(0);
-    expect(screen.getByText("Edit comment")).toBeInTheDocument();
+    expect(screen.queryByText("Edit comment")).toBeNull();
+  });
+
+  it("keeps editing and deletion behind the owner's menu and requires explicit deletion confirmation", async () => {
+    render(<FeedbackProvider><SocialCommentsList comments={comments} postId="post-1" viewerId="me" /></FeedbackProvider>);
+    expect(screen.queryByText("Edit comment")).toBeNull();
+    expect(screen.queryByText("Delete comment")).toBeNull();
+    const trigger = screen.getByRole("button", { name: "Comment options for Me" });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit comment" }));
+    expect(screen.getByLabelText("Comment text")).toHaveValue("My own response");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+    expect(screen.queryByLabelText("Comment text")).toBeNull();
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete comment" }));
+    expect(screen.getByText("Delete this comment? This cannot be undone.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+    expect(screen.queryByText("Delete this comment? This cannot be undone.")).toBeNull();
   });
 
   it("hides every comment from a blocked author only after confirmed success", async () => {
@@ -102,5 +117,6 @@ describe("social comment safety", () => {
       </FeedbackProvider>,
     );
     expect(screen.queryByRole("button", { name: "More options for Me" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comment options for Me" })).toBeInTheDocument();
   });
 });

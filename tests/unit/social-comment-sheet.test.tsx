@@ -16,6 +16,20 @@ const post = { kind: "SOCIAL_POST" as const, id: "post-1", body: "A real update"
 const parent = { id: "comment-1", body: "How does this work?", author, createdAt: "2026-11-30T12:00:00Z", updatedAt: "2026-11-30T12:00:00Z" };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe("in-feed comments", () => {
+  it("uses the same on-demand drawer for a full post and guests", async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ comments: [parent], count: 1, nextCursor: null }) });
+    vi.stubGlobal("fetch", fetcher);
+    const guestPost = { ...post };
+    const { viewerReaction: _viewerReaction, ...publicPost } = guestPost;
+    void _viewerReaction;
+    render(<SocialPostCard post={publicPost} fullBody />);
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Comment", exact: true }));
+    expect(await screen.findByText(parent.body)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Sign in to join the conversation" })).toHaveAttribute("href", expect.stringContaining("/sign-in?next="));
+    expect(screen.queryByRole("button", { name: "Post comment" })).toBeNull();
+  });
+
   it("dismisses a long downward drag, but not short or cancelled gestures", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ comments: [], count: 0, nextCursor: null }) }));
     render(<SocialPostCard post={post} viewerId="viewer" flat />);
