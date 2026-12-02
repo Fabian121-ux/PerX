@@ -1402,6 +1402,7 @@ model PostComment {
   postId           String
   authorId         String
   body             String
+  parentCommentId  String?
   moderationStatus ModerationStatus @default(APPROVED)
   deletedAt        DateTime?
   createdAt        DateTime         @default(now())
@@ -1410,7 +1411,11 @@ model PostComment {
   author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([postId, deletedAt, moderationStatus, createdAt, id])
+  parent           PostComment?     @relation("CommentReplies", fields: [parentCommentId], references: [id], onDelete: SetNull)
+  replies          PostComment[]    @relation("CommentReplies")
+
   @@index([authorId, createdAt])
+  @@index([parentCommentId])
 }
 
 
