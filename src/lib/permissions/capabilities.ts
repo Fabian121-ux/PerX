@@ -78,6 +78,19 @@ export type Capability =
    */
   | "users:sessions:revoke";
 
+// Standard membership can participate in existing non-custodial agreements.
+// These capabilities do not authorize a particular record: server actions
+// must still check account enforcement, participant identity, listing ownership,
+// moderation and the exact submitted version. Publishing/admin permissions
+// remain separately restricted.
+const memberDealCapabilities: Capability[] = [
+  "proposal:create",
+  "proposal:decide:received",
+  "deal:view:participant",
+  "deal:transition:participant",
+  "review:create:eligible",
+];
+
 const capabilitiesByRole: Record<RoleName, Capability[]> = {
   MASTER_ADMIN: [
     "admin:access",
@@ -135,29 +148,22 @@ const capabilitiesByRole: Record<RoleName, Capability[]> = {
     "users:sessions:revoke",
   ],
   CLIENT: [
+    ...memberDealCapabilities,
     "conversation:read:participant",
-    "deal:transition:participant",
-    "deal:view:participant",
     "opportunity:create",
     "opportunity:update:own",
-    "proposal:decide:received",
-    "review:create:eligible",
   ],
   FOUNDER: [
+    ...memberDealCapabilities,
     "opportunity:create",
     "opportunity:update:own",
     "conversation:read:participant",
   ],
-  FREELANCER: [
-    "conversation:read:participant",
-    "deal:transition:participant",
-    "deal:view:participant",
-    "proposal:create",
-    "review:create:eligible",
-  ],
-  INVESTOR: ["conversation:read:participant", "proposal:create"],
-  MEMBER: [],
+  FREELANCER: [...memberDealCapabilities, "conversation:read:participant"],
+  INVESTOR: [...memberDealCapabilities, "conversation:read:participant"],
+  MEMBER: [...memberDealCapabilities],
   PROPERTY_OWNER: [
+    ...memberDealCapabilities,
     "opportunity:create",
     "opportunity:update:own",
     "conversation:read:participant",
