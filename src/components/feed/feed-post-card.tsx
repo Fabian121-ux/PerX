@@ -22,7 +22,7 @@ import { trustBadgeClassName } from "@/lib/trust/engine";
  */
 const ABOVE_THE_FOLD_COUNT = 1;
 
-type FeedPostCardProps = { position: number } & (
+type FeedPostCardProps = { position: number; flat?: boolean } & (
   | { audience: "public"; post: PublicFeedPost; onVisible?: never }
   | {
       audience?: "authenticated";
@@ -66,7 +66,7 @@ export function FeedPostCard(props: FeedPostCardProps) {
 
   return (
     <article
-      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-sm"
+      className={`flex min-w-0 flex-col overflow-hidden bg-[color:var(--px-surface)] ${props.flat ? "border-b border-[color:var(--px-border)]" : "rounded-2xl border border-[color:var(--px-border)] shadow-sm"}`}
       data-post-id={post.id}
       ref={articleRef}
     >
