@@ -92,7 +92,7 @@ export function SocialPostCard({
   return (
     <article
       data-social-post-id={post.id}
-      className={`min-w-0 overflow-hidden bg-[color:var(--px-surface)] px-3 pb-2 pt-3 sm:px-5 sm:pt-4 ${flat ? "border-b border-[color:var(--px-border)]" : "rounded-2xl border border-[color:var(--px-border)] shadow-sm"}`}
+      className={`min-w-0 overflow-hidden px-3 pb-1 pt-3 sm:px-5 sm:pt-4 ${flat ? "border-b border-[color:var(--px-border)] bg-transparent" : "rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-sm"}`}
     >
       <header className="mb-2 flex min-w-0 items-center gap-3">
         <Link
@@ -143,7 +143,7 @@ export function SocialPostCard({
           {expandedBody ? "Show less" : "Read more"}
         </button>
       ) : null}
-      <div className="mt-2 flex min-h-8 flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
+      <div className="mt-1 flex min-h-8 flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
         <span data-testid="reaction-count" aria-live="polite">{engagement.count} reactions</span>
         {fullBody ? (
           <Link href={`${path}#comments`} prefetch={false} data-testid="comment-count" className="rounded px-1 py-2 hover:underline">{commentCount} comments</Link>
@@ -151,7 +151,7 @@ export function SocialPostCard({
           <button type="button" aria-haspopup="dialog" onClick={(event) => { commentTrigger.current = event.currentTarget; setCommentsOpen(true); }} data-testid="comment-count" className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">{commentCount} comments</button>
         )}
       </div>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-1 border-t border-[color:var(--px-border)] pt-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-1 border-t border-[color:var(--px-border)]">
         {authenticated ? (
           <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted} />
         ) : (
@@ -166,13 +166,13 @@ export function SocialPostCard({
         )}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
           {!fullBody && authenticated ? (
-            <button type="button" aria-haspopup="dialog" onClick={(event) => { commentTrigger.current = event.currentTarget; setCommentsOpen(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] hover:text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><MessageCircle aria-hidden size={17} />Comment</button>
+            <button type="button" aria-haspopup="dialog" onClick={(event) => { commentTrigger.current = event.currentTarget; setCommentsOpen(true); }} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] hover:text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><MessageCircle aria-hidden size={16} />Comment</button>
           ) : (
             <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]" href={authenticated ? `${path}#comments` : socialSignInPath(post.id)} prefetch={false}>
               <MessageCircle aria-hidden size={17} />{authenticated ? "Comment" : "Sign in to comment"}
             </Link>
           )}
-          <ShareButton href={path} />
+          <ShareButton href={path} compact />
         </div>
       </div>
       {!fullBody ? <SocialCommentSheet open={commentsOpen} onOpenChange={setCommentsOpen} postId={post.id} viewerId={authenticated ? viewerId : undefined} onCount={onCommentCount} restoreFocus={() => commentTrigger.current?.focus()} /> : null}
