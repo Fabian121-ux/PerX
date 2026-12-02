@@ -5,21 +5,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NotificationActionLink } from "@/components/notifications/notification-action-link";
-import { useActivityBannersEnabled } from "@/components/notifications/activity-banner-preference";
+import { useActivityBannersEnabled, useConnectionPostAlertsEnabled } from "@/components/notifications/activity-banner-preference";
 import { clearDeviceAlerts, showDeviceActivity, useDeviceAlertsEnabled } from "@/lib/notifications/device-alerts";
+import { ACTIVITY_VIEWER_HEADER, retryDelayMs } from "@/lib/notifications/polling";
 import { ACTIVITY_POLL_MS, collectNewActivity, isCurrentActivityDestination, type ActivityBanner, type ActivityBannerSnapshot } from "@/lib/notifications/activity-banners";
 
 export function ActivityBanners({ userId }: { userId: string }) {
   const enabled = useActivityBannersEnabled();
   const device = useDeviceAlertsEnabled();
-  return enabled || device ? <ActivityBannerFeed key={`${userId}:${enabled}:${device}`} userId={userId} foreground={enabled} device={device} /> : null;
+  const posts = useConnectionPostAlertsEnabled();
+  return enabled || device ? <ActivityBannerFeed key={`${userId}:${enabled}:${device}:${posts}`} userId={userId} foreground={enabled} device={device} posts={posts} /> : null;
 }
 
-function ActivityBannerFeed({ userId, foreground, device }: { userId: string; foreground: boolean; device: boolean }) {
+function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: string; foreground: boolean; device: boolean; posts: boolean }) {
   const pathname = usePathname();
   const pathRef = useRef(pathname);
   const [queue, setQueue] = useState<ActivityBanner[]>([]);
-  const [paused, setPaused] = useState(false);
+  const [pausedId, setPausedId] = useState<string | null>(null);
 
   useEffect(() => { pathRef.current = pathname; }, [pathname]);
   useEffect(() => {
@@ -29,16 +31,20 @@ function ActivityBannerFeed({ userId, foreground, device }: { userId: string; fo
     let postsSeen: Set<string> | null = null;
     let controller: AbortController | null = null;
     let lastStart = 0;
+    let failures = 0;
+    let retryAt = 0;
     async function refresh() {
-      if (stopped || inFlight || (!device && document.visibilityState !== "visible") || !navigator.onLine || Date.now() - lastStart < (document.visibilityState === "visible" ? 3000 : 60_000)) return;
+      if (stopped || inFlight || Date.now() < retryAt || (!device && document.visibilityState !== "visible") || !navigator.onLine || Date.now() - lastStart < (document.visibilityState === "visible" ? 3000 : 60_000)) return;
       inFlight = true;
       lastStart = Date.now();
       controller = new AbortController();
       try {
-        const response = await fetch("/api/activity-banners", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(posts ? "/api/activity-banners" : "/api/activity-banners?posts=0", { cache: "no-store", signal: controller.signal, headers: { [ACTIVITY_VIEWER_HEADER]: userId } });
         if (stopped) return;
-        if (response.status === 401) { setQueue([]); void clearDeviceAlerts(); return; }
-        if (!response.ok) return;
+        if (response.status === 401 || response.status === 409) { stopped = true; setQueue([]); void clearDeviceAlerts(); return; }
+        if (!response.ok) { retryAt = Date.now() + retryDelayMs(++failures, response.headers.get("Retry-After")); return; }
+        if (response.headers.get(ACTIVITY_VIEWER_HEADER) !== userId) { setQueue([]); retryAt = Date.now() + retryDelayMs(++failures); return; }
+        failures = 0;
         const data = await response.json() as ActivityBannerSnapshot;
         if (stopped || (!device && document.visibilityState !== "visible")) return;
         const notifications = collectNewActivity(data.notifications, notificationSeen, document.visibilityState === "visible" ? pathRef.current : "");
@@ -60,6 +66,7 @@ function ActivityBannerFeed({ userId, foreground, device }: { userId: string; fo
           window.dispatchEvent(new Event("ptahx-unread-refresh"));
         }
       } catch {
+        if (!stopped) retryAt = Date.now() + retryDelayMs(++failures);
         // Quietly recover after network errors, keeping the app usable.
       } finally { inFlight = false; }
     }
@@ -67,7 +74,9 @@ function ActivityBannerFeed({ userId, foreground, device }: { userId: string; fo
       if (device && document.visibilityState === "visible") void clearDeviceAlerts();
       void refresh();
     };
-    const interval = window.setInterval(onResume, ACTIVITY_POLL_MS);
+    // Small jitter prevents all resumed clients hitting the API together.
+    const interval = window.setInterval(onResume, ACTIVITY_POLL_MS + Math.floor(Math.random() * 5000));
+    window.addEventListener("ptahx-unread-refresh", onResume);
     window.addEventListener("focus", onResume);
     window.addEventListener("online", onResume);
     document.addEventListener("visibilitychange", onResume);
@@ -79,25 +88,27 @@ function ActivityBannerFeed({ userId, foreground, device }: { userId: string; fo
       window.clearInterval(interval);
       window.removeEventListener("focus", onResume);
       window.removeEventListener("online", onResume);
+      window.removeEventListener("ptahx-unread-refresh", onResume);
       document.removeEventListener("visibilitychange", onResume);
     };
-  }, [userId, foreground, device]);
+  }, [userId, foreground, device, posts]);
 
   const visibleQueue = queue.filter((item) => !isCurrentActivityDestination(pathname, item.href));
   const current = visibleQueue[0];
   const currentId = current?.id;
+  const paused = pausedId === currentId;
   useEffect(() => {
     if (!currentId || paused) return;
     const timeout = window.setTimeout(() => setQueue((old) => old.filter((item) => item.id !== currentId)), 12_000);
     return () => window.clearTimeout(timeout);
   }, [currentId, paused]);
-  const dismiss = (id: string) => { setPaused(false); setQueue((old) => old.filter((item) => item.id !== id)); };
+  const dismiss = (id: string) => { setPausedId(null); setQueue((old) => old.filter((item) => item.id !== id)); };
   // Never obscure the modal guide (z120), account menus, or chat composer.
   const Icon = current?.kind === "message" ? MessageSquare : current?.kind === "post" ? Newspaper : Bell;
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.25rem)] z-40 sm:inset-x-auto sm:right-5 sm:top-20 sm:w-96">
       <div aria-live="polite" aria-atomic="true" className="sr-only">{current ? `${current.title}. ${current.body}` : ""}</div>
-      {current ? <div key={current.id} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
+      {current ? <div key={current.id} onMouseEnter={() => setPausedId(current.id)} onMouseLeave={() => setPausedId(null)} onFocusCapture={() => setPausedId(current.id)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPausedId(null); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"><Icon size={20} aria-hidden /></span>
           <div className="min-w-0 flex-1">

@@ -1,3 +1,4 @@
+import { ACTIVITY_VIEWER_HEADER, matchesActivityViewer } from "@/lib/notifications/polling";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
 import { socialPostWhere, socialAuthorWhere } from "@/lib/data/social-posts";
@@ -61,12 +62,15 @@ async function recentConnectionPosts(userId: string, since: Date): Promise<Activ
   return rows.map((row) => ({ id: `post:${row.id}`, kind: "post", title: "New connection post", body: `${row.author.name.slice(0, 80)} shared an update.`, href: socialPostPath(row.id) }));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required." }, { status: 401, headers });
-  if (getResolvedDataMode() === "mock") return Response.json({ notifications: [], posts: [] }, { headers });
+  if (!matchesActivityViewer(request, user.id)) return Response.json({ error: "Account changed." }, { status: 409, headers });
+  const viewerHeaders = { ...headers, [ACTIVITY_VIEWER_HEADER]: user.id };
+  if (getResolvedDataMode() === "mock") return Response.json({ notifications: [], posts: [] }, { headers: viewerHeaders });
+  const includePosts = new URL(request.url).searchParams.get("posts") !== "0";
   const since = new Date(Date.now() - ACTIVITY_WINDOW_MS);
-  const [notifications, posts] = await Promise.allSettled([recentNotifications(user.id, since), recentConnectionPosts(user.id, since)]);
+  const [notifications, posts] = await Promise.allSettled([recentNotifications(user.id, since), includePosts ? recentConnectionPosts(user.id, since) : Promise.resolve([])]);
   for (const result of [notifications, posts]) {
     if (result.status === "rejected") {
       unstable_rethrow(result.reason);
@@ -77,5 +81,5 @@ export async function GET() {
     notifications: notifications.status === "fulfilled" ? notifications.value : null,
     posts: posts.status === "fulfilled" ? posts.value : null,
   };
-  return Response.json(snapshot, { headers });
+  return Response.json(snapshot, { headers: viewerHeaders });
 }

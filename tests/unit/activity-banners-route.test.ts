@@ -10,6 +10,7 @@ vi.mock("@/lib/db/prisma", () => ({ getPrisma: () => ({
 vi.mock("@/lib/notifications/action-url", () => ({ resolveNotificationActions: mocks.resolve }));
 vi.mock("@/lib/env", () => ({ getResolvedDataMode: mocks.mode }));
 import { GET } from "@/app/api/activity-banners/route";
+const request = () => new Request("https://ptahx.test/api/activity-banners", { headers: { "x-ptahx-viewer": "viewer" } });
 
 describe("authenticated activity banners endpoint", () => {
   beforeEach(() => {
@@ -23,7 +24,7 @@ describe("authenticated activity banners endpoint", () => {
 
   it("rejects signed-out requests without querying activity", async () => {
     mocks.user.mockResolvedValue(null);
-    const response = await GET();
+    const response = await GET(request());
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.notifications).not.toHaveBeenCalled();
@@ -40,7 +41,7 @@ describe("authenticated activity banners endpoint", () => {
       ["n2", { available: false, reason: "unavailable" }],
     ]));
     mocks.posts.mockResolvedValue([{ id: "p1", author: { name: "Connection" } }]);
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
     expect(body.notifications).toHaveLength(1);
     expect(body.notifications[0]).toMatchObject({ notificationId: "n1", href: "/app/messages/c1?message=m1" });
@@ -65,11 +66,23 @@ describe("authenticated activity banners endpoint", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("rejects a stale tab before reading a different account", async () => {
+    const response = await GET(new Request("https://ptahx.test/api/activity-banners", { headers: { "x-ptahx-viewer": "other" } }));
+    expect(response.status).toBe(409);
+    expect(mocks.notifications).not.toHaveBeenCalled();
+    expect(mocks.posts).not.toHaveBeenCalled();
+  });
+  it("skips the posts query when connection post alerts are disabled", async () => {
+    const response = await GET(new Request("https://ptahx.test/api/activity-banners?posts=0", { headers: { "x-ptahx-viewer": "viewer" } }));
+    expect(response.headers.get("x-ptahx-viewer")).toBe("viewer");
+    expect(await response.json()).toEqual({ notifications: [], posts: [] });
+    expect(mocks.posts).not.toHaveBeenCalled();
+  });
   it("isolates source failure and does not query in preview mode", async () => {
     mocks.posts.mockRejectedValueOnce(new Error("offline"));
-    expect(await (await GET()).json()).toEqual({ notifications: [], posts: null });
+    expect(await (await GET(request())).json()).toEqual({ notifications: [], posts: null });
     mocks.mode.mockReturnValue("mock");
-    expect(await (await GET()).json()).toEqual({ notifications: [], posts: [] });
+    expect(await (await GET(request())).json()).toEqual({ notifications: [], posts: [] });
     expect(mocks.posts).toHaveBeenCalledTimes(1);
   });
 });

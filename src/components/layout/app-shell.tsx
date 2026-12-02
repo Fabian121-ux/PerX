@@ -23,6 +23,7 @@ import { ActivityBanners } from "@/components/notifications/activity-banners";
 import { WelcomeGuide } from "@/components/onboarding/welcome-guide";
 import { isImmersiveRoute } from "@/lib/navigation/immersive-routes";
 import type { UnreadCounts } from "@/lib/data/unread-counts";
+import { ACTIVITY_VIEWER_HEADER, retryDelayMs, unreadChannelName } from "@/lib/notifications/polling";
 
 export function AppShell({
   children,
@@ -37,9 +38,10 @@ export function AppShell({
   const [liveUnreadState, setLiveUnreadState] = useState({
     counts: unreadCounts,
     serverKey: serverUnreadKey,
+    viewerId: user.id,
   });
   const liveUnreadCounts =
-    liveUnreadState.serverKey === serverUnreadKey
+    liveUnreadState.viewerId === user.id && liveUnreadState.serverKey === serverUnreadKey
       ? liveUnreadState.counts
       : unreadCounts;
   const pathname = usePathname();
@@ -70,27 +72,38 @@ export function AppShell({
     let refreshSequence = 0;
     const channel =
       typeof BroadcastChannel !== "undefined"
-        ? new BroadcastChannel("ptahx-unread-counts")
+        ? new BroadcastChannel(unreadChannelName(user.id))
         : null;
 
     let pollInFlight = false;
+    let nextAttempt = 0;
+    let failures = 0;
+    const controller = new AbortController();
     const refresh = async () => {
       // The server already rendered the initial badges. Poll only when
       // someone can see them and there is a working network; hidden tabs
       // should not issue redundant database aggregates on Supabase Free.
-      if (stopped || pollInFlight || document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (stopped || pollInFlight || document.visibilityState !== "visible" || !navigator.onLine || Date.now() < nextAttempt) return;
       pollInFlight = true;
+      nextAttempt = Date.now() + 3000;
       const sequence = ++refreshSequence;
       try {
         const response = await fetch("/api/unread-counts", {
           cache: "no-store",
+          signal: controller.signal,
+          headers: { [ACTIVITY_VIEWER_HEADER]: user.id },
         });
-        if (!response.ok) return;
+        if (stopped) return;
+        if (response.status === 401 || response.status === 409) { stopped = true; return; }
+        if (!response.ok) { nextAttempt = Date.now() + retryDelayMs(++failures, response.headers.get("Retry-After")); return; }
+        if (response.headers.get(ACTIVITY_VIEWER_HEADER) !== user.id) { nextAttempt = Date.now() + retryDelayMs(++failures); return; }
+        failures = 0;
         const nextCounts = (await response.json()) as UnreadCounts;
         if (stopped || sequence !== refreshSequence) return;
-        setLiveUnreadState({ counts: nextCounts, serverKey: serverUnreadKey });
+        setLiveUnreadState({ counts: nextCounts, serverKey: serverUnreadKey, viewerId: user.id });
         channel?.postMessage(nextCounts);
       } catch {
+        if (!stopped) nextAttempt = Date.now() + retryDelayMs(++failures);
         // Existing server-rendered counts remain visible until the next successful refresh.
       } finally {
         pollInFlight = false;
@@ -100,11 +113,12 @@ export function AppShell({
     channel?.addEventListener(
       "message",
       (event: MessageEvent<UnreadCounts>) => {
-        if (event.data) {
+        if (!stopped && event.data && ["generalActivity", "pendingConnectionRequests", "unreadConversations", "unreadNews"].every((key) => Number.isSafeInteger(event.data[key as keyof UnreadCounts]) && event.data[key as keyof UnreadCounts] >= 0)) {
           refreshSequence += 1;
           setLiveUnreadState({
             counts: event.data,
             serverKey: serverUnreadKey,
+            viewerId: user.id,
           });
         }
       },
@@ -127,6 +141,7 @@ export function AppShell({
 
     return () => {
       stopped = true;
+      controller.abort();
       refreshSequence += 1;
       channel?.close();
       window.removeEventListener("focus", onRefresh);
@@ -135,7 +150,7 @@ export function AppShell({
       window.removeEventListener("ptahx-unread-refresh", onRefresh);
       window.clearInterval(interval);
     };
-  }, [serverUnreadKey]);
+  }, [serverUnreadKey, user.id]);
 
   return (
     <SoftwareKeyboardProvider>
