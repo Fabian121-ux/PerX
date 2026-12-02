@@ -296,7 +296,7 @@ export function HomeFeed({
       </h2>
 
       {posts.length ? (
-        <div className={`grid ${flat ? "gap-0 bg-[color:var(--px-surface)]" : "gap-4"}`} data-testid="home-feed-list">
+        <div className={`grid ${flat ? "gap-0" : "gap-4"}`} data-testid="home-feed-list">
           {posts.map((post, index) => (
             <FeedPostCard
               key={post.id}
