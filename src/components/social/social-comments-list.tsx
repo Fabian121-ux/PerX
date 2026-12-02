@@ -44,7 +44,7 @@ export function SocialCommentsList({
               key={comment.id}
               id={`comment-${comment.id}`}
               data-comment-id={comment.id}
-              className="flex min-w-0 scroll-mt-28 items-start gap-2.5 border-b border-[color:var(--px-border)] py-3 last:border-b-0"
+              className="flex min-w-0 scroll-mt-28 items-start gap-2 border-b border-[color:var(--px-border)] py-2 last:border-b-0"
             >
               <Link href={`/u/${encodeURIComponent(comment.author.username)}`} prefetch={false} aria-label={`View ${comment.author.name} profile`} className="mt-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><Avatar name={comment.author.name} src={comment.author.imageUrl} size={36} className="text-xs" /></Link>
               <div className="min-w-0 flex-1">
@@ -86,11 +86,11 @@ export function SocialCommentsList({
                 ) : null}
               </div>
               {comment.replyTo && !blockedAuthors.has(comment.replyTo.authorId) ? <p className="mb-1 flex items-center gap-1 text-xs text-[color:var(--px-text-muted)]"><Reply aria-hidden size={14} /> <span className="truncate">Reply to {comment.replyTo.authorName}</span></p> : null}
-              <p className="rounded-xl bg-[color:var(--px-surface-soft)] px-3 py-2.5 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
+              <p className="py-0.5 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
                 {comment.body}
               </p>
               {viewerId ? onReply ? (
-                <button type="button" onClick={() => onReply(comment)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><Reply aria-hidden size={15} />Reply</button>
+                <button type="button" onClick={() => onReply(comment)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-xs font-semibold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><Reply aria-hidden size={14} />Reply</button>
               ) : (
                 <details><summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-[color:var(--px-primary-ink)]">Reply</summary><SocialForm action={createCommentAction} fields={{ postId, parentCommentId: comment.id }} label="Post reply" inputLabel={`Reply to ${comment.author.name}`} maxLength={COMMENT_MAX_LENGTH} compact /></details>
               ) : null}
