@@ -151,15 +151,33 @@ describe("link approved counterpart listing to ordinary chat", () => {
     expect(tx.conversation.updateMany).not.toHaveBeenCalled();
   });
 
+  it("allows ordinary members to list and link approved counterpart listings", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "user-1", roles: ["MEMBER"] });
+    expect(await getChatDealListingsAction(conversationId)).toEqual({ listings: [listing] });
+    expect(await linkChatDealListingAction({ conversationId, opportunityId })).toEqual({ success: true, listing });
+    expect(mocks.assertCanCreateDeal).toHaveBeenCalledWith("user-1");
+    expect(mocks.assertAccountAccessWithClient).toHaveBeenCalledWith(tx, "user-1", "deal");
+  });
+
   it("requires an active authenticated account and a live session", async () => {
-    mocks.requireUser.mockResolvedValueOnce({ id: "user-1", roles: ["MEMBER"] });
+    mocks.requireUser.mockResolvedValue({ id: "user-1", roles: ["MEMBER"] });
+    mocks.assertCanCreateDeal.mockResolvedValueOnce("Deal activity is temporarily restricted for this account.");
     expect(await linkChatDealListingAction({ conversationId, opportunityId })).toEqual({
-      error: "Your account cannot create Deal proposals.",
+      error: "Deal activity is temporarily restricted for this account.",
     });
     expect(db.$transaction).not.toHaveBeenCalled();
     tx.session.findFirst.mockResolvedValueOnce(null);
     expect(await linkChatDealListingAction({ conversationId, opportunityId })).toEqual({
       error: "Authentication required.",
+    });
+    expect(tx.conversation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rechecks enforcement inside the transaction", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "user-1", roles: ["MEMBER"] });
+    mocks.assertAccountAccessWithClient.mockResolvedValueOnce("Deal activity is temporarily restricted for this account.");
+    expect(await linkChatDealListingAction({ conversationId, opportunityId })).toEqual({
+      error: "Deal activity is temporarily restricted for this account.",
     });
     expect(tx.conversation.updateMany).not.toHaveBeenCalled();
   });
