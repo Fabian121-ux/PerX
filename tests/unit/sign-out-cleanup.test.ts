@@ -24,6 +24,8 @@ describe("sign-out client state cleanup", () => {
       "ptahx:home-feed:v1",
       "ptahx:messages:user-1:drafts",
       "ptahx:opportunity-composer:v1:user-1:SERVICE",
+      "ptahx:social-draft:user-1",
+      "ptahx:comment-draft:user-1:post-1",
     ];
     for (const storage of [window.localStorage, window.sessionStorage]) {
       for (const key of keys) storage.setItem(key, "private");

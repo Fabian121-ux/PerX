@@ -29,6 +29,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("mobile social reaction controls", () => {
+  it("expands long feed posts in place and keeps full post details readable", () => {
+    const body = "First paragraph. ".repeat(35) + "Final sentence.";
+    const { rerender } = render(<SocialPostCard post={{ ...post, body }} viewerId="viewer-1" />);
+    expect(screen.queryByText(/Final sentence/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read more" }));
+    expect(screen.getByText(/Final sentence/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(screen.queryByText(/Final sentence/)).toBeNull();
+    rerender(<SocialPostCard post={{ ...post, body }} viewerId="viewer-1" fullBody />);
+    expect(screen.getByText(/Final sentence/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
+  });
+
   it("persists the button kind and updates the count and selection only on success", async () => {
     const action = vi.mocked(setPostReactionAction);
     render(<SocialPostCard post={post} viewerId="viewer-1" />);

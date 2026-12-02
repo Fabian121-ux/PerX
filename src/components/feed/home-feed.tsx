@@ -29,12 +29,14 @@ export function HomeFeed({
   initialPosts,
   unavailable = false,
   userId,
+  flat = false,
 }: {
   initialNextCursor: string | null;
   initialNextSegment: HomeFeedSegment | null;
   initialPosts: HomeFeedPost[];
   unavailable?: boolean;
   userId: string;
+  flat?: boolean;
 }) {
   const [posts, setPosts] = useState<HomeFeedPost[]>(initialPosts);
   const [cursor, setCursor] = useState(initialNextCursor);
@@ -294,13 +296,14 @@ export function HomeFeed({
       </h2>
 
       {posts.length ? (
-        <div className="grid gap-4" data-testid="home-feed-list">
+        <div className={`grid ${flat ? "gap-0 bg-[color:var(--px-surface)]" : "gap-4"}`} data-testid="home-feed-list">
           {posts.map((post, index) => (
             <FeedPostCard
               key={post.id}
               onVisible={onPostVisible}
               position={index}
               post={post}
+              flat={flat}
             />
           ))}
         </div>

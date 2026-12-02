@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Clock, Flag, MapPin, MessageCircleQuestion, ShieldCheck } from "lucide-react";
+import { Bookmark, Clock, Flag, MapPin, MessageCircleQuestion } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -22,7 +22,7 @@ import { trustBadgeClassName } from "@/lib/trust/engine";
  */
 const ABOVE_THE_FOLD_COUNT = 1;
 
-type FeedPostCardProps = { position: number } & (
+type FeedPostCardProps = { position: number; flat?: boolean } & (
   | { audience: "public"; post: PublicFeedPost; onVisible?: never }
   | {
       audience?: "authenticated";
@@ -66,11 +66,11 @@ export function FeedPostCard(props: FeedPostCardProps) {
 
   return (
     <article
-      className="flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-[0_8px_28px_rgba(10,25,55,0.065)]"
+      className={`flex min-w-0 flex-col overflow-hidden bg-[color:var(--px-surface)] ${props.flat ? "border-b border-[color:var(--px-border)]" : "rounded-2xl border border-[color:var(--px-border)] shadow-sm"}`}
       data-post-id={post.id}
       ref={articleRef}
     >
-      <header className="order-1 flex flex-wrap items-start justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
+      <header className="order-1 flex flex-wrap items-start justify-between gap-2 px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
         <div className="flex min-w-0 items-center gap-3">
           {/*
             Every feed avatar is lazy. Only the composer avatar above it is
@@ -153,7 +153,7 @@ export function FeedPostCard(props: FeedPostCardProps) {
         ) : null}
       </header>
 
-      <div className={`${post.type === "PRODUCT" ? "order-3 pt-4" : "order-2"} px-4 pb-4 sm:px-5`}>
+      <div className={`${post.type === "PRODUCT" ? "order-3 pt-4" : "order-2"} px-3 pb-3 sm:px-5`}>
         <Link
           className="group block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={detailHref}
@@ -213,11 +213,9 @@ export function FeedPostCard(props: FeedPostCardProps) {
             src={post.imageUrl}
           />
         </Link>
-      ) : (
-        <PostGraphic title={post.title} type={post.type} />
-      )}
+      ) : null}
 
-      <div className="order-4 grid gap-3 px-4 py-4 sm:px-5">
+      <div className="order-4 grid gap-2 px-3 pb-3 pt-2 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[color:var(--px-text-muted)]">
             <span className="inline-flex items-center gap-1.5">
@@ -239,7 +237,7 @@ export function FeedPostCard(props: FeedPostCardProps) {
             )}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-t border-[color:var(--px-border)] pt-3">
+        <div className="flex flex-wrap items-center gap-1 border-t border-[color:var(--px-border)] pt-2">
           {/* Real actions only: no invented purchase or delivery integrations. */}
           {props.audience === "public" ? (
             <Link
@@ -316,25 +314,3 @@ export function formatTimeAgo(date: Date, now = new Date()) {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-function PostGraphic({ title, type }: { title: string; type: string }) {
-  const offset = (title.length + type.length) % 28;
-  return (
-    <div
-      aria-hidden
-      className={`relative h-36 w-full overflow-hidden bg-[linear-gradient(135deg,#061936_0%,#123466_55%,#5b46f2_100%)] ${type === "PRODUCT" ? "order-2" : "order-3"}`}
-    >
-      <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/20 blur-2xl" />
-      <div className="absolute bottom-5 left-5 h-12 w-12 rounded-full border border-white/40" />
-      <div
-        className="absolute inset-x-0 bottom-0 h-24 opacity-35"
-        style={{
-          backgroundImage:
-            "linear-gradient(90deg, rgba(255,255,255,.28) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,.18) 1px, transparent 1px)",
-          backgroundPosition: `${offset}px 0`,
-          backgroundSize: "18px 18px",
-        }}
-      />
-      <ShieldCheck className="absolute bottom-5 right-5 text-white" size={24} />
-    </div>
-  );
-}

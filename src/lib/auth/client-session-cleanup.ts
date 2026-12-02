@@ -16,6 +16,8 @@ const AUTHENTICATED_KEY_PREFIXES = [
   "ptahx:home-feed",
   "ptahx:messages:",
   "ptahx:opportunity-composer:",
+  "ptahx:social-draft:",
+  "ptahx:comment-draft:",
   // Remove private caches left by installations from before the rebrand.
   "perx:home-feed",
   "perx:messages:",

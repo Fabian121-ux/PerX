@@ -27,7 +27,7 @@ export async function HomeFeedSection({ userId }: { userId: string }) {
 
   return (
     <>
-      <SocialFeed viewerId={userId} />
+      <SocialFeed viewerId={userId} flat />
       <HomeFeed
         initialNextCursor={feedPage.nextCursor}
         initialNextSegment={feedPage.nextSegment}
@@ -36,6 +36,7 @@ export async function HomeFeedSection({ userId }: { userId: string }) {
         )}
         unavailable={feedPage.unavailable}
         userId={userId}
+        flat
       />
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { socialPostPath, type SocialFormState } from "@/lib/social/contracts";
 export function SocialForm({
@@ -13,6 +14,10 @@ export function SocialForm({
   navigateToPost = false,
   deletedPost = false,
   draftKey,
+  compact = false,
+  placeholder,
+  onCommitted,
+  onPendingChange,
 }: {
   action: (state: SocialFormState, data: FormData) => Promise<SocialFormState>;
   fields?: Record<string, string>;
@@ -23,6 +28,10 @@ export function SocialForm({
   navigateToPost?: boolean;
   deletedPost?: boolean;
   draftKey?: string;
+  compact?: boolean;
+  placeholder?: string;
+  onCommitted?: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [text, setText] = useState(initialBody);
   const [state, submit, pending] = useActionState(async (previous: SocialFormState, data: FormData) => {
@@ -33,9 +42,11 @@ export function SocialForm({
         try { window.sessionStorage.removeItem(draftKey); } catch { /* Storage may be disabled. */ }
       }
     }
+    if (result.status === "success") onCommitted?.();
     return result;
   }, { status: "idle" });
   const router = useRouter();
+  useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
   useEffect(() => {
     if (!draftKey) return;
     const frame = window.requestAnimationFrame(() => {
@@ -47,21 +58,21 @@ export function SocialForm({
     return () => window.cancelAnimationFrame(frame);
   }, [draftKey, maxLength]);
   useEffect(() => {
-    if (state.status !== "success") return;
+    if (state.status !== "success" || onCommitted) return;
     if (navigateToPost && state.id) router.push(socialPostPath(state.id));
     else if (deletedPost) router.push("/posts");
     router.refresh();
-  }, [state, router, navigateToPost, deletedPost, initialBody]);
+  }, [state, router, navigateToPost, deletedPost, initialBody, onCommitted]);
   return (
-    <form action={submit} className="grid min-w-0 gap-3">
+    <form action={submit} className={`grid min-w-0 ${compact ? "gap-2" : "gap-3"}`} aria-busy={pending}>
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} name={name} type="hidden" value={value} />
       ))}
       {inputLabel && (
-        <label className="grid min-w-0 gap-2 text-sm font-semibold">
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
           {inputLabel}
           <textarea
-            className="min-h-28 w-full min-w-0 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)]"
+            className={`w-full min-w-0 resize-y rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 py-3 text-base font-normal leading-6 text-[color:var(--px-text)] outline-none placeholder:text-[color:var(--px-text-muted)] focus:border-[color:var(--px-primary)] focus:ring-2 focus:ring-[color:var(--px-focus)] ${compact ? "min-h-20" : navigateToPost ? "min-h-48" : "min-h-28"}`}
             name="body"
             value={text}
             onChange={(e) => {
@@ -70,20 +81,24 @@ export function SocialForm({
                 try { window.sessionStorage.setItem(draftKey, e.target.value); } catch { /* Optional local draft. */ }
               }
             }}
-            placeholder={navigateToPost ? "Share progress, ask a question or start a conversation..." : undefined}
+            placeholder={placeholder ?? (navigateToPost ? "Share progress, ask a question or start a conversation..." : undefined)}
             maxLength={maxLength}
             required
             disabled={pending}
           />
-          {maxLength ? <span className="text-right text-xs font-normal text-[color:var(--px-text-muted)]">{text.length} / {maxLength} characters</span> : null}
+          
         </label>
       )}
-      <Button className="w-fit" disabled={pending} type="submit">
-        {pending ? "Saving…" : label}
-      </Button>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {inputLabel && maxLength ? <span className="mr-auto text-xs font-normal tabular-nums text-[color:var(--px-text-muted)]">{text.length} / {maxLength} characters</span> : null}
+        <Button className="gap-2" variant={label.startsWith("Delete") ? "destructive" : "primary"} disabled={pending || Boolean(inputLabel && !text.trim())} type="submit">
+          {pending ? <Loader2 aria-hidden size={16} className="animate-spin motion-reduce:animate-none" /> : compact && inputLabel ? <Send aria-hidden size={16} /> : null}
+          {pending ? "Saving…" : label}
+        </Button>
+      </div>
       {state.message && (
         <p
-          className="text-sm"
+          className={`text-sm ${state.status === "error" ? "text-[color:var(--px-error)]" : "text-[color:var(--px-text-muted)]"}`}
           role={state.status === "error" ? "alert" : "status"}
         >
           {state.message}

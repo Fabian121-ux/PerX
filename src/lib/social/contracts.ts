@@ -47,4 +47,5 @@ export type SocialCommentView = {
   author: SocialAuthor;
   createdAt: string;
   updatedAt: string;
+  replyTo?: { id: string; authorId: string; authorName: string } | null;
 };

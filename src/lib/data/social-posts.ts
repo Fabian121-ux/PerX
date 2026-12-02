@@ -124,17 +124,18 @@ export async function getSocialPost(
   id: string,
   viewerId?: string,
   rawCursor?: string,
+  direction: "asc" | "desc" = "asc",
 ) {
   const post = await getPrisma().post.findFirst({
     where: { ...socialPostWhere(viewerId), id },
     select: postSelect(viewerId),
   });
   if (!post) return null;
-  const scope = `social-comments:${id}:${viewerId ?? "public"}`;
+  const scope = `social-comments:${id}:${viewerId ?? "public"}${direction === "desc" ? ":newest" : ""}`;
   const { cursor } = normalizeCursorPageParams({ cursor: rawCursor }, scope);
   const rows = await getPrisma().postComment.findMany({
     where: withCursor({ ...socialCommentWhere(viewerId), postId: id }, cursor, {
-      direction: "asc",
+      direction,
       field: "createdAt",
     }),
     select: {
@@ -142,18 +143,28 @@ export async function getSocialPost(
       body: true,
       createdAt: true,
       updatedAt: true,
+      parentCommentId: true,
       author: { select: authorSelect },
     },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ createdAt: direction }, { id: direction }],
     take: 21,
   });
-  const comments: SocialCommentView[] = rows
-    .slice(0, 20)
-    .map((row) => ({
+  const page = rows.slice(0, 20);
+  const parentIds = [...new Set(page.flatMap((row) => row.parentCommentId ? [row.parentCommentId] : []))];
+  const parents = parentIds.length ? await getPrisma().postComment.findMany({
+    where: { ...socialCommentWhere(viewerId), postId: id, id: { in: parentIds } },
+    select: { id: true, author: { select: { id: true, name: true } } },
+  }) : [];
+  const byId = new Map(parents.map((parent) => [parent.id, parent]));
+  const comments: SocialCommentView[] = page.map(({ parentCommentId, ...row }) => {
+    const parent = parentCommentId ? byId.get(parentCommentId) : undefined;
+    return {
       ...row,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
-    }));
+      replyTo: parent ? { id: parent.id, authorId: parent.author.id, authorName: parent.author.name } : null,
+    };
+  });
   return {
     post: project(post, viewerId),
     comments,

@@ -60,9 +60,10 @@ export function HomeFeedView({
           <Link href="/app/track" className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-4 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-surface-soft)]">Tracking</Link>
         </nav>
 
-        <FeedComposerEntry avatarUrl={user.avatarUrl} name={user.name} />
-
-        {feed}
+        <div className="grid min-w-0 gap-0 bg-[color:var(--px-surface)]">
+          <FeedComposerEntry avatarUrl={user.avatarUrl} name={user.name} flat />
+          {feed}
+        </div>
       </div>
 
       {/*

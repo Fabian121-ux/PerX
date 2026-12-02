@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { PublicPageShell } from "@/components/standard-page";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -54,8 +55,11 @@ export default async function PostPage({
   return (
     <PublicPageShell>
       <main className="mx-auto grid min-w-0 max-w-[640px] gap-4 px-2 py-4 sm:px-4">
-        <h1 className="sr-only">Community post</h1>
-        <SocialPostCard post={detail.post} viewerId={user?.id} />
+        <div className="flex items-center gap-2">
+          <Link href={user ? "/app" : "/posts"} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><ArrowLeft aria-hidden size={18} /> Community</Link>
+          <h1 className="text-sm font-bold text-[color:var(--px-text)]">Post</h1>
+        </div>
+        <SocialPostCard post={detail.post} viewerId={user?.id} fullBody />
         {user?.id === detail.post.author.id && (
           <section
             className="grid gap-4 rounded-xl border border-[color:var(--px-border)] p-4"
@@ -84,10 +88,10 @@ export default async function PostPage({
         )}
         <section
           id="comments"
-          className="grid min-w-0 gap-4"
+          className="grid min-w-0 scroll-mt-24 gap-3 rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 sm:p-5"
           aria-label="Comments"
         >
-          <h2 className="text-lg font-bold">Comments</h2>
+          <h2 className="flex items-center gap-2 text-base font-bold"><MessageCircle aria-hidden size={20} />Comments <span className="text-sm font-normal text-[color:var(--px-text-muted)]">{detail.post.commentCount}</span></h2>
           {user ? (
             <SocialForm
               action={createCommentAction}
@@ -95,6 +99,9 @@ export default async function PostPage({
               label="Post comment"
               inputLabel="Your comment"
               maxLength={COMMENT_MAX_LENGTH}
+              compact
+              placeholder="Add to the conversation…"
+              draftKey={`ptahx:comment-draft:${user.id}:${postId}`}
             />
           ) : (
             <Link
@@ -108,6 +115,7 @@ export default async function PostPage({
           {detail.nextCursor && (
             <Link
               href={`${socialPostPath(postId)}?cursor=${encodeURIComponent(detail.nextCursor)}#comments`}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[color:var(--px-border)] text-sm font-semibold text-[color:var(--px-primary-ink)] hover:bg-[color:var(--px-muted)]"
             >
               More comments
             </Link>

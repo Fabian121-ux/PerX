@@ -35,6 +35,14 @@ beforeEach(() => { vi.clearAllMocks(); mocks.block.mockResolvedValue(undefined);
 afterEach(cleanup);
 
 describe("social comment safety", () => {
+  it("renders a clear empty comment state and compact author profile links", () => {
+    const { rerender } = render(<FeedbackProvider><SocialCommentsList comments={[]} postId="post-1" viewerId="me" /></FeedbackProvider>);
+    expect(screen.getByText("No comments to show here.")).toBeVisible();
+    rerender(<FeedbackProvider><SocialCommentsList comments={comments} postId="post-1" viewerId="me" /></FeedbackProvider>);
+    expect(screen.getAllByRole("link", { name: "View Ada profile" })).toHaveLength(2);
+    expect(screen.queryByText("No comments to show here.")).toBeNull();
+  });
+
   it("provides a direct comment permalink and member/content reporting", async () => {
     render(
       <FeedbackProvider>

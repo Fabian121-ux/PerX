@@ -8,14 +8,16 @@ import Link from "next/link";
 export function FeedComposerEntry({
   avatarUrl,
   name,
+  flat = false,
 }: {
   avatarUrl: string | null;
   name: string;
+  flat?: boolean;
 }) {
   const firstName = name.split(" ")[0] || name;
 
   return (
-    <div className="rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 shadow-sm sm:p-4">
+    <div className={`bg-[color:var(--px-surface)] p-3 sm:p-4 ${flat ? "border-b border-[color:var(--px-border)]" : "rounded-[22px] border border-[color:var(--px-border)] shadow-sm"}`}>
       <div className="flex items-center gap-3">
         <Link
           aria-label="View your profile"
