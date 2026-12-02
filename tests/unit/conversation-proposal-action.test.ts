@@ -191,6 +191,18 @@ describe("conversation proposal submission", () => {
     });
   });
 
+  it("allows a normal member to submit terms and still enforces account restrictions", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "user-1", name: "Current User", roles: ["MEMBER"] });
+    mocks.assertCanCreateDeal.mockResolvedValueOnce("Deal activity is temporarily restricted for this account.");
+    await expect(submitConversationProposalAction(input)).resolves.toEqual({
+      error: "Deal activity is temporarily restricted for this account.",
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(submitConversationProposalAction(input)).resolves.toMatchObject({ success: true });
+    expect(tx.proposal.create).toHaveBeenCalledTimes(1);
+    expect(mocks.assertAccountAccessWithClient).toHaveBeenCalledWith(tx, "user-1", "deal");
+  });
+
   it("returns an idempotent persisted event without duplicating the proposal", async () => {
     tx.conversationEvent.findUnique.mockResolvedValue({
       createdAt: new Date("2026-08-13T12:00:00.000Z"),
@@ -321,7 +333,7 @@ describe("conversation proposal submission", () => {
     mocks.requireUser.mockResolvedValueOnce({
       id: "user-1",
       name: "Current User",
-      roles: ["MEMBER"],
+      roles: [],
     });
     await expect(submitConversationProposalAction(input)).resolves.toEqual({
       error: "You cannot create Deals with this account.",

@@ -44,8 +44,18 @@ describe("ecosystem reviews workspace", () => {
       take: 20,
     }));
   });
-  it("does not invite users without review permission to submit", async () => {
+  it("allows ordinary members to leave feedback only for a completed agreement with an unreviewed participant", async () => {
     mocks.requireUser.mockResolvedValue({ id: "viewer", roles: ["MEMBER"] });
+    render(await ReviewsPage({}));
+    expect(screen.getByRole("link", { name: "Leave feedback" })).toHaveAttribute("href", "/app/deals/deal-1");
+    cleanup();
+    mocks.dealFindMany.mockResolvedValueOnce([{ id: "deal-1", proposal: { opportunity: { title: "Startup website" } }, participants: [{ userId: "viewer", user: { name: "Viewer" } }, { userId: "other", user: { name: "Partner" } }], reviews: [{ subjectId: "other" }] }]);
+    render(await ReviewsPage({}));
+    expect(screen.queryByRole("link", { name: "Leave feedback" })).toBeNull();
+    expect(screen.getByRole("link", { name: "View agreement" })).toBeVisible();
+  });
+  it("does not invite users without review permission to submit", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "viewer", roles: ["INTERNAL_TESTER"] });
     render(await ReviewsPage({}));
     expect(screen.queryByRole("link", { name: "Leave feedback" })).toBeNull();
     expect(screen.getByRole("link", { name: "View agreement" })).toBeVisible();
