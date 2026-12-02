@@ -12,11 +12,13 @@ export function SocialFeedStream({
   initialNextCursor,
   moreHref = "/posts",
   viewerId,
+  flat = false,
 }: {
   initialItems: SocialPostView[];
   initialNextCursor: string | null;
   moreHref?: string;
   viewerId?: string;
+  flat?: boolean;
 }) {
   // Server-refreshed first-page rows are authoritative. Keep only additional
   // cursor-loaded rows in local state, so a reaction refresh updates the
@@ -87,6 +89,7 @@ export function SocialFeedStream({
           key={post.id}
           post={post}
           viewerId={viewerId}
+          flat={flat}
           onBlocked={(authorId) =>
             setBlockedAuthors((current) => new Set([...current, authorId]))
           }
