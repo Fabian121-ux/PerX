@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
 import { assertAccountAccessWithClient } from "@/lib/account/enforcement";
 import { getPrisma } from "@/lib/db/prisma";
-import { socialPostWhere } from "@/lib/data/social-posts";
+import { socialCommentWhere, socialPostWhere } from "@/lib/data/social-posts";
 import { hasCapability } from "@/lib/permissions/capabilities";
 import { evaluatePolicy } from "@/lib/policy/enforcement";
 import { logServerDataError } from "@/lib/logging/runtime";
@@ -210,8 +210,16 @@ export async function createCommentAction(
     return getPrisma().$transaction(async (tx) => {
       await writable(tx, user.id);
       await visible(tx, postId, user.id);
+      const parentCommentId = form.has("parentCommentId") ? id(form, "parentCommentId") : null;
+      if (parentCommentId) {
+        const parent = await tx.postComment.findFirst({
+          where: { ...socialCommentWhere(user.id), id: parentCommentId, postId },
+          select: { id: true },
+        });
+        if (!parent) throw new SocialError("This comment is unavailable for replies.");
+      }
       const comment = await tx.postComment.create({
-        data: { postId, authorId: user.id, body: content },
+        data: { postId, authorId: user.id, body: content, parentCommentId },
       });
       await audit(tx, user.id, "comment.created", comment.id, "post_comment");
       return { id: comment.id, postId };
