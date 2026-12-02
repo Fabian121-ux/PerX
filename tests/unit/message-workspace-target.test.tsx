@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   blockUserAction: vi.fn(),
+  getChatDealListingsAction: vi.fn(),
+  linkChatDealListingAction: vi.fn(),
   deleteMessageAction: vi.fn(),
   editMessageAction: vi.fn(),
   markConversationReadAction: vi.fn(),
@@ -35,6 +37,10 @@ vi.mock("@/features/network/actions", () => ({
 }));
 vi.mock("@/features/proposals/actions", () => ({
   submitConversationProposalAction: mocks.submitConversationProposalAction,
+}));
+vi.mock("@/features/proposals/conversation-listings", () => ({
+  getChatDealListingsAction: mocks.getChatDealListingsAction,
+  linkChatDealListingAction: mocks.linkChatDealListingAction,
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/app/messages/conversation-1",
@@ -84,6 +90,7 @@ describe("message workspace exact targets", () => {
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     EventSourceMock.current = null;
+    mocks.getChatDealListingsAction.mockResolvedValue({ listings: [] });
     mocks.markConversationReadAction.mockResolvedValue({ success: true });
     mocks.sendMessageAction.mockResolvedValue({ success: true });
     mocks.submitConversationProposalAction.mockResolvedValue({
@@ -682,8 +689,8 @@ describe("message workspace exact targets", () => {
     expect(view.getByRole("button", { name: "Attachment options" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Open @ commands" }));
     expect(view.getByRole("dialog", { name: "Deal room" })).toBeTruthy();
-    expect(view.getByText(/You can start a Deal by choosing an approved, published listing/i)).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Ask for a listing" }));
+    expect(view.getByText(/Select an approved listing/i)).toBeTruthy();
+    fireEvent.click(await view.findByRole("button", { name: "Ask for a listing" }));
     expect(composer.value).toMatch(/share your approved listing/i);
     expect(mocks.sendMessageAction).not.toHaveBeenCalled();
     // Request is a draft, not sent on the user's behalf.
@@ -713,15 +720,15 @@ describe("message workspace exact targets", () => {
 
     fireEvent.click(view.getByRole("button", { name: "Make a Deal" }));
     expect(view.getByRole("dialog", { name: "Deal room" })).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: /Draft and submit locked terms/ }));
+    fireEvent.click(view.getByRole("button", { name: /Create proposal/ }));
     expect(view.getByRole("dialog", { name: "Make a Deal" })).toBeTruthy();
     expect(
-      view.getByText(/A Deal is created only if the other participant accepts/),
+      view.getByText(/A Deal starts only when the other participant accepts/),
     ).toBeTruthy();
-    expect(view.getByText(/Send locked terms to Other User/)).toBeTruthy();
+    expect(view.getByText(/Keyboard delivery · Other User/)).toBeTruthy();
     expect(
       view.getByText(
-        /Payments are currently unavailable\. This Deal records agreed terms but does not hold funds\./,
+        /Payments are unavailable; no funds are held\./,
       ),
     ).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Cancel" }));
@@ -730,7 +737,7 @@ describe("message workspace exact targets", () => {
     fireEvent.change(composer, { target: { value: " @DEAL " } });
     expect(view.getByRole("dialog", { name: "Deal room" })).toBeTruthy();
     expect(mocks.sendMessageAction).not.toHaveBeenCalled();
-    fireEvent.click(view.getByRole("button", { name: /Draft and submit locked terms/ }));
+    fireEvent.click(view.getByRole("button", { name: /Create proposal/ }));
     expect(view.getByRole("dialog", { name: "Make a Deal" })).toBeTruthy();
 
     fireEvent.change(view.getByLabelText("Agreement amount (NGN)"), {
@@ -786,7 +793,7 @@ describe("message workspace exact targets", () => {
     const composer = view.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(composer, { target: { value: "A separate chat draft" } });
     fireEvent.click(view.getByRole("button", { name: "Make a Deal" }));
-    fireEvent.click(view.getByRole("button", { name: /Draft and submit locked terms/ }));
+    fireEvent.click(view.getByRole("button", { name: /Create proposal/ }));
     fireEvent.change(view.getByLabelText("Agreement amount (NGN)"), {
       target: { value: "250000" },
     });

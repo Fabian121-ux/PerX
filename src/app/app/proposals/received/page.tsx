@@ -34,7 +34,7 @@ export default async function ProposalsReceivedPage({
 
   return (
     <AppSection
-      description="Review exact submitted versions. Accept, reject, or record an objection; ordinary chat messages never count as acceptance."
+      description="Review the proposed terms, discuss questions, or record your decision. Chat messages never count as acceptance."
       title="Proposals received"
     >
       <div className="mb-5 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-300/20 dark:bg-amber-950/20 dark:text-amber-100">
@@ -85,6 +85,9 @@ export default async function ProposalsReceivedPage({
                 {submittedVersion ? (
                   <div className="mt-4 grid gap-3">
                     <div className="flex flex-wrap gap-2">
+                      {proposal.conversationId ? (
+                        <ButtonLink href={`/app/messages/${encodeURIComponent(proposal.conversationId)}`} variant="secondary">Discuss more</ButtonLink>
+                      ) : null}
                       <form action={acceptProposalAction}>
                         <input name="versionId" type="hidden" value={submittedVersion.id} />
                         <Button type="submit">Accept exact version</Button>
@@ -96,6 +99,7 @@ export default async function ProposalsReceivedPage({
                         </Button>
                       </form>
                     </div>
+                    {proposal.conversationId ? <p className="text-xs leading-5 text-[color:var(--px-text-muted)]">Discuss questions in chat without changing the proposal. If terms change, request a new version below.</p> : null}
                     <details className="rounded-2xl border border-[color:var(--px-border)] p-4">
                       <summary className="cursor-pointer text-sm font-black text-[color:var(--px-text)]">
                         Request a revision with an objection

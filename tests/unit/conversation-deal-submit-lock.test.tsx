@@ -40,7 +40,7 @@ function renderDialog() {
 describe("chat Make a Deal / lock-terms proposal submission", () => {
   it("includes the explicit notice that locked terms do not hold real funds", () => {
     renderDialog();
-    expect(screen.getByText(/does not hold funds/i)).toBeInTheDocument();
+    expect(screen.getByText(/no funds are held/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit proposal" })).toBeInTheDocument();
   });
 
@@ -54,6 +54,8 @@ describe("chat Make a Deal / lock-terms proposal submission", () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Close Make a Deal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     const firstKey = mocks.submit.mock.calls[0][0].clientRequestId;
     expect(typeof firstKey).toBe("string");
     expect(firstKey.length).toBeGreaterThan(0);
@@ -77,7 +79,7 @@ describe("chat Make a Deal / lock-terms proposal submission", () => {
     const terms = screen.getByRole("textbox", { name: "Proposal terms" });
     fireEvent.change(amount, { target: { value: "185000" } });
     fireEvent.change(terms, { target: { value: "Build the requested dashboard with source code and acceptance tests." } });
-    expect(screen.getByText(/Draft saved in this browser tab/i)).toBeInTheDocument();
+    expect(screen.getByText(/Draft saved in this tab/i)).toBeInTheDocument();
     first.onOpenChange.mockClear();
     cleanup();
 

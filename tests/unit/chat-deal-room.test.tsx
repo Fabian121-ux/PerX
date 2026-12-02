@@ -36,7 +36,7 @@ describe("conversation Deal room uses real versioned records", () => {
     expect(screen.getByText(/Locking terms does not lock or hold money/i)).toBeInTheDocument();
     expect(screen.getByText(/Submitted versions are immutable/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Review locked proposal/ })).toHaveAttribute("href", "/app/proposals/version-1");
-    fireEvent.click(screen.getByRole("button", { name: /Draft and submit locked terms/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Create proposal/ }));
     expect(onCreateTerms).toHaveBeenCalledTimes(1);
   });
   it("opens the actual accepted Deal workspace, not another unrelated messaging route", () => {
@@ -44,8 +44,8 @@ describe("conversation Deal room uses real versioned records", () => {
       ...base, dealOffer: undefined, dealHref: "/app/deals/real-deal-1",
       deal: { id: "real-deal-1", title: "Delivery", amountMinor: "3500000", currency: "NGN", status: "IN_PROGRESS", settlementMode: "PROVIDER_DISABLED" },
     }} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
-    expect(screen.getByRole("link", { name: /Open linked Deal workspace/ })).toHaveAttribute("href", "/app/deals/real-deal-1");
-    expect(screen.queryByRole("button", { name: /Draft and submit locked terms/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open agreement/ })).toHaveAttribute("href", "/app/deals/real-deal-1");
+    expect(screen.queryByRole("button", { name: /Create proposal/ })).not.toBeInTheDocument();
   });
   it("does not claim to hold real funds or provide a fake payment button", () => {
     render(<ChatDealRoom conversation={base} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
@@ -114,11 +114,39 @@ describe("conversation Deal room uses real versioned records", () => {
       onOpenChange={vi.fn()}
     />);
     expect(screen.getByRole("dialog", { name: "Deal room" })).toBeInTheDocument();
-    expect(screen.getByText(/You can start a Deal by choosing an approved, published listing/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Draft and submit locked terms/ })).toBeNull();
+    expect(screen.getByText(/Select an approved listing/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create proposal/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a listing" }));
     expect(onRequestListing).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: "Browse listings" })).toHaveAttribute("href", "/app/discover");
+  });
+
+  it("shows an account restriction without misleading listing actions", async () => {
+    listingsMocks.getListings.mockResolvedValue({ error: "Your account cannot create Deal proposals." });
+    render(<ChatDealRoom
+      conversation={{ id: "restricted", participantName: "Ada", messages: [] }}
+      open onCreateTerms={vi.fn()} onOpenChange={vi.fn()}
+      onLinkedListing={vi.fn()} onRequestListing={vi.fn()}
+    />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your account cannot create Deal proposals.");
+    expect(screen.getByText(/Contact support/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask for a listing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Browse listings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("retries temporary listing errors and does not reload on callback identity changes", async () => {
+    listingsMocks.getListings.mockResolvedValueOnce({ error: "Unable to load eligible listings. Try again." });
+    listingsMocks.getListings.mockResolvedValueOnce({ listings: [] });
+    const conversation: WorkspaceConversation = { id: "retry", participantName: "Ada", messages: [] };
+    const props = { conversation, open: true, onCreateTerms: vi.fn(), onOpenChange: vi.fn(), onRequestListing: vi.fn() };
+    const view = render(<ChatDealRoom {...props} onLinkedListing={vi.fn()} />);
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText(/No approved listings yet/i);
+    view.rerender(<ChatDealRoom {...props} onLinkedListing={vi.fn()} />);
+    expect(listingsMocks.getListings).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Ask for a listing" })).toBeInTheDocument();
   });
 
 });
