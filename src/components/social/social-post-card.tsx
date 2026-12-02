@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useCallback, useState } from "react";
+import { useActionState, useCallback, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/feed/share-button";
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
-import { ChevronDown, HandHeart, Lightbulb, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
+import { ChevronDown, HandHeart, Lightbulb, Loader2, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
 import { setPostReactionAction } from "@/features/social/actions";
 import {
   reactionKinds,
@@ -77,18 +77,18 @@ export function SocialPostCard({
   return (
     <article
       data-social-post-id={post.id}
-      className="min-w-0 overflow-hidden rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 shadow-sm sm:p-5"
+      className="min-w-0 overflow-hidden rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3.5 pt-4 pb-1 sm:px-5"
     >
-      <header className="mb-3 flex min-w-0 items-center gap-3">
+      <header className="mb-2 flex min-w-0 items-center gap-2.5">
         <Link
           aria-label={`View ${post.author.name} profile`}
           className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={`/u/${encodeURIComponent(post.author.username)}`}
           prefetch={false}
         >
-          <Avatar name={post.author.name} src={post.author.imageUrl} size={44} />
+          <Avatar name={post.author.name} src={post.author.imageUrl} size={40} />
         </Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <Link
             className="block truncate text-sm font-bold text-[color:var(--px-text)] hover:text-[color:var(--px-primary)]"
             href={`/u/${encodeURIComponent(post.author.username)}`}
@@ -119,52 +119,64 @@ export function SocialPostCard({
         ) : null}
       </header>
       <Link href={path} prefetch={false} aria-label="Open post" className="block rounded-xl py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
-        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
+        <p className="whitespace-pre-wrap break-words text-[15px] leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
           {post.body}
         </p>
       </Link>
-      <div className="mt-4 flex flex-wrap gap-4 text-xs text-[color:var(--px-text-muted)]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-[color:var(--px-text-muted)]">
         <span data-testid="reaction-count" aria-live="polite">{engagement.count} reactions</span>
         <Link href={`${path}#comments`} prefetch={false} data-testid="comment-count">
           {post.commentCount} comments
         </Link>
       </div>
-      <div className="mt-3 border-t border-[color:var(--px-border)] pt-3">
+      <div className="border-t border-[color:var(--px-border)] py-1">
         {authenticated ? (
-          <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted} />
+          <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted}>
+            <PostActions path={path} postId={post.id} authenticated />
+          </ReactionControls>
         ) : (
-          <Link
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-            aria-label="Sign in to react"
-            href={socialSignInPath(post.id)}
-          >
-            <ReactionIcon kind="LIKE" />
-            Sign in to react
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <Link
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+              aria-label="Sign in to react"
+              href={socialSignInPath(post.id)}
+            >
+              <ReactionIcon kind="LIKE" />
+              Sign in to react
+            </Link>
+            <PostActions path={path} postId={post.id} authenticated={false} />
+          </div>
         )}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[color:var(--px-border)] pt-2">
-          <Link
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-[color:var(--px-primary)] hover:bg-[color:var(--px-primary-soft)]"
-            href={authenticated ? `${path}#comments` : socialSignInPath(post.id)}
-            prefetch={false}
-          >
-            <MessageCircle aria-hidden size={17} />
-            {authenticated ? "Comment" : "Sign in to comment"}
-          </Link>
-          <ShareButton href={path} />
-        </div>
       </div>
     </article>
   );
 }
+function PostActions({ path, postId, authenticated }: { path: string; postId: string; authenticated: boolean }) {
+  return (
+    <>
+      <Link
+        className="inline-flex min-h-11 min-w-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] hover:text-[color:var(--px-primary-ink)] active:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] sm:text-sm"
+        href={authenticated ? `${path}#comments` : socialSignInPath(postId)}
+        prefetch={false}
+      >
+        <MessageCircle aria-hidden size={18} />
+        {authenticated ? "Comment" : "Sign in to comment"}
+      </Link>
+      <ShareButton href={path} />
+    </>
+  );
+}
+
 function ReactionControls({
   post,
   currentReaction,
   onCommitted,
+  children,
 }: {
   post: SocialPostView;
   currentReaction: ReactionKind | null;
   onCommitted: (next: ReactionKind | null) => void;
+  children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [state, submit, pending] = useActionState(async (previous: SocialFormState, form: FormData) => {
@@ -183,7 +195,7 @@ function ReactionControls({
     const selected = currentReaction === kind;
     return (
       <button
-        className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors active:scale-[0.97] motion-reduce:transform-none sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${
           selected
             ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
             : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"
@@ -207,20 +219,23 @@ function ReactionControls({
     <form action={submit} aria-busy={pending}>
       <input type="hidden" name="postId" value={post.id} />
       <div className="flex flex-wrap items-center gap-1">
+        <div className="flex min-w-0 items-center gap-0.5">
         {reactionButton(primary)}
         <button
-          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60"
           type="button"
           aria-expanded={expanded}
           aria-controls={`reaction-options-${post.id}`}
           disabled={pending}
           onClick={() => setExpanded((value) => !value)}
         >
-          More reactions
+          <span className="sr-only">More reactions</span>
           <ChevronDown aria-hidden size={14} className={expanded ? "rotate-180" : ""} />
         </button>
-        {pending ? <span role="status" className="text-xs text-[color:var(--px-text-muted)]">Saving…</span> : null}
+        </div>
+        {children}
       </div>
+      {pending ? <span role="status" className="flex items-center gap-1.5 px-2 py-1 text-xs text-[color:var(--px-text-muted)]"><Loader2 aria-hidden size={13} className="animate-spin motion-reduce:animate-none" /> Saving reaction…</span> : null}
       <div id={`reaction-options-${post.id}`} hidden={!expanded}>
         <div className="mt-1 flex flex-wrap gap-1 rounded-lg bg-[color:var(--px-surface-soft)] p-1">
           {reactionKinds.filter((kind) => kind !== primary).map(reactionButton)}
