@@ -4,7 +4,7 @@ import { useActionState, useCallback, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/feed/share-button";
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
-import { ChevronDown, HandHeart, Lightbulb, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
+import { ChevronDown, HandHeart, Lightbulb, Loader2, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
 import { setPostReactionAction } from "@/features/social/actions";
 import {
   reactionKinds,
@@ -32,12 +32,19 @@ export function SocialPostCard({
   post,
   viewerId,
   onBlocked,
+  fullBody = false,
 }: {
   post: SocialPostView;
   viewerId?: string;
   onBlocked?: (authorId: string) => void;
+  fullBody?: boolean;
 }) {
   const [hidden, setHidden] = useState(false);
+  const [expandedBody, setExpandedBody] = useState(false);
+  const preview = post.body.split("\n").slice(0, 7).join("\n");
+  const shortened = Array.from(preview).slice(0, 420).join("").trimEnd();
+  const canExpand = !fullBody && shortened !== post.body.trimEnd();
+  const showPreview = canExpand && !expandedBody;
   // Server props are authoritative. A confirmed local mutation overlays only
   // the server snapshot that produced it; a refreshed snapshot wins naturally
   // without syncing props into state in an effect.
@@ -77,16 +84,16 @@ export function SocialPostCard({
   return (
     <article
       data-social-post-id={post.id}
-      className="min-w-0 overflow-hidden rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 shadow-sm sm:p-5"
+      className="min-w-0 overflow-hidden rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 pb-2 pt-3 shadow-sm sm:px-5 sm:pt-4"
     >
-      <header className="mb-3 flex min-w-0 items-center gap-3">
+      <header className="mb-2 flex min-w-0 items-center gap-3">
         <Link
           aria-label={`View ${post.author.name} profile`}
           className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={`/u/${encodeURIComponent(post.author.username)}`}
           prefetch={false}
         >
-          <Avatar name={post.author.name} src={post.author.imageUrl} size={44} />
+          <Avatar name={post.author.name} src={post.author.imageUrl} size={40} />
         </Link>
         <div className="min-w-0">
           <Link
@@ -118,18 +125,23 @@ export function SocialPostCard({
           />
         ) : null}
       </header>
-      <Link href={path} prefetch={false} aria-label="Open post" className="block rounded-xl py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
+      <Link href={path} prefetch={false} aria-label="Open post" className="block rounded-lg py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
         <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
-          {post.body}
+          {showPreview ? `${shortened}…` : post.body}
         </p>
       </Link>
-      <div className="mt-4 flex flex-wrap gap-4 text-xs text-[color:var(--px-text-muted)]">
+      {canExpand ? (
+        <button type="button" aria-expanded={expandedBody} onClick={() => setExpandedBody((value) => !value)} className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
+          {expandedBody ? "Show less" : "Read more"}
+        </button>
+      ) : null}
+      <div className="mt-2 flex min-h-8 flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
         <span data-testid="reaction-count" aria-live="polite">{engagement.count} reactions</span>
-        <Link href={`${path}#comments`} prefetch={false} data-testid="comment-count">
+        <Link href={`${path}#comments`} prefetch={false} data-testid="comment-count" className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
           {post.commentCount} comments
         </Link>
       </div>
-      <div className="mt-3 border-t border-[color:var(--px-border)] pt-3">
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-1 border-t border-[color:var(--px-border)] pt-1">
         {authenticated ? (
           <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted} />
         ) : (
@@ -142,9 +154,9 @@ export function SocialPostCard({
             Sign in to react
           </Link>
         )}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[color:var(--px-border)] pt-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
           <Link
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-[color:var(--px-primary)] hover:bg-[color:var(--px-primary-soft)]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] hover:text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
             href={authenticated ? `${path}#comments` : socialSignInPath(post.id)}
             prefetch={false}
           >
@@ -204,7 +216,7 @@ function ReactionControls({
   }
 
   return (
-    <form action={submit} aria-busy={pending}>
+    <form action={submit} aria-busy={pending} className="min-w-0">
       <input type="hidden" name="postId" value={post.id} />
       <div className="flex flex-wrap items-center gap-1">
         {reactionButton(primary)}
@@ -216,10 +228,10 @@ function ReactionControls({
           disabled={pending}
           onClick={() => setExpanded((value) => !value)}
         >
-          More reactions
+          <span className="sr-only sm:not-sr-only">More reactions</span>
           <ChevronDown aria-hidden size={14} className={expanded ? "rotate-180" : ""} />
         </button>
-        {pending ? <span role="status" className="text-xs text-[color:var(--px-text-muted)]">Saving…</span> : null}
+        {pending ? <span role="status" className="inline-flex min-h-11 items-center text-xs text-[color:var(--px-text-muted)]"><Loader2 aria-hidden size={15} className="animate-spin motion-reduce:animate-none" /><span className="sr-only">Saving…</span></span> : null}
       </div>
       <div id={`reaction-options-${post.id}`} hidden={!expanded}>
         <div className="mt-1 flex flex-wrap gap-1 rounded-lg bg-[color:var(--px-surface-soft)] p-1">
