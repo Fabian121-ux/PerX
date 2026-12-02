@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
 import { SocialForm } from "@/components/social/social-form";
@@ -29,7 +30,7 @@ export function SocialCommentsList({
   );
 
   return (
-    <div className="grid min-w-0 gap-4" aria-label="Community comments">
+    <div className="grid min-w-0 gap-3" aria-label="Community comments">
       {comments
         .filter((comment) => !blockedAuthors.has(comment.author.id))
         .map((comment) => {
@@ -39,9 +40,13 @@ export function SocialCommentsList({
               key={comment.id}
               id={`comment-${comment.id}`}
               data-comment-id={comment.id}
-              className="min-w-0 scroll-mt-28 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4"
+              className="flex min-w-0 scroll-mt-28 items-start gap-2.5"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <Link href={`/u/${encodeURIComponent(comment.author.username)}`} prefetch={false} aria-label={`View ${comment.author.name} profile`} className="mt-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">
+                <Avatar name={comment.author.name} src={comment.author.imageUrl} size={34} />
+              </Link>
+              <div className="min-w-0 flex-1 rounded-2xl bg-[color:var(--px-surface-soft)] px-3 pb-2 pt-1">
+              <div className="flex min-w-0 items-center gap-0.5">
                 <div className="min-w-0 flex-1">
                   <Link
                     className="block truncate text-sm font-bold text-[color:var(--px-text)] hover:text-[color:var(--px-primary)]"
@@ -77,13 +82,13 @@ export function SocialCommentsList({
                   />
                 ) : null}
               </div>
-              <p className="my-3 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
+              <p className="mb-1 mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)] [overflow-wrap:anywhere]">
                 {comment.body}
               </p>
               {ownComment ? (
-                <div className="grid gap-3">
+                <div className="grid gap-1">
                   <details>
-                    <summary className="min-h-11 cursor-pointer font-semibold text-[color:var(--px-text)]">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-[color:var(--px-primary-ink)]">
                       Edit comment
                     </summary>
                     <SocialForm
@@ -93,6 +98,7 @@ export function SocialCommentsList({
                       inputLabel="Comment text"
                       initialBody={comment.body}
                       maxLength={COMMENT_MAX_LENGTH}
+                      variant="comment"
                     />
                   </details>
                   <SocialForm
@@ -102,6 +108,7 @@ export function SocialCommentsList({
                   />
                 </div>
               ) : null}
+              </div>
             </article>
           );
         })}
