@@ -15,7 +15,7 @@ export function FeedComposerEntry({
   const firstName = name.split(" ")[0] || name;
 
   return (
-    <div className="rounded-[22px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 shadow-sm sm:p-4">
+    <div className="rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3 sm:p-4">
       <div className="flex items-center gap-3">
         <Link
           aria-label="View your profile"
@@ -49,11 +49,11 @@ export function FeedComposerEntry({
         </Link>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 border-t border-[color:var(--px-border)] pt-3">
+      <div className="mt-2 grid grid-cols-2 items-center gap-2 border-t border-[color:var(--px-border)] pt-2">
         <ComposerAction
           href="/app/posts/new"
           icon={<PenLine aria-hidden size={17} />}
-          label="Share an update"
+          label="Create post"
         />
         <ComposerAction
           href="/app/create"
@@ -76,7 +76,7 @@ function ComposerAction({
 }) {
   return (
     <Link
-      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--px-radius-sm)] px-3 text-sm font-bold text-[color:var(--px-text)] transition hover:bg-[color:var(--px-primary-soft)] hover:text-[color:var(--px-primary-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+      className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold sm:text-sm text-[color:var(--px-text)] transition hover:bg-[color:var(--px-primary-soft)] hover:text-[color:var(--px-primary-ink)] active:bg-[color:var(--px-primary-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
       href={href}
     >
       {icon}
