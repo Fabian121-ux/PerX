@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Handshake, LockKeyhole, ScrollText, ShieldAlert, X } from "lucide-react";
+import { ArrowUpRight, Handshake, Loader2, LockKeyhole, ScrollText, ShieldAlert, X } from "lucide-react";
 import Link from "next/link";
 import type { WorkspaceConversation } from "@/components/messages/message-workspace";
 import { getChatDealListingsAction, linkChatDealListingAction, type ChatDealListing } from "@/features/proposals/conversation-listings";
@@ -31,9 +31,14 @@ export function ChatDealRoom({
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [listingsError, setListingsError] = useState("");
   const linkPending = useRef(false);
+  const [reload, setReload] = useState(0);
+  const hasDeal = Boolean(conversation.deal);
+  const hasOffer = Boolean(conversation.dealOffer);
+  const canLink = Boolean(onLinkedListing);
+  const permissionDenied = listingsError === "Your account cannot create Deal proposals.";
 
   useEffect(() => {
-    if (!open || conversation.deal || conversation.dealOffer || !onLinkedListing) return;
+    if (!open || hasDeal || hasOffer || !canLink) return;
     let cancelled = false;
     // Reload on each opening: publication and moderation status may change.
     // No cached eligibility is treated as authorization for linking.
@@ -53,7 +58,7 @@ export function ChatDealRoom({
       }
     })();
     return () => { cancelled = true; };
-  }, [open, conversation.id, conversation.deal, conversation.dealOffer, onLinkedListing]);
+  }, [open, conversation.id, hasDeal, hasOffer, canLink, reload]);
 
   const chooseListing = async (listing: ChatDealListing) => {
     if (linkPending.current) return;
@@ -84,29 +89,27 @@ export function ChatDealRoom({
   return (
     <Dialog.Root onOpenChange={onOpenChange} open={open}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#061936]/75 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#061936]/55" />
         <Dialog.Content
           aria-label="Deal room"
-          className="fixed inset-x-0 bottom-0 z-[91] max-h-[88dvh] overflow-y-auto rounded-t-[28px] border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-[color:var(--px-text)] shadow-2xl outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(34rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6"
+          className="fixed inset-x-0 bottom-0 z-[91] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-[color:var(--px-text)] shadow-2xl outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(34rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6"
         >
-          <div className="flex items-start justify-between gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-amber-100 text-[#80550b] dark:bg-amber-500/20 dark:text-amber-200">
-              <LockKeyhole aria-hidden size={24} />
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[color:var(--px-border-strong)] sm:hidden" />
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-[#80550b] dark:bg-amber-500/20 dark:text-amber-200">
+              <LockKeyhole aria-hidden size={20} />
             </span>
+            <div className="min-w-0 flex-1">
+              <Dialog.Title className="text-lg font-bold">Deal room</Dialog.Title>
+              <Dialog.Description className="truncate text-sm text-[color:var(--px-text-muted)]">
+                With {conversation.participantName}
+              </Dialog.Description>
+            </div>
             <Dialog.Close asChild>
-              <button aria-label="Close Deal room" className="grid h-11 w-11 place-items-center rounded-full text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)]" type="button">
+              <button aria-label="Close Deal room" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)] focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]" type="button">
                 <X aria-hidden size={19} />
               </button>
             </Dialog.Close>
-          </div>
-          <Dialog.Title className="mt-4 text-xl font-black">Deal room</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm leading-6 text-[color:var(--px-text-muted)]">
-            A workspace for your agreement with {conversation.participantName}. Create terms, lock a submitted version and review decisions.
-          </Dialog.Description>
-
-          <div className="mt-4 rounded-2xl border border-amber-300 bg-[#fff6df] p-3 text-sm font-semibold leading-6 text-[#624408] dark:border-amber-500/50 dark:bg-[#3c3019] dark:text-amber-100">
-            <ShieldAlert className="mr-2 inline-block align-text-bottom" size={18} aria-hidden />
-            Locking terms does not lock or hold money. Payments and real escrow are unavailable.
           </div>
 
           {conversation.deal ? (
@@ -118,7 +121,7 @@ export function ChatDealRoom({
               </p>
               {conversation.dealHref ? (
                 <Link className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white" href={conversation.dealHref} onClick={() => onOpenChange(false)}>
-                  <Handshake aria-hidden size={18} /> Open linked Deal workspace <ArrowUpRight aria-hidden size={16} />
+                  <Handshake aria-hidden size={18} /> Open agreement <ArrowUpRight aria-hidden size={16} />
                 </Link>
               ) : null}
             </div>
@@ -130,22 +133,22 @@ export function ChatDealRoom({
               onClick={onCreateTerms}
               type="button"
             >
-              <span className="flex items-center gap-2"><ScrollText aria-hidden size={19} /> Draft and submit locked terms</span>
+              <span className="flex items-center gap-2"><ScrollText aria-hidden size={19} /> Create proposal</span>
               <ArrowUpRight aria-hidden size={18} />
             </button>
           ) : !conversation.deal ? (
             <div className="mt-4 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-4">
-              <h3 className="text-sm font-black text-[color:var(--px-text)]">Start a Deal from this chat</h3>
+              <h3 className="text-sm font-black text-[color:var(--px-text)]">Choose a listing</h3>
               <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">
-                You can start a Deal by choosing an approved, published listing from {conversation.participantName}. If they have not published one, ask them to share a listing. Terms remain locked only after submitting a real proposal.
+                Select an approved listing from {conversation.participantName} to start.
               </p>
               {onLinkedListing ? (
                 <div className="mt-3" aria-label="Eligible listings">
                   {listingsLoading ? (
-                    <p className="text-sm text-[color:var(--px-text-muted)]" role="status">Finding approved listings…</p>
+                    <p className="flex items-center gap-2 py-2 text-sm text-[color:var(--px-text-muted)]" role="status"><Loader2 aria-hidden className="motion-safe:animate-spin" size={16} /> Finding approved listings…</p>
                   ) : listings.length ? (
                     <div className="grid gap-2">
-                      <p className="text-xs font-black text-[color:var(--px-text-muted)]">Choose a listing to create real Deal terms</p>
+                      
                       {listings.map((listing) => (
                         <button
                           key={listing.id}
@@ -160,12 +163,20 @@ export function ChatDealRoom({
                       ))}
                     </div>
                   ) : !listingsError ? (
-                    <p className="text-sm text-[color:var(--px-text-muted)]">No approved listings from this member are available for this chat yet.</p>
+                    <p className="text-sm text-[color:var(--px-text-muted)]">No approved listings yet. Ask this member to share one.</p>
                   ) : null}
-                  {listingsError ? <p role="alert" className="mt-2 text-sm font-semibold text-[color:var(--px-error)]">{listingsError}</p> : null}
+                  {listingsError ? (
+                    <div className="rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-3">
+                      <p role="alert" className="text-sm font-semibold text-[color:var(--px-error)]">{listingsError}</p>
+                      {permissionDenied ? <p className="mt-1 text-xs leading-5 text-[color:var(--px-text-muted)]">Proposal access is restricted for this account. Contact support if you think this is an error.</p> : (
+                        <button className="mt-2 min-h-11 text-sm font-semibold text-[color:var(--px-primary-ink)] underline underline-offset-4" type="button" disabled={linkingId !== null} onClick={() => setReload((value) => value + 1)}>Try again</button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
+              {!permissionDenied && !listingsLoading && !listingsError && !listings.length ? (
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {onRequestListing ? (
                   <button
                     className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#1656c7] px-4 text-sm font-black text-white hover:bg-[#0f459e]"
@@ -179,16 +190,14 @@ export function ChatDealRoom({
                   Browse listings
                 </Link>
               </div>
-              <p className="mt-3 text-xs font-medium text-[color:var(--px-text-muted)]">
-                You can always open @deal here. Secure proposal submission starts when the listing is eligible.
-              </p>
+              ) : null}
             </div>
           ) : null}
 
           <div className="mt-5">
             <h3 className="text-sm font-black text-[color:var(--px-text)]">Proposal and Deal history</h3>
             <p className="mt-1 text-xs leading-5 text-[color:var(--px-text-muted)]">
-              Submitted versions are immutable. Changes require a new numbered revision; both participants must accept the same version.
+              Submitted versions are immutable. Both participants must accept the same version.
             </p>
             {records.length ? (
               <ol className="mt-3 grid gap-2">
@@ -205,8 +214,12 @@ export function ChatDealRoom({
                   </li>
                 ))}
               </ol>
-            ) : <p className="mt-3 text-sm text-[color:var(--px-text-muted)]">No agreement records yet. Regular messages are separate from locked terms.</p>}
+            ) : <p className="mt-3 text-sm text-[color:var(--px-text-muted)]">No agreement records yet.</p>}
           </div>
+          <p className="mt-4 flex items-start gap-2 border-t border-[color:var(--px-border)] pt-3 text-xs leading-5 text-[color:var(--px-text-muted)]">
+            <ShieldAlert aria-hidden className="mt-0.5 shrink-0" size={16} />
+            <span>Locking terms does not lock or hold money. Payments and real escrow are unavailable.</span>
+          </p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
