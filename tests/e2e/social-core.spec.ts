@@ -47,6 +47,7 @@ test("real social persistence, guest return, ownership, moderation and narrow la
     await page.goto('/app'); await expect(card).toBeVisible();
     // This is the real client-stream surface that previously kept stale
     // reaction props after a successful server mutation.
+    await card.getByRole('button',{name:'More reactions',exact:true}).click();
     await card.getByRole('button',{name:'Celebrate',exact:true}).click();
     await expect(card.getByTestId('reaction-count')).toHaveText('1 reactions');
     await expect(card.getByRole('button',{name:'Celebrate',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -60,9 +61,10 @@ test("real social persistence, guest return, ownership, moderation and narrow la
     const guest=await guestContext.newPage();
     await guest.goto('/');await expect(guest.locator(`[data-social-post-id="${postId}"]`)).toBeVisible();await noOverflow(guest);
     await guest.locator(`[data-social-post-id="${postId}"]`).getByRole('link',{name:'Open post',exact:true}).click();
-    await guest.getByRole('link',{name:'Like',exact:true}).click();
+    await guest.getByRole('link',{name:'Sign in to react',exact:true}).click();
     expect(new URL(guest.url()).searchParams.get('next')).toBe(path);
     await submitSignIn(guest,1,path);
+    await guest.getByRole('button',{name:'More reactions',exact:true}).click();
     const reactionButtons = guest.locator(`[data-social-post-id="${postId}"] button[name="kind"]`);
     await expect(reactionButtons).toHaveCount(4);
     const hitAreas = await reactionButtons.evaluateAll((buttons) => buttons.map((button) => {
@@ -77,22 +79,29 @@ test("real social persistence, guest return, ownership, moderation and narrow la
     expect((await db.query('SELECT "userId",kind FROM "PostReaction" WHERE "postId"=$1',[postId])).rows).toEqual([{userId:users[1].id,kind:'LIKE'}]);
     await guest.getByRole('button',{name:'Like',exact:true}).click();
     await expect(guest.getByTestId('reaction-count')).toHaveText('0 reactions');
+    await guest.getByRole('button',{name:'More reactions',exact:true}).click();
     await guest.getByRole('button',{name:'Support',exact:true}).click();
     await expect(guest.getByTestId('reaction-count')).toHaveText('1 reactions');
+    await guest.getByRole('button',{name:'Comment',exact:true}).click();
+    await expect(guest.getByRole('dialog',{name:'Comments'})).toBeVisible();
     await guest.getByLabel('Your comment').fill('Useful community insight');
     await guest.getByRole('button',{name:'Post comment',exact:true}).click();
-    await expect(guest.getByTestId('comment-count')).toHaveText('1 comments');
     const comment=guest.locator('[data-comment-id]').first();
-    await comment.getByText('Edit comment',{exact:true}).click();
+    await expect(comment.getByText('Useful community insight',{exact:true})).toBeVisible();
+    await comment.getByRole('button',{name:'Comment options for Social B'}).click();
+    await guest.getByRole('menuitem',{name:'Edit comment',exact:true}).click();
     await comment.getByLabel('Comment text').fill('Edited community insight');
     await comment.getByRole('button',{name:'Save comment',exact:true}).click();
     await expect(comment.getByText('Edited community insight',{exact:true})).toBeVisible();
     expect((await db.query(`SELECT "authorId",body FROM "PostComment" WHERE "postId"=$1`,[postId])).rows).toEqual([{authorId:users[1].id,body:'Edited community insight'}]);
+    await guest.getByRole('button',{name:'Close comments',exact:true}).click();
+    await expect(guest.getByTestId('comment-count')).toHaveText('1 comments');
     await noOverflow(guest);
     await guest.screenshot({path:testInfo.outputPath('social-detail.png'),fullPage:true});
-    await page.goto(path);await expect(page.getByText('Edited community insight',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Delete comment',exact:true})).toHaveCount(0);
+    await page.goto(path);await page.getByRole('button',{name:'Comment',exact:true}).click();await expect(page.getByText('Edited community insight',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Delete comment',exact:true})).toHaveCount(0);
     const cContext=await browser.newContext();contexts.push(cContext);const c=await cContext.newPage();
-    await c.goto(path);await c.getByRole('link',{name:'Sign in to write a comment',exact:true}).click();expect(new URL(c.url()).searchParams.get('next')).toBe(path);await submitSignIn(c,2,path);
+    await c.goto(path);await c.getByRole('button',{name:'Comment',exact:true}).click();await c.getByRole('link',{name:'Sign in to join the conversation',exact:true}).click();expect(new URL(c.url()).searchParams.get('next')).toBe(path);await submitSignIn(c,2,path);
+    await c.getByRole('button',{name:'Comment',exact:true}).click();
     for(const name of ['Delete post','Delete comment']) await expect(c.getByRole('button',{name,exact:true})).toHaveCount(0);
     await expect(c.getByText('Edit post',{exact:true})).toHaveCount(0);await expect(c.getByText('Edit comment',{exact:true})).toHaveCount(0);
     const adminContext=await browser.newContext();contexts.push(adminContext);const admin=await adminContext.newPage();await signIn(admin,3,'/admin/social');
