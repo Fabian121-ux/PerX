@@ -47,6 +47,7 @@ import Link from "next/link";
 import { ConversationDealOfferDialog } from "@/components/messages/conversation-deal-offer-dialog";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { ChatDealRoom } from "@/components/messages/chat-deal-room";
+import { hasChatProposalAccess } from "@/lib/permissions/capabilities";
 import { FeatureDirectory } from "@/components/navigation/feature-directory";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
@@ -3036,6 +3037,7 @@ export function MessageWorkspace({
       />
       {activeConversation ? (
         <ChatDealRoom
+          canCreateTerms={hasChatProposalAccess(userRoles ?? [])}
           conversation={activeConversation}
           onCreateTerms={() => {
             setDealRoomOpen(false);

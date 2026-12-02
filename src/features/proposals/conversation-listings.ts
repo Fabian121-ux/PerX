@@ -11,7 +11,8 @@ import {
 import { getPrisma } from "@/lib/db/prisma";
 import { getResolvedDataMode, hasDatabaseUrl } from "@/lib/env";
 import { lockUserAccount, lockUserPairs } from "@/lib/network/pair-lock";
-import { hasCapability } from "@/lib/permissions/capabilities";
+import { hasChatProposalAccess } from "@/lib/permissions/capabilities";
+import { buildPublicOpportunityWhere } from "@/lib/data/public-opportunities";
 
 /**
  * An ordinary two-person chat can be linked to an already moderated, public
@@ -38,11 +39,6 @@ type LinkResult =
   | { success: true; listing: ChatDealListing }
   | { error: string };
 
-function hasDealPermission(roles: Parameters<typeof hasCapability>[0]) {
-  return hasCapability(roles, "proposal:create") &&
-    hasCapability(roles, "deal:view:participant");
-}
-
 function unavailable() {
   return "This conversation cannot be linked to a listing.";
 }
@@ -51,7 +47,7 @@ export async function getChatDealListingsAction(
   conversationId: string,
 ): Promise<ListingsResult> {
   const user = await requireUser();
-  if (!hasDealPermission(user.roles)) {
+  if (!hasChatProposalAccess(user.roles)) {
     return { error: "Your account cannot create Deal proposals." };
   }
   if (!conversationIdSchema.safeParse(conversationId).success) {
@@ -105,9 +101,8 @@ export async function getChatDealListingsAction(
       select: { id: true, title: true, currency: true },
       take: 20,
       where: {
+        ...buildPublicOpportunityWhere({ viewerId: user.id, excludeOwnerId: user.id }),
         ownerId: partnerId,
-        moderationStatus: "APPROVED",
-        status: "PUBLISHED",
       },
     });
     return { listings };
@@ -120,7 +115,7 @@ export async function linkChatDealListingAction(
   input: { conversationId: string; opportunityId: string },
 ): Promise<LinkResult> {
   const user = await requireUser();
-  if (!hasDealPermission(user.roles)) {
+  if (!hasChatProposalAccess(user.roles)) {
     return { error: "Your account cannot create Deal proposals." };
   }
   const parsed = linkSchema.safeParse(input);
@@ -192,10 +187,9 @@ export async function linkChatDealListingAction(
         tx.opportunity.findFirst({
           select: { id: true, title: true, currency: true },
           where: {
+            ...buildPublicOpportunityWhere({ viewerId: user.id, excludeOwnerId: user.id }),
             id: parsed.data.opportunityId,
             ownerId: partnerId,
-            moderationStatus: "APPROVED",
-            status: "PUBLISHED",
           },
         }),
       ]);

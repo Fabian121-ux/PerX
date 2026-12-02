@@ -1,0 +1,5 @@
+# PtahX Deal workflow and permission boundaries
+
+A normal conversation is not a locked agreement. The current structured workflow uses an eligible published listing owned by the other participant, an immutable submitted proposal version, a recipient decision, and an accepted version linked to a non-custodial Deal record. Revision requests create new version records. The server controls participation, visibility, account restrictions and authorization; the UI must never grant those permissions. Existing Deal records and history remain separately accessible only to authorized participants. No payment processor, money custody, online settlement or real escrow is enabled.
+
+Chat creation requires both proposal:create and deal:view:participant. Publishing permission alone does not confer that capability. Receiving proposal decisions use a separate permission and ownership check. Do not grant roles merely to make an error disappear. Account-specific eligibility requires authorized account review. Test cases should cover restricted accounts, blocked participants, revoked listing visibility, version races, acceptance and immutable records in isolated staging.
