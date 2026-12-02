@@ -362,6 +362,23 @@ suite("social core production authorization and PostgreSQL persistence", () => {
       expect((await getSocialPost(p.id))?.comments).toHaveLength(0);
     },
   );
+  dbTest("persists an authorized reply and rejects cross-post or unavailable targets", async (f) => {
+    const a = await f.user(), b = await f.user();
+    const p = await post(f, a.id), other = await post(f, a.id);
+    const parent = await f.prisma.postComment.create({ data: { postId: p.id, authorId: a.id, body: "Original question" } });
+    await login(b.id);
+    const result = await actions.createCommentAction(idle, form({ postId: p.id, body: "An answer", parentCommentId: parent.id }));
+    expect(result.status).toBe("success");
+    expect(await f.prisma.postComment.findUnique({ where: { id: result.id! } })).toMatchObject({ postId: p.id, authorId: b.id, parentCommentId: parent.id });
+    const detail = await getSocialPost(p.id, b.id, undefined, "desc");
+    expect(detail?.comments.find((comment) => comment.id === result.id)?.replyTo).toMatchObject({ id: parent.id, authorId: a.id });
+    expect((await actions.createCommentAction(idle, form({ postId: other.id, body: "Invalid target", parentCommentId: parent.id }))).status).toBe("error");
+    await f.prisma.postComment.update({ where: { id: parent.id }, data: { moderationStatus: "REJECTED" } });
+    expect((await actions.createCommentAction(idle, form({ postId: p.id, body: "Hidden target", parentCommentId: parent.id }))).status).toBe("error");
+    const filtered = await getSocialPost(p.id, b.id, undefined, "desc");
+    expect(filtered?.comments).toHaveLength(1);
+    expect(filtered?.comments[0].replyTo).toBeNull();
+  });
   for (const body of [" \n ", "x".repeat(2001)])
     dbTest(`rejects invalid comment length ${body.length}`, async (f) => {
       const a = await f.user();
