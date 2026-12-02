@@ -5,7 +5,7 @@ import type {
   WorkspaceConversationEvent,
 } from "@/components/messages/message-workspace";
 import { getServerEnv } from "@/lib/env";
-import { hasCapability } from "@/lib/permissions/capabilities";
+import { hasChatProposalAccess } from "@/lib/permissions/capabilities";
 
 type PreviewConversationLike = {
   id: string;
@@ -276,8 +276,7 @@ export function getConversationDealOffer(
     .filter((participantId) => participantId !== user.id);
   const linkedDeal = conversation.proposals?.some((proposal) => proposal.deal);
   if (
-    !hasCapability(user.roles, "proposal:create") ||
-    !hasCapability(user.roles, "deal:view:participant") ||
+    !hasChatProposalAccess(user.roles) ||
     !opportunity ||
     opportunity.ownerId === user.id ||
     opportunity.ownerId !== otherParticipantIds[0] ||

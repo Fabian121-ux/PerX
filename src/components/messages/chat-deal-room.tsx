@@ -13,6 +13,7 @@ import { getChatDealListingsAction, linkChatDealListingAction, type ChatDealList
  */
 export function ChatDealRoom({
   conversation,
+  canCreateTerms = false,
   onCreateTerms,
   onRequestListing,
   onLinkedListing,
@@ -20,6 +21,7 @@ export function ChatDealRoom({
   open,
 }: {
   conversation: WorkspaceConversation;
+  canCreateTerms?: boolean;
   onCreateTerms: () => void;
   onRequestListing?: () => void;
   onLinkedListing?: (listing: ChatDealListing) => void;
@@ -31,9 +33,12 @@ export function ChatDealRoom({
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [listingsError, setListingsError] = useState("");
   const linkPending = useRef(false);
+  const canLink = Boolean(onLinkedListing);
+  const hasDeal = Boolean(conversation.deal);
+  const hasOffer = Boolean(conversation.dealOffer);
 
   useEffect(() => {
-    if (!open || conversation.deal || conversation.dealOffer || !onLinkedListing) return;
+    if (!open || !canCreateTerms || hasDeal || hasOffer || !canLink) return;
     let cancelled = false;
     // Reload on each opening: publication and moderation status may change.
     // No cached eligibility is treated as authorization for linking.
@@ -53,10 +58,10 @@ export function ChatDealRoom({
       }
     })();
     return () => { cancelled = true; };
-  }, [open, conversation.id, conversation.deal, conversation.dealOffer, onLinkedListing]);
+  }, [open, conversation.id, hasDeal, hasOffer, canLink, canCreateTerms]);
 
   const chooseListing = async (listing: ChatDealListing) => {
-    if (linkPending.current) return;
+    if (!canCreateTerms || linkPending.current) return;
     linkPending.current = true;
     setLinkingId(listing.id);
     setListingsError("");
@@ -101,7 +106,7 @@ export function ChatDealRoom({
           </div>
           <Dialog.Title className="mt-4 text-xl font-black">Deal room</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm leading-6 text-[color:var(--px-text-muted)]">
-            A workspace for your agreement with {conversation.participantName}. Create terms, lock a submitted version and review decisions.
+            Review agreement records with {conversation.participantName}. Creating new proposals requires eligible account access.
           </Dialog.Description>
 
           <div className="mt-4 rounded-2xl border border-amber-300 bg-[#fff6df] p-3 text-sm font-semibold leading-6 text-[#624408] dark:border-amber-500/50 dark:bg-[#3c3019] dark:text-amber-100">
@@ -124,7 +129,13 @@ export function ChatDealRoom({
             </div>
           ) : null}
 
-          {conversation.dealOffer ? (
+          {!conversation.deal && !canCreateTerms ? (
+            <div className="mt-4 border-y border-[color:var(--px-border)] py-4">
+              <h3 className="text-sm font-black">Proposal creation unavailable</h3>
+              <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">This account does not have both permissions required to create a proposal from chat. Publishing access, receiving proposals and creating proposals are separate permissions. Sharing a listing will not remove this restriction.</p>
+              <Link href="/app/service-center" onClick={() => onOpenChange(false)} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--px-primary-ink)]">Contact support for account review <ArrowUpRight aria-hidden size={14} /></Link>
+            </div>
+          ) : conversation.dealOffer && canCreateTerms ? (
             <button
               className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[#1958cb] p-4 text-left text-sm font-black text-white transition hover:bg-[#0d459f]"
               onClick={onCreateTerms}
@@ -133,7 +144,7 @@ export function ChatDealRoom({
               <span className="flex items-center gap-2"><ScrollText aria-hidden size={19} /> Draft and submit locked terms</span>
               <ArrowUpRight aria-hidden size={18} />
             </button>
-          ) : !conversation.deal ? (
+          ) : !conversation.deal && canCreateTerms ? (
             <div className="mt-4 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-4">
               <h3 className="text-sm font-black text-[color:var(--px-text)]">Start a Deal from this chat</h3>
               <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">
@@ -165,7 +176,7 @@ export function ChatDealRoom({
                   {listingsError ? <p role="alert" className="mt-2 text-sm font-semibold text-[color:var(--px-error)]">{listingsError}</p> : null}
                 </div>
               ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
+              {!listingsLoading && !listingsError ? <div className="mt-3 flex flex-wrap gap-2">
                 {onRequestListing ? (
                   <button
                     className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#1656c7] px-4 text-sm font-black text-white hover:bg-[#0f459e]"
@@ -178,9 +189,9 @@ export function ChatDealRoom({
                 <Link href="/app/discover" onClick={() => onOpenChange(false)} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-4 text-sm font-bold text-[color:var(--px-primary-ink)]">
                   Browse listings
                 </Link>
-              </div>
+              </div> : null}
               <p className="mt-3 text-xs font-medium text-[color:var(--px-text-muted)]">
-                You can always open @deal here. Secure proposal submission starts when the listing is eligible.
+                You can review agreement history here. Submission requires an eligible listing and server-side account checks.
               </p>
             </div>
           ) : null}

@@ -16,7 +16,7 @@ import { buildPublicOpportunityWhere } from "@/lib/data/public-opportunities";
 import type { Prisma } from "@/generated/prisma/client";
 import { getResolvedDataMode, hasDatabaseUrl } from "@/lib/env";
 import { parseMoneyToMinor } from "@/lib/money";
-import { hasCapability } from "@/lib/permissions/capabilities";
+import { hasCapability, hasChatProposalAccess } from "@/lib/permissions/capabilities";
 import type { RoleName } from "@/lib/permissions/capabilities";
 import { lockUserAccount, lockUserPairs } from "@/lib/network/pair-lock";
 import {
@@ -136,10 +136,7 @@ export async function submitConversationProposalAction(input: {
   revisions: number;
 }): Promise<ConversationProposalResult> {
   const user = await requireUser();
-  if (
-    !hasCapability(user.roles, "proposal:create") ||
-    !hasCapability(user.roles, "deal:view:participant")
-  ) {
+  if (!hasChatProposalAccess(user.roles)) {
     return { error: "You cannot create Deals with this account." };
   }
   const sessionTokenHash = await getCurrentSessionTokenHash();
@@ -255,10 +252,9 @@ export async function submitConversationProposalAction(input: {
         const opportunity = conversation.opportunityId
           ? await tx.opportunity.findFirst({
               where: {
+                ...buildPublicOpportunityWhere({ viewerId: user.id, excludeOwnerId: user.id }),
                 id: conversation.opportunityId,
-                moderationStatus: "APPROVED",
                 ownerId: otherParticipantIds[0],
-                status: "PUBLISHED",
               },
             })
           : null;

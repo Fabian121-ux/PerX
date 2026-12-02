@@ -83,7 +83,7 @@ describe("link approved counterpart listing to ordinary chat", () => {
     const result = await getChatDealListingsAction(conversationId);
     expect(result).toEqual({ listings: [listing] });
     expect(db.opportunity.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { ownerId: "user-2", moderationStatus: "APPROVED", status: "PUBLISHED" },
+      where: expect.objectContaining({ ownerId: "user-2", moderationStatus: "APPROVED", status: "PUBLISHED", publishedAt: { not: null }, AND: expect.arrayContaining([{ type: { not: "INVESTMENT" } }]), owner: expect.objectContaining({ isActive: true, bannedAt: null, profile: { is: { isDiscoverable: true } } }) }),
     }));
   });
 
@@ -126,12 +126,14 @@ describe("link approved counterpart listing to ordinary chat", () => {
     expect(result).toEqual({ error: "This conversation cannot be linked to a listing." });
     expect(tx.opportunity.findFirst).toHaveBeenCalledWith({
       select: { id: true, title: true, currency: true },
-      where: {
+      where: expect.objectContaining({
         id: opportunityId,
         ownerId: "user-2",
         moderationStatus: "APPROVED",
         status: "PUBLISHED",
-      },
+        publishedAt: { not: null },
+        owner: expect.objectContaining({ isActive: true, bannedAt: null, profile: { is: { isDiscoverable: true } } }),
+      }),
     });
     expect(tx.conversation.updateMany).not.toHaveBeenCalled();
   });
@@ -151,6 +153,12 @@ describe("link approved counterpart listing to ordinary chat", () => {
     expect(tx.conversation.updateMany).not.toHaveBeenCalled();
   });
 
+  it("does not grant creation permission through publishing access", async () => {
+    mocks.requireUser.mockResolvedValueOnce({ id: "user-1", roles: ["CLIENT"] });
+    expect(await getChatDealListingsAction(conversationId)).toEqual({ error: "Your account cannot create Deal proposals." });
+    expect(db.conversation.findFirst).not.toHaveBeenCalled();
+    expect(db.opportunity.findMany).not.toHaveBeenCalled();
+  });
   it("requires an active authenticated account and a live session", async () => {
     mocks.requireUser.mockResolvedValueOnce({ id: "user-1", roles: ["MEMBER"] });
     expect(await linkChatDealListingAction({ conversationId, opportunityId })).toEqual({

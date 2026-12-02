@@ -179,3 +179,10 @@ export function normalizeRole(
   const normalized = String(value).toUpperCase().replaceAll(" ", "_");
   return normalized in roleLabels ? (normalized as RoleName) : null;
 }
+
+/** Chat proposal creation requires both existing capabilities. This helper is
+ * descriptive only; every mutation still enforces server-side authorization. */
+export function hasChatProposalAccess(roles: readonly string[]) {
+  const known = roles.filter((role): role is RoleName => Object.hasOwn(roleLabels, role));
+  return hasCapability(known, "proposal:create") && hasCapability(known, "deal:view:participant");
+}

@@ -31,7 +31,7 @@ describe("conversation Deal room uses real versioned records", () => {
   it("opens a mobile bottom sheet and leads to existing lock-terms proposal form", () => {
     const onCreateTerms = vi.fn();
     const onOpenChange = vi.fn();
-    render(<ChatDealRoom conversation={base} open onCreateTerms={onCreateTerms} onOpenChange={onOpenChange} />);
+    render(<ChatDealRoom canCreateTerms conversation={base} open onCreateTerms={onCreateTerms} onOpenChange={onOpenChange} />);
     expect(screen.getByRole("dialog", { name: "Deal room" })).toBeInTheDocument();
     expect(screen.getByText(/Locking terms does not lock or hold money/i)).toBeInTheDocument();
     expect(screen.getByText(/Submitted versions are immutable/i)).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("conversation Deal room uses real versioned records", () => {
     expect(screen.queryByRole("button", { name: /Draft and submit locked terms/ })).not.toBeInTheDocument();
   });
   it("does not claim to hold real funds or provide a fake payment button", () => {
-    render(<ChatDealRoom conversation={base} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
+    render(<ChatDealRoom canCreateTerms conversation={base} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
     expect(screen.getByText(/Payments and real escrow are unavailable/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pay now|Fund escrow|Release money/i })).not.toBeInTheDocument();
   });
@@ -63,6 +63,7 @@ describe("conversation Deal room uses real versioned records", () => {
     const onLinkedListing = vi.fn();
     render(
       <ChatDealRoom
+        canCreateTerms
         conversation={{ id: "cl01234567890123456789012", participantName: "Ada", messages: [] }}
         onCreateTerms={vi.fn()}
         onLinkedListing={onLinkedListing}
@@ -89,6 +90,7 @@ describe("conversation Deal room uses real versioned records", () => {
     const onLinkedListing = vi.fn();
     render(
       <ChatDealRoom
+        canCreateTerms
         conversation={{ id: "cl01234567890123456789012", participantName: "Ada", messages: [] }}
         onCreateTerms={vi.fn()}
         onLinkedListing={onLinkedListing}
@@ -104,9 +106,19 @@ describe("conversation Deal room uses real versioned records", () => {
     expect(onLinkedListing).not.toHaveBeenCalled();
   });
 
-  it("lets any normal chat open a Deal room and request a real eligible listing", () => {
+  it("explains restricted access without offering unusable actions or fetching listings", () => {
+    render(<ChatDealRoom conversation={{ ...base, dealOffer: undefined }} open onCreateTerms={vi.fn()} onRequestListing={vi.fn()} onLinkedListing={vi.fn()} onOpenChange={vi.fn()} />);
+    expect(screen.getByText("Proposal creation unavailable")).toBeInTheDocument();
+    expect(screen.getByText(/Sharing a listing will not remove this restriction/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask for a listing" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Draft and submit locked terms/ })).toBeNull();
+    expect(listingsMocks.getListings).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /Review locked proposal/ })).toBeInTheDocument();
+  });
+  it("lets an eligible chat open a Deal room and request a real eligible listing", () => {
     const onRequestListing = vi.fn();
     render(<ChatDealRoom
+      canCreateTerms
       conversation={{ id: "chat-no-listing", participantName: "Ada", messages: [], events: [] }}
       open
       onCreateTerms={vi.fn()}
