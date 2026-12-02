@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import styles from "./social-comment-sheet.module.css";
 import { Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,9 +26,8 @@ export function SocialCommentSheet({ open, onOpenChange, postId, viewerId, onCou
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/45" />
         <Dialog.Content
-          className="fixed inset-x-0 bottom-0 z-[101] mx-auto flex h-[min(82dvh,720px)] max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-xl focus:outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-200"
+          className={`${styles.sheet} fixed inset-x-0 bottom-0 z-[101] mx-auto flex h-[min(82dvh,720px)] max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] shadow-xl focus:outline-none`}
           onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}
-          onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget; }}
         >
           <div className="shrink-0 border-b border-[color:var(--px-border)] px-4 pt-2">
             <div aria-hidden className="mx-auto mb-1 h-1 w-10 rounded-full bg-[color:var(--px-border-strong)]" />
