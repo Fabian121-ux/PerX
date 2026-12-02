@@ -81,6 +81,7 @@ export function ConversationDealOfferDialog({
   return (
     <Dialog.Root
       onOpenChange={(nextOpen) => {
+        if (!nextOpen && submissionLockRef.current) return;
         if (nextOpen) requestIdRef.current = crypto.randomUUID();
         else setError("");
         onOpenChange(nextOpen);
@@ -88,9 +89,10 @@ export function ConversationDealOfferDialog({
       open={open}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[color:var(--px-overlay)] backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-[91] max-h-[92dvh] overflow-y-auto rounded-t-[28px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6">
-          <div className="flex items-start justify-between gap-4">
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[color:var(--px-overlay)]" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-[91] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6">
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[color:var(--px-border-strong)] sm:hidden" />
+          <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]">
                 <Handshake aria-hidden size={20} />
@@ -100,15 +102,14 @@ export function ConversationDealOfferDialog({
                   Make a Deal
                 </Dialog.Title>
                 <Dialog.Description className="mt-1 text-sm leading-6 text-[color:var(--px-text-muted)]">
-                  Send locked terms to {participantName} for {opportunityTitle}.
-                  A Deal is created only if the other participant accepts this
-                  exact version.
+                  {opportunityTitle} · {participantName}
                 </Dialog.Description>
               </div>
             </div>
             <Dialog.Close asChild>
               <button
                 aria-label="Close Make a Deal"
+                disabled={isPending}
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                 type="button"
               >
@@ -118,7 +119,7 @@ export function ConversationDealOfferDialog({
           </div>
 
           <form
-            className="mt-5 grid gap-4"
+            className="mt-4 grid gap-3"
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
               if (isPending || submissionLockRef.current) return;
@@ -159,7 +160,8 @@ export function ConversationDealOfferDialog({
               });
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
               <Field label={`Agreement amount (${currency})`}>
                 <Input
                   autoComplete="off"
@@ -169,10 +171,11 @@ export function ConversationDealOfferDialog({
                   inputMode="decimal"
                   maxLength={24}
                   name="amount"
-                  placeholder="250000"
+                  placeholder="0.00"
                   required
                 />
               </Field>
+              </div>
               <Field label="Delivery days">
                 <Input
                   value={draft.deliveryDays}
@@ -201,7 +204,7 @@ export function ConversationDealOfferDialog({
               </Field>
             </div>
             <Field
-              hint="Describe the deliverable, scope, and acceptance criteria."
+              hint="What will be delivered, and how will it be accepted?"
               label="Proposal terms"
             >
               <Textarea
@@ -212,14 +215,15 @@ export function ConversationDealOfferDialog({
                 minLength={40}
                 name="description"
                 required
-                rows={7}
+                rows={4}
+                placeholder="Describe the work and expected result…"
               />
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
               <p role="status">
                 {hasChatDealDraft(draft)
-                  ? "Draft saved in this browser tab · not submitted"
-                  : "Terms are sent only when you submit the proposal."}
+                  ? "Draft saved in this tab · not submitted"
+                  : "Not submitted"}
               </p>
               {hasChatDealDraft(draft) ? (
                 <button
@@ -232,9 +236,8 @@ export function ConversationDealOfferDialog({
                 </button>
               ) : null}
             </div>
-            <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs leading-5 text-amber-900 dark:text-amber-100">
-              Payments are currently unavailable. This Deal records agreed terms
-              but does not hold funds.
+            <div className="text-xs leading-5 text-[color:var(--px-text-muted)]">
+              Submitting locks this version. A Deal starts only when the other participant accepts it. Payments are unavailable; no funds are held.
             </div>
             {error ? (
               <p
@@ -244,11 +247,12 @@ export function ConversationDealOfferDialog({
                 {error}
               </p>
             ) : null}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="sticky bottom-0 -mx-1 flex flex-col-reverse gap-2 border-t border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-1 py-3 sm:flex-row sm:justify-end">
               <Dialog.Close asChild>
                 <button
                   className="min-h-11 rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-black text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                   type="button"
+                  disabled={isPending}
                 >
                   Cancel
                 </button>
@@ -259,7 +263,7 @@ export function ConversationDealOfferDialog({
                 type="submit"
               >
                 {isPending ? (
-                  <Loader2 aria-hidden className="animate-spin" size={17} />
+                  <Loader2 aria-hidden className="motion-safe:animate-spin" size={17} />
                 ) : (
                   <Handshake aria-hidden size={17} />
                 )}
