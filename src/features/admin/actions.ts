@@ -808,7 +808,7 @@ export async function sendAdminBroadcastAction(formData: FormData) {
   const expiresAt = parsed.data.expiresAt
     ? new Date(parsed.data.expiresAt)
     : null;
-  if (expiresAt && Number.isNaN(expiresAt.getTime())) {
+  if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date())) {
     throw new Error("Broadcast expiry is invalid.");
   }
 
@@ -829,9 +829,14 @@ export async function sendAdminBroadcastAction(formData: FormData) {
 
   const recipients = await getPrisma().user.findMany({
     select: { id: true },
-    take: 500,
+    orderBy: { id: "asc" },
+    take: 501,
     where: audienceWhere,
   });
+  // Never report a silently truncated audience as a successful broadcast.
+  if (recipients.length > 500) {
+    throw new Error("This audience exceeds the 500-recipient synchronous delivery limit. Narrow the audience; large broadcasts require queued delivery.");
+  }
 
   const result = await getPrisma().$transaction(async (tx) => {
     const broadcast = await tx.adminBroadcast.create({

@@ -30,7 +30,7 @@ export default async function AdminBroadcastsPage() {
 
   return (
     <AdminSection
-      description="Send user-scoped platform notifications. Broadcasts are not private chat messages."
+      description="Send user-scoped platform notifications. Delivery counts mean in-app records created, not device push receipts."
       title="Broadcasts"
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -109,7 +109,7 @@ export default async function AdminBroadcastsPage() {
           <div className="mt-3 grid gap-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
             <p>Broadcasts create user-scoped notification records.</p>
             <p>Action URLs must be safe internal paths.</p>
-            <p>Retries skip duplicate user/broadcast deliveries.</p>
+            <p>Each send supports up to 500 recipients. Larger audiences are rejected until queued delivery is implemented.</p>
             <p>Every send is recorded in the audit log.</p>
           </div>
         </Card>
@@ -128,7 +128,7 @@ export default async function AdminBroadcastsPage() {
                     </p>
                   </div>
                   <p className="text-sm font-bold text-[color:var(--px-text)]">
-                    Delivered {broadcast.deliveryCount} · Failed {broadcast.failedCount}
+                    Records created {broadcast.deliveryCount} · Failed {broadcast.failedCount}
                   </p>
                 </div>
               </Card>

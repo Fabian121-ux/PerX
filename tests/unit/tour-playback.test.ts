@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findTourLink, tourMenuSelectors } from "@/lib/onboarding/tour-playback";
+import { findTourLink, tourMenuSelectors, tourRectsStable, waitForTourChange, TOUR_MODE_EVENT } from "@/lib/onboarding/tour-playback";
 
 describe("safe tour navigation", () => {
   afterEach(() => { document.body.innerHTML = ""; vi.restoreAllMocks(); });
@@ -15,6 +15,24 @@ describe("safe tour navigation", () => {
     expect(findTourLink("https://example.test/app/settings")).toBeUndefined();
     expect(findTourLink("/sign-out")).toBeUndefined();
     expect(findTourLink("/app/settings?change=true")).toBeUndefined();
+  });
+  it("waits without polling until playback changes or is cancelled", async () => {
+    const controller = new AbortController();
+    let resumed = false;
+    const waiting = waitForTourChange(controller.signal).then(() => { resumed = true; });
+    await Promise.resolve();
+    expect(resumed).toBe(false);
+    window.dispatchEvent(new Event(TOUR_MODE_EVENT));
+    await waiting;
+    expect(resumed).toBe(true);
+    const cancelled = waitForTourChange(controller.signal, 60_000);
+    controller.abort();
+    await cancelled;
+  });
+  it("only treats settled geometry as a stable scroll destination", () => {
+    const rect = { left: 20, top: 100, width: 80, height: 40 };
+    expect(tourRectsStable(rect, { ...rect, top: 100.5 })).toBe(true);
+    expect(tourRectsStable(rect, { ...rect, top: 125 })).toBe(false);
   });
   it("prefers the real mobile and desktop account menus for settings", () => {
     expect(tourMenuSelectors("/app/settings").slice(0, 2)).toEqual([

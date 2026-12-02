@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTran
 import { Button } from "@/components/ui/button";
 import { dismissOnboardingChecklistAction } from "@/features/onboarding/actions";
 import { buildProductTour, type SpotlightRect, type TourStep } from "@/lib/onboarding/product-tour";
-import { findTourElement, findTourLink, getTourRect, tourMenuSelectors, type TourPlaybackMode } from "@/lib/onboarding/tour-playback";
+import { findTourElement, findTourLink, getTourRect, tourMenuSelectors, tourRectsStable, waitForTourChange, TOUR_MODE_EVENT, type TourPlaybackMode } from "@/lib/onboarding/tour-playback";
 
 const subscribe = () => () => {};
 const noWelcome = () => false;
@@ -44,6 +44,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
   const changeMode = useCallback((next: TourPlaybackMode) => {
     modeRef.current = next;
     setMode(next);
+    window.dispatchEvent(new Event(TOUR_MODE_EVENT));
   }, []);
 
   const dismiss = useCallback(() => {
@@ -131,16 +132,18 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     const reduceMotion = (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
     const duration = reduceMotion ? 0 : 650;
     const check = () => { if (signal.aborted) throw new Error("cancelled"); };
-    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
     async function wait(ms: number) {
-      let remaining = ms;
-      do {
+      let remaining = Math.max(1, ms);
+      while (remaining > 0 || modeRef.current === "paused" || document.visibilityState === "hidden") {
         check();
-        const paused = modeRef.current === "paused" || document.visibilityState === "hidden";
-        const slice = Math.min(100, Math.max(remaining, 1));
-        await sleep(paused ? 100 : slice);
-        if (!paused) remaining -= slice;
-      } while (remaining > 0 || modeRef.current === "paused" || document.visibilityState === "hidden");
+        if (modeRef.current === "paused" || document.visibilityState === "hidden") {
+          await waitForTourChange(signal);
+          continue;
+        }
+        const started = performance.now();
+        await waitForTourChange(signal, remaining);
+        remaining -= Math.max(0, performance.now() - started);
+      }
       check();
     }
     async function until<T>(fn: () => T | undefined, attempts = 80): Promise<T | undefined> {
@@ -164,7 +167,16 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       if (raw.top < 60 || raw.bottom > window.innerHeight - 110) {
         update({ rect: null, body: "Scrolling to the control…" });
         target.scrollIntoView?.({ block: "center", inline: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
-        await wait(reduceMotion ? 0 : 550);
+        if (!reduceMotion) {
+          let previous = target.getBoundingClientRect();
+          let stable = 0;
+          for (let attempt = 0; attempt < 18 && stable < 3; attempt += 1) {
+            await wait(70);
+            const next = target.getBoundingClientRect();
+            stable = tourRectsStable(previous, next) ? stable + 1 : 0;
+            previous = next;
+          }
+        }
       }
       const rect = await until(() => getTourRect(target) ?? undefined, 24);
       if (!rect || !target.isConnected) return false;
@@ -216,7 +228,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
     }
 
     async function advance(dwell: number) {
-      while (modeRef.current !== "playing") { check(); await sleep(100); }
+      while (modeRef.current !== "playing") { check(); await waitForTourChange(signal); }
       await wait(dwell);
       if (index === steps.length - 1) end();
       else setIndex(index + 1);
@@ -268,7 +280,7 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
           <div data-testid="product-tour-overlay" className="pointer-events-auto absolute inset-0 overflow-hidden" onPointerDown={(event) => event.preventDefault()} onWheel={(event) => event.stopPropagation()} style={{ touchAction: "none", background: scene.rect ? "transparent" : "rgba(2,6,23,.20)" }}>
             {scene.rect ? <div data-testid="product-tour-spotlight" aria-hidden="true" className="pointer-events-none absolute rounded-lg border-2 border-cyan-300 shadow-[0_0_0_200vmax_rgba(2,6,23,0.38)] motion-safe:transition-[left,top,width,height] motion-safe:duration-500 motion-safe:ease-in-out" style={{ left: scene.rect.x, top: scene.rect.y, width: scene.rect.width, height: scene.rect.height }} /> : null}
           </div>
-          <div data-testid="product-tour-pointer" data-tapping={scene.tapping} aria-hidden="true" className="pointer-events-none absolute z-10 motion-safe:transition-[left,top] motion-safe:duration-[650ms] motion-safe:ease-in-out" style={{ left: scene.pointer.x, top: scene.pointer.y }}>
+          <div data-testid="product-tour-pointer" data-tapping={scene.tapping} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 motion-safe:transition-transform motion-safe:duration-[650ms] motion-safe:ease-in-out" style={{ transform: `translate3d(${scene.pointer.x}px, ${scene.pointer.y}px, 0)` }}>
             <span className={`relative grid size-8 place-items-center text-cyan-200 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)] ${scene.tapping ? "motion-safe:scale-90" : ""}`}><MousePointer2 size={24} fill="currentColor" className="stroke-slate-950" />{scene.tapping ? <span className="absolute -left-2 -top-2 size-8 rounded-full border-2 border-cyan-300 motion-safe:animate-ping" /> : null}</span>
           </div>
           <div ref={panel} role="dialog" aria-modal="true" aria-label={scene.title} tabIndex={-1} className={`pointer-events-auto absolute left-1/2 z-20 w-[min(94vw,24rem)] -translate-x-1/2 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 py-2 text-[color:var(--px-text)] shadow-xl outline-none ${scene.atTop ? "top-[max(8px,env(safe-area-inset-top))]" : "bottom-[max(8px,env(safe-area-inset-bottom))]"}`}>

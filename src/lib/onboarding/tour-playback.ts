@@ -33,3 +33,29 @@ export function tourMenuSelectors(route: string) {
   }
   return ['button[aria-label="Open PtahX feature directory"]', 'button[aria-label="Show app navigation"]', 'button[aria-label="Open secondary menu"]'];
 }
+
+export const TOUR_MODE_EVENT = "ptahx-tour-mode-change";
+
+// No timer is scheduled when playback is paused or waiting for manual input.
+// Abort removes listeners immediately when a step changes or the player exits.
+export function waitForTourChange(signal: AbortSignal, timeoutMs?: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) { resolve(); return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      window.removeEventListener(TOUR_MODE_EVENT, finish);
+      document.removeEventListener("visibilitychange", finish);
+      resolve();
+    };
+    signal.addEventListener("abort", finish, { once: true });
+    window.addEventListener(TOUR_MODE_EVENT, finish, { once: true });
+    document.addEventListener("visibilitychange", finish, { once: true });
+    if (timeoutMs !== undefined) timer = setTimeout(finish, timeoutMs);
+  });
+}
+
+export function tourRectsStable(a: Pick<DOMRect, "left" | "top" | "width" | "height">, b: Pick<DOMRect, "left" | "top" | "width" | "height">) {
+  return Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
+}
