@@ -39,11 +39,11 @@ export function HomeFeedView({
   user: { avatarUrl: string | null; id: string; name: string };
 }) {
   return (
-    <div className="mx-auto grid w-full max-w-[1180px] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="mx-auto flex w-full min-w-0 max-w-[640px] flex-col gap-4 lg:mx-0">
+    <div className="mx-auto grid w-full max-w-[1180px] gap-0 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mx-auto flex w-full min-w-0 max-w-[640px] flex-col gap-0 lg:mx-0">
         <h1 className="sr-only">Home</h1>
 
-        <div data-tour="home-feed" className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+        <div data-tour="home-feed" className="flex flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-3 sm:px-5">
           <div>
             <p className="text-[11px] font-black uppercase tracking-[0.12em] text-[color:var(--px-text-muted)]">Your PtahX community</p>
             <h2 className="mt-0.5 text-xl font-black text-[color:var(--px-text)]">Home feed</h2>
@@ -52,7 +52,7 @@ export function HomeFeedView({
             <Search aria-hidden size={18} /> Search
           </Link>
         </div>
-        <nav aria-label="Explore PtahX" className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <nav aria-label="Explore PtahX" className="flex gap-2 overflow-x-auto border-b border-[color:var(--px-border)] px-3 pb-2 [scrollbar-width:none] sm:px-5">
           <Link aria-current="page" href="/app" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[color:var(--px-primary)] px-4 text-sm font-black text-white">Feed</Link>
           <Link href="/app/discover" className="ptahx-discovery-all inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-bold">Explore all</Link>
           <Link href="/app/discover?type=PRODUCT" className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-4 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-surface-soft)]">Products</Link>
@@ -60,7 +60,7 @@ export function HomeFeedView({
           <Link href="/app/track" className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-4 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-surface-soft)]">Tracking</Link>
         </nav>
 
-        <div className="grid min-w-0 gap-0 bg-[color:var(--px-surface)]">
+        <div className="grid min-w-0 gap-0">
           <FeedComposerEntry avatarUrl={user.avatarUrl} name={user.name} flat />
           {feed}
         </div>
@@ -70,7 +70,7 @@ export function HomeFeedView({
         Sticky only at lg+, where there is room beside the feed. Below that it
         is ordinary flow content underneath the posts.
       */}
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+      <aside className="flex flex-col gap-4 px-3 pt-4 lg:px-0 lg:pt-0 lg:sticky lg:top-6 lg:self-start">
         {profileCompleteness < 100 ? (
           <ProfileCompletionCard value={profileCompleteness} />
         ) : null}
