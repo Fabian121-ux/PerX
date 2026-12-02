@@ -881,3 +881,17 @@ fieldset {
 @media (prefers-reduced-motion: no-preference) {
   .ptahx-tour-pointer-icon { animation: ptahx-tour-tap 1.5s ease-in-out infinite; }
 }
+
+/* Home is a single reading surface, not a card sitting inside page gutters. */
+.ptahx-home-page .dashboard-main {
+  background: var(--px-surface);
+}
+@media (max-width: 1023px) {
+  .ptahx-home-page .dashboard-main {
+    padding-inline: 0;
+    padding-top: 0;
+  }
+  .ptahx-home-page .dashboard-content {
+    max-width: none;
+  }
+}
