@@ -16,6 +16,8 @@ export function SocialForm({
   draftKey,
   compact = false,
   placeholder,
+  onCommitted,
+  onPendingChange,
 }: {
   action: (state: SocialFormState, data: FormData) => Promise<SocialFormState>;
   fields?: Record<string, string>;
@@ -28,6 +30,8 @@ export function SocialForm({
   draftKey?: string;
   compact?: boolean;
   placeholder?: string;
+  onCommitted?: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [text, setText] = useState(initialBody);
   const [state, submit, pending] = useActionState(async (previous: SocialFormState, data: FormData) => {
@@ -38,9 +42,11 @@ export function SocialForm({
         try { window.sessionStorage.removeItem(draftKey); } catch { /* Storage may be disabled. */ }
       }
     }
+    if (result.status === "success") onCommitted?.();
     return result;
   }, { status: "idle" });
   const router = useRouter();
+  useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
   useEffect(() => {
     if (!draftKey) return;
     const frame = window.requestAnimationFrame(() => {
@@ -52,11 +58,11 @@ export function SocialForm({
     return () => window.cancelAnimationFrame(frame);
   }, [draftKey, maxLength]);
   useEffect(() => {
-    if (state.status !== "success") return;
+    if (state.status !== "success" || onCommitted) return;
     if (navigateToPost && state.id) router.push(socialPostPath(state.id));
     else if (deletedPost) router.push("/posts");
     router.refresh();
-  }, [state, router, navigateToPost, deletedPost, initialBody]);
+  }, [state, router, navigateToPost, deletedPost, initialBody, onCommitted]);
   return (
     <form action={submit} className={`grid min-w-0 ${compact ? "gap-2" : "gap-3"}`} aria-busy={pending}>
       {Object.entries(fields).map(([name, value]) => (
