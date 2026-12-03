@@ -2604,7 +2604,7 @@ export function MessageWorkspace({
       {activeConversation ? (
         <section
           aria-label="Active conversation"
-          className={`${mobileDetailOpen ? "flex" : "hidden lg:flex"} relative min-w-0 min-h-0 flex-col bg-[#f7f5f0] dark:bg-[#111d31]`}
+          className={`${mobileDetailOpen ? "flex" : "hidden lg:flex"} relative min-w-0 min-h-0 flex-col bg-[#faf9f6] dark:bg-[#101010]`}
         >
           <div
             className="message-conversation-header flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-2 outline-none sm:gap-3 sm:px-4"
@@ -3002,7 +3002,7 @@ export function MessageWorkspace({
                 />
                 <button
                   aria-label="Send message"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#07866c] text-white transition hover:bg-[#056650] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#d4af37] text-[#171717] transition hover:bg-[#e9c65a] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                   disabled={!draft.trim()}
                   type="submit"
                 >
@@ -3276,7 +3276,7 @@ function MessageBubble({
           swipeOffset > 0 ? "relative" : ""
         } ${
           mine
-            ? "rounded-br-md bg-[#ddf7dc] text-[#163e30] ring-1 ring-[#b9e6bc] dark:bg-[#1e5649] dark:text-emerald-50 dark:ring-[#287b62]"
+            ? "rounded-br-md bg-[#fff0c8] text-[#392b10] ring-1 ring-[#e5cd8c] dark:bg-[#42351d] dark:text-amber-50 dark:ring-[#8c723a]"
             : "rounded-bl-md bg-[color:var(--px-surface)] text-[color:var(--px-text)] ring-1 ring-[color:var(--px-border)]"
         } ${highlighted ? "ring-4 ring-[color:var(--px-warning)]" : ""}`}
         style={
@@ -3287,7 +3287,7 @@ function MessageBubble({
       >
         <div className="mb-1 flex items-center justify-between gap-3">
           <p
-            className={`truncate text-[10px] font-black uppercase tracking-wide ${mine ? "text-[#28624c] dark:text-emerald-200" : "text-[color:var(--px-primary-ink)]"}`}
+            className={`truncate text-[10px] font-black uppercase tracking-wide ${mine ? "text-[#765516] dark:text-amber-200" : "text-[color:var(--px-primary-ink)]"}`}
           >
             {message.senderName}
           </p>
@@ -3356,19 +3356,19 @@ function MessageBubble({
           <button
             className={`mb-2 block w-full rounded-2xl border-l-4 p-3 text-left focus:outline-none focus-visible:ring-2 ${
               mine
-                ? "border-[#2b8364] bg-white/55 focus-visible:ring-[#2b8364] dark:bg-black/15"
+                ? "border-[#9a782f] bg-white/55 focus-visible:ring-[#9a782f] dark:bg-black/15"
                 : "border-[color:var(--px-primary)] bg-[color:var(--px-muted)] focus-visible:ring-[color:var(--px-focus)]"
             }`}
             onClick={() => jumpToMessage(message.replyTo?.id ?? "")}
             type="button"
           >
             <p
-              className={`text-xs font-black ${mine ? "text-[#205741] dark:text-emerald-100" : "text-[color:var(--px-primary-ink)]"}`}
+              className={`text-xs font-black ${mine ? "text-[#624713] dark:text-amber-100" : "text-[color:var(--px-primary-ink)]"}`}
             >
               {message.replyTo.senderName}
             </p>
             <p
-              className={`mt-1 line-clamp-2 text-xs leading-5 ${mine ? "text-[#3c6b52] dark:text-emerald-100" : "text-[color:var(--px-text-muted)]"}`}
+              className={`mt-1 line-clamp-2 text-xs leading-5 ${mine ? "text-[#745b29] dark:text-amber-100" : "text-[color:var(--px-text-muted)]"}`}
             >
               {messageExcerpt(message.replyTo)}
             </p>
@@ -3475,7 +3475,7 @@ function MessageBubble({
           </div>
         ) : null}
         <div
-          className={`mt-2 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-[#43725c] dark:text-emerald-200" : "text-[color:var(--px-text-muted)]"}`}
+          className={`mt-2 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-[#725a2a] dark:text-amber-200" : "text-[color:var(--px-text-muted)]"}`}
         >
           {message.editedAt ? <span>Edited</span> : null}
           <span>
@@ -3493,7 +3493,7 @@ function MessageBubble({
               Retry
             </button>
             <button
-              className="min-h-9 rounded-lg px-2.5 text-[11px] font-semibold text-[#205741] underline dark:text-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+              className="min-h-9 rounded-lg px-2.5 text-[11px] font-semibold text-[#624713] underline dark:text-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
               onClick={() => onDiscardFailed(message)}
               type="button"
             >
@@ -3571,7 +3571,7 @@ function ConversationEventCard({
               : rejected
                 ? "bg-red-500/10 text-red-700 dark:text-red-200"
                 : accepted || dealEvent
-                  ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                  ? "bg-emerald-500/10 text-emerald-800 dark:text-amber-200"
                   : "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
           }`}
         >
@@ -3791,7 +3791,7 @@ function MessageActionMenu({
           aria-label="Message actions"
           className={`grid h-11 w-11 shrink-0 place-items-center rounded-full focus:outline-none focus-visible:ring-2 ${
             mine
-              ? "text-[#205741] hover:bg-[#bfecc7] focus-visible:ring-[#2b8364] dark:text-emerald-100 dark:hover:bg-white/10 dark:focus-visible:ring-emerald-200"
+              ? "text-[#624713] hover:bg-[#f3dfa5] focus-visible:ring-[#9a782f] dark:text-amber-100 dark:hover:bg-white/10 dark:focus-visible:ring-amber-200"
               : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:ring-[color:var(--px-focus)]"
           }`}
           type="button"
@@ -4143,7 +4143,7 @@ const Avatar = memo(function Avatar({
     .toUpperCase();
   const dimensions =
     size === "lg" ? "mx-auto h-20 w-20 text-xl" : "h-11 w-11 text-sm";
-  const avatarColors = ["bg-[#176bc3]", "bg-[#238355]", "bg-[#7042cc]", "bg-[#dd6418]", "bg-[#008f9d]", "bg-[#b48a09]"] as const;
+  const avatarColors = ["bg-[#805b0e]", "bg-[#3a3428]", "bg-[#534321]", "bg-[#735b2e]", "bg-[#424242]", "bg-[#76591c]"] as const;
   const colorIndex = Array.from(name).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % avatarColors.length;
 
   return (
@@ -4954,7 +4954,7 @@ function MessageStateIcon({ message }: { message: WorkspaceMessage }) {
   }
   if (message.readByOtherParticipants) {
     return (
-      <CheckCheck aria-label="Read" className="text-[#2563eb] dark:text-blue-300" size={14} />
+      <CheckCheck aria-label="Read" className="text-[#805b0e] dark:text-amber-200" size={14} />
     );
   }
   return <Check aria-label="Sent" size={13} />;
