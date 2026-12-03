@@ -11,6 +11,7 @@ import { InteractionPressFeedback } from "@/components/ui/interaction-press-feed
 import "./globals.css";
 
 export const viewport: Viewport = {
+  themeColor: "#111111",
   initialScale: 1,
   themeColor: "#111111",
   interactiveWidget: "resizes-content",
