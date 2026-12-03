@@ -36,6 +36,9 @@ vi.mock("@/features/network/actions", () => ({
   blockUserAction: mocks.blockUserAction,
 }));
 vi.mock("@/features/proposals/actions", () => ({
+  acceptProposalAction: vi.fn(),
+  rejectProposalAction: vi.fn(),
+  raiseProposalObjectionAction: vi.fn(),
   submitConversationProposalAction: mocks.submitConversationProposalAction,
 }));
 vi.mock("@/features/proposals/conversation-listings", () => ({
@@ -687,7 +690,8 @@ describe("message workspace exact targets", () => {
     );
     const composer = view.getByLabelText("Message") as HTMLTextAreaElement;
     expect(view.getByRole("button", { name: "Attachment options" })).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Open @ commands" }));
+    expect(view.queryByRole("button", { name: "Open @ commands" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Make a Deal" }));
     expect(view.getByRole("dialog", { name: "Deal room" })).toBeTruthy();
     expect(view.getByText(/Select an approved listing/i)).toBeTruthy();
     fireEvent.click(await view.findByRole("button", { name: "Ask for a listing" }));
@@ -698,6 +702,16 @@ describe("message workspace exact targets", () => {
     fireEvent.change(composer, { target: { value: "@deal" } });
     expect(view.getByRole("dialog", { name: "Deal room" })).toBeTruthy();
     expect(mocks.sendMessageAction).not.toHaveBeenCalled();
+  });
+
+  it("exposes decisions for the latest received locked version, not old or sent versions", () => {
+    const event = { id: "proposal-event", type: "PROPOSAL_SUBMITTED" as const, createdAt: "2026-12-02T12:00:00Z", proposalVersionId: "version-1", proposalHref: "/app/proposals/received", snapshot: { versionNumber: 1, description: "Exact agreed scope", deliveryDays: 14, includedRevisions: 1 } };
+    const conversation = { id: "conversation-1", messages: [], participantName: "Ada", events: [event] };
+    const view = render(<MessageWorkspace conversations={[conversation]} currentUserId="user-1" />);
+    expect(view.getByText("Exact agreed scope")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Accept proposal" }).closest("form")?.querySelector('input[name="versionId"]')?.getAttribute("value")).toBe("version-1");
+    expect(view.getByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(view.getByText("Request changes")).toBeTruthy();
   });
 
   it("opens one structured proposal flow from Make a Deal and exact @deal", async () => {
