@@ -84,19 +84,24 @@ describe("visual product tour", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("does not automatically interrupt an existing account even if onboarding was never dismissed", async () => {
-    render(<WelcomeGuide showWelcome accountCreatedAtMs={Date.now() - 4 * 86_400_000} />);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await start();
-    expect(screen.getByRole("dialog", { name: "Your Home feed" })).toBeInTheDocument();
+  it("shows the invitation for any account that has not dismissed onboarding, including a delayed first login", () => {
+    render(<WelcomeGuide showWelcome />);
+    expect(screen.getByRole("dialog", { name: "Welcome to PtahX" })).toBeVisible();
+    expect(mocks.dismiss).not.toHaveBeenCalled();
   });
 
   it("offers an optional short welcome to new accounts", () => {
     mocks.dismiss.mockResolvedValue(undefined);
-    render(<WelcomeGuide showWelcome accountCreatedAtMs={Date.now() - 60_000} />);
+    render(<WelcomeGuide showWelcome />);
     expect(screen.getByRole("dialog", { name: "Welcome to PtahX" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Explore on my own" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not automatically show the invitation after the saved dismissal", () => {
+    render(<WelcomeGuide showWelcome={false} />);
+    expect(screen.queryByRole("dialog", { name: "Welcome to PtahX" })).toBeNull();
+    expect(mocks.dismiss).not.toHaveBeenCalled();
   });
 
   it("starts with route-specific guidance for Deal delivery pages", async () => {
