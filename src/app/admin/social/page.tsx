@@ -81,11 +81,13 @@ export default async function SocialModerationPage({
   const removalFilter = exactId ? {} : view === "removed" ? { deletedAt: { not: null } } : { deletedAt: null };
   const postWhere: Prisma.PostWhereInput = {
     ...removalFilter, ...statusFilter,
+    ...(!exactId && view === "published" ? { status: "PUBLISHED" as const, publishedAt: { not: null } } : {}),
     ...(exactId ? { id: exactId } : {}),
     ...(afterCursor("post") ? { AND: [afterCursor("post") as Prisma.PostWhereInput] } : {}),
   };
   const commentWhere: Prisma.PostCommentWhereInput = {
     ...removalFilter, ...statusFilter,
+    ...(!exactId && view === "published" ? { post: { status: "PUBLISHED" as const, moderationStatus: "APPROVED" as const, deletedAt: null, publishedAt: { not: null } } } : {}),
     ...(exactId ? { id: exactId } : {}),
     ...(afterCursor("comment") ? { AND: [afterCursor("comment") as Prisma.PostCommentWhereInput] } : {}),
   };
@@ -220,7 +222,7 @@ export default async function SocialModerationPage({
               <p className="my-3 whitespace-pre-wrap break-words text-sm">
                 {item.body}
               </p>
-              {item.deletedAt ? <p className="text-xs text-[color:var(--px-text-muted)]">Removed from public view. Retained for audit.</p> : <SocialModerationForm targetId={item.targetId} targetType={item.targetType} moderationStatus={item.moderationStatus} />}
+              {item.deletedAt ? <p className="text-xs text-[color:var(--px-text-muted)]">Removed from public view. Retained for audit.</p> : <SocialModerationForm key={`${item.id}:${item.moderationStatus}`} targetId={item.targetId} targetType={item.targetType} moderationStatus={item.moderationStatus} />}
             </section>
           ))}
         </div>
