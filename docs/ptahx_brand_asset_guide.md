@@ -72,27 +72,26 @@ All React rendering should go through `src/components/brand-logo.tsx`.
 
 ## Colour Tokens
 
-The UI system follows the reference screenshots, not the previous black-and-gold theme.
+The interface uses the approved gold, white and black identity. Gold is an accent rather than a full-page background. Status indicators keep their functional colors.
 
-- Light page: `#f4f7fb`
-- Light surface: `#ffffff`
-- Sidebar/navy: `#061936`
-- Header: `#f8fafc`
-- Primary action: `#2563eb`
-- Secondary accent: `#5b46f2`
-- Dark page: `#0f1726`
-- Dark surface: `#162235`
-- Dark elevated: `#21314a`
-- Gold: limited to logo, verification/trust accents and occasional badges.
+- Signature gold: `#d4af37` (black button labels).
+- Gold hover: `#e8c75e`.
+- Deep gold: `#8a6100` (legacy white-label controls).
+- Gold text on white: `#765300`.
+- Gold text on dark: `#e8c75e`.
+- Light page: `#f7f7f6`; surface: `#ffffff`.
+- Navigation: `#111111`.
+- Dark page: `#111111`; surface: `#191919`; elevated: `#292929`.
+- Main text: `#141414` / `#fafafa`.
 
-Semantic variables live in `src/app/globals.css`.
+Semantic variables live in `src/app/globals.css`. Existing token names remain compatible with the previous interface. Keep green success, red error and other semantic status colors distinct. Preserve the original metallic infinity logo and its existing assets.
 
 ## Typography and Components
 
 - Font: Geist Sans with Geist Mono for code-like data where needed.
 - Cards: 16px base radius, subtle borders, soft shadows, compact metadata.
-- Buttons: blue/purple primary system; light/dark secondary surfaces; visible focus rings.
-- Mobile: navy header, visible search, padded horizontal scrollers, safe bottom navigation.
+- Buttons: gold primary system; light/dark secondary surfaces; visible focus rings.
+- Mobile: black header, visible search, padded horizontal scrollers, safe bottom navigation.
 
 ## Prohibited Logo Changes
 
