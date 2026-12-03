@@ -31,8 +31,8 @@ describe("admin navigation component", () => {
     expect(markup).toContain('aria-current="page"');
     expect(markup).toContain("Admin navigation");
     expect(markup).toContain("min-h-11");
-    expect(markup).toContain("focus-visible:ring-cyan-300");
-    expect(markup).toContain("border-cyan-300/30");
+    expect(markup).toContain("focus-visible:ring-amber-300");
+    expect(markup).toContain("border-amber-300/30");
   });
 
   it("does not mark the dashboard active on another admin route", () => {
