@@ -18,7 +18,6 @@ import {
 } from "react";
 import {
   ArrowDown,
-  AtSign,
   Plus,
   Image as ImageIcon,
   Mic,
@@ -57,6 +56,7 @@ import {
   sendMessageAction,
   setConversationTypingAction,
 } from "@/features/messages/actions";
+import { acceptProposalAction, rejectProposalAction, raiseProposalObjectionAction } from "@/features/proposals/actions";
 import { blockUserAction } from "@/features/network/actions";
 import { shouldSubmitMessage } from "@/lib/messages/composer-keyboard";
 import { isDealComposerTrigger } from "@/lib/messages/deal-trigger";
@@ -2821,6 +2821,7 @@ export function MessageWorkspace({
                     ) : (
                       <ConversationEventCard
                         event={entry.conversationEvent}
+                        canRespond={!activeConversation.dealHref && [...(activeConversation.events ?? [])].filter(event => event.type.startsWith("PROPOSAL_")).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0]?.id === entry.conversationEvent.id}
                         highlighted={
                           highlightedMessageId === entry.conversationEvent.id
                         }
@@ -2945,9 +2946,6 @@ export function MessageWorkspace({
                   ref={imageInputRef}
                   type="file"
                 />
-                <button aria-label="Open @ commands" aria-haspopup="dialog"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[color:var(--px-primary-ink)] hover:bg-[color:var(--px-muted)] focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-                  onClick={() => setDealRoomOpen(true)} type="button" title="@deal · Make a Deal"><AtSign aria-hidden size={21} /></button>
                 <label className="sr-only" htmlFor="message-draft">
                   Message
                 </label>
@@ -3013,7 +3011,7 @@ export function MessageWorkspace({
               </div>
               <p className="hidden px-1 text-[10px] font-semibold text-[color:var(--px-text-muted)] sm:block">
                 Enter adds a new line. Ctrl+Enter or Command+Enter sends.
-                {" Type @deal or tap @ to open the Deal room."}
+                {" Use Make a Deal to open the Deal room."}
               </p>
             </div>
             {sendError ? (
@@ -3510,11 +3508,13 @@ function MessageBubble({
 
 function ConversationEventCard({
   event,
+  canRespond,
   highlighted,
   refCallback,
   useBrowserFormatting,
 }: {
   event: WorkspaceConversationEvent;
+  canRespond: boolean;
   highlighted: boolean;
   refCallback: (node: HTMLDivElement | null) => void;
   useBrowserFormatting: boolean;
@@ -3533,6 +3533,9 @@ function ConversationEventCard({
     "PROPOSAL_SUBMITTED",
     "PROPOSAL_REVISION_SUBMITTED",
   ].includes(event.type);
+  const deliveryDays = getSnapshotNumber(event.snapshot, "deliveryDays");
+  const revisions = getSnapshotNumber(event.snapshot, "includedRevisions");
+  const mayDecide = canRespond && termsEvent && event.proposalHref === "/app/proposals/received" && Boolean(event.proposalVersionId);
   const title = dealEvent
     ? "Deal record created"
     : objection
@@ -3597,11 +3600,12 @@ function ConversationEventCard({
               {formatMinorMoney(amountMinor, currency, useBrowserFormatting)}
             </p>
           ) : null}
-          {description && termsEvent ? (
+          {description && (termsEvent || accepted) ? (
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[color:var(--px-text-muted)]">
               {description}
             </p>
           ) : null}
+          {(termsEvent || accepted) && deliveryDays !== null ? <p className="mt-2 text-xs font-semibold text-[color:var(--px-text-muted)]">{deliveryDays} days{revisions !== null ? ` · ${revisions} included revisions` : ""}</p> : null}
           {reason ? (
             <blockquote className="mt-2 border-l-4 border-amber-400 pl-3 text-sm leading-6 text-[color:var(--px-text)]">
               {reason}
@@ -3620,6 +3624,30 @@ function ConversationEventCard({
                       ? "This decision is retained in the proposal history."
                       : "This system event is retained as part of the conversation history."}
           </p>
+          {mayDecide ? (
+            <div className="mt-3 grid gap-2 border-t border-[color:var(--px-border)] pt-3">
+              <p className="text-xs text-[color:var(--px-text-muted)]">Review these exact terms. Discuss questions in this chat or request a new version. Acceptance creates an agreement record only; no payment is collected.</p>
+              <div className="flex flex-wrap gap-2">
+                <form action={acceptProposalAction}>
+                  <input type="hidden" name="versionId" value={event.proposalVersionId!} />
+                  <input type="hidden" name="returnToChat" value="true" />
+                  <PendingSubmitButton pendingLabel="Accepting…" type="submit">Accept proposal</PendingSubmitButton>
+                </form>
+                <form action={rejectProposalAction}>
+                  <input type="hidden" name="versionId" value={event.proposalVersionId!} />
+                  <PendingSubmitButton pendingLabel="Rejecting…" type="submit" variant="outline">Reject</PendingSubmitButton>
+                </form>
+              </div>
+              <details className="rounded-lg border border-[color:var(--px-border)] p-2">
+                <summary className="cursor-pointer py-2 text-xs font-bold">Request changes</summary>
+                <form action={raiseProposalObjectionAction} className="mt-2 grid gap-2">
+                  <input type="hidden" name="versionId" value={event.proposalVersionId!} />
+                  <label className="grid gap-1 text-xs">What should change?<textarea name="reason" minLength={10} maxLength={1200} required rows={3} className="w-full rounded-lg border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-2 text-base text-[color:var(--px-text)]" /></label>
+                  <PendingSubmitButton pendingLabel="Sending…" type="submit" variant="secondary">Send requested changes</PendingSubmitButton>
+                </form>
+              </details>
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--px-border)] pt-3">
             <p className="text-[10px] font-bold text-[color:var(--px-text-muted)]">
               {event.actorName
