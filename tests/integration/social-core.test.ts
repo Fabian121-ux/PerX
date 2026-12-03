@@ -259,7 +259,7 @@ suite("social core production authorization and PostgreSQL persistence", () => {
       );
       expect((await getSocialPost(p.id, b.id))?.post).toMatchObject({
         reactionCount: 1,
-        viewerReaction: "SUPPORT",
+        viewerReaction: "LIKE",
       });
       await actions.setPostReactionAction(
         idle,
