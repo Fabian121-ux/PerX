@@ -253,7 +253,7 @@ describe("message workspace gestures and actions", () => {
     act(() => incoming.dispatchEvent(firstContext));
     expect(firstContext.defaultPrevented).toBe(true);
     expect(within(incoming).getByRole("button", { name: "Reply" })).toBeTruthy();
-    expect(within(own).getByLabelText("Message actions").className).toContain("text-[#205741]");
+    expect(within(own).getByLabelText("Message actions").className).toContain("text-[#654700]");
     expect(
       (
         await view.findByRole("menuitem", { name: "Report" })

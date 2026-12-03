@@ -158,26 +158,26 @@ export default async function SocialModerationPage({
       description="Browse posts and comments, hide or restore content, and remove content when necessary. Every decision is recorded with a reason."
     >
       <form className="mb-4 flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm">Visibility<select name="view" defaultValue={view} className="min-h-11 rounded-lg border border-white/20 bg-slate-900 px-3 text-white"><option value="all">All active content</option><option value="published">Published</option><option value="review">Needs review</option><option value="hidden">Hidden</option><option value="removed">Removed</option></select></label>
-        <label className="grid gap-1 text-sm">Content type<select name="kind" defaultValue={kind} className="min-h-11 rounded-lg border border-white/20 bg-slate-900 px-3 text-white"><option value="all">Posts and comments</option><option value="post">Posts</option><option value="comment">Comments</option></select></label>
+        <label className="grid gap-1 text-sm">Visibility<select name="view" defaultValue={view} className="min-h-11 rounded-lg border border-white/20 bg-[#191919] px-3 text-white"><option value="all">All active content</option><option value="published">Published</option><option value="review">Needs review</option><option value="hidden">Hidden</option><option value="removed">Removed</option></select></label>
+        <label className="grid gap-1 text-sm">Content type<select name="kind" defaultValue={kind} className="min-h-11 rounded-lg border border-white/20 bg-[#191919] px-3 text-white"><option value="all">Posts and comments</option><option value="post">Posts</option><option value="comment">Comments</option></select></label>
         <label className="grid gap-1 text-sm">
           Content ID (optional)
           <input
-            className="min-h-11 w-full min-w-0 rounded-lg border border-white/20 bg-slate-900 px-3 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-auto"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-white/20 bg-[#191919] px-3 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:w-auto"
             name="id"
             maxLength={128}
             defaultValue={exactId}
           />
         </label>
         <button
-          className="min-h-11 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-4 font-semibold text-white transition hover:bg-cyan-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          className="min-h-11 rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 font-semibold text-white transition hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           type="submit"
         >
           Apply filters
         </button>
         {exactId ? (
           <Link
-            className="inline-flex min-h-11 items-center rounded-lg border border-white/20 bg-white/5 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="inline-flex min-h-11 items-center rounded-lg border border-white/20 bg-white/5 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             href="/admin/social"
           >
             Clear search

@@ -170,7 +170,7 @@ export function InstallAppNudge() {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[100] bg-[#061936]/60 backdrop-blur-[2px]" />
+          <Dialog.Overlay className="fixed inset-0 z-[100] bg-[#111111]/60 backdrop-blur-[2px]" />
           <Dialog.Content
             className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[101] max-h-[85dvh] overflow-y-auto rounded-[26px] border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-5 text-[color:var(--px-text)] shadow-[0_24px_70px_rgba(0,0,0,0.32)] focus:outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(28rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2"
           >
