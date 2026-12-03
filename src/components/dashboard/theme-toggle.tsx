@@ -24,7 +24,7 @@ export function ThemeToggle() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--px-text-muted)] transition-colors hover:bg-[color:var(--px-muted)] hover:text-[color:var(--px-primary)] focus:bg-[color:var(--px-muted)] focus:text-[color:var(--px-primary)] focus:outline-none"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--px-text-muted)] transition-colors hover:bg-[color:var(--px-muted)] hover:text-[color:var(--px-primary-ink)] focus:bg-[color:var(--px-muted)] focus:text-[color:var(--px-primary-ink)] focus:outline-none"
           aria-label="Change theme"
         >
           {theme === "light" ? (
@@ -47,7 +47,7 @@ export function ThemeToggle() {
             className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-[color:var(--px-text)] outline-none hover:bg-[color:var(--px-muted)] focus:bg-[color:var(--px-muted)]"
             onClick={() => setTheme("light")}
           >
-            <Sun size={16} className={theme === "light" ? "text-[color:var(--px-primary)]" : "text-[color:var(--px-text-muted)]"} />
+            <Sun size={16} className={theme === "light" ? "text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)]"} />
             <span className={theme === "light" ? "font-bold" : ""}>Light</span>
           </DropdownMenu.Item>
           
@@ -55,7 +55,7 @@ export function ThemeToggle() {
             className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-[color:var(--px-text)] outline-none hover:bg-[color:var(--px-muted)] focus:bg-[color:var(--px-muted)]"
             onClick={() => setTheme("dark")}
           >
-            <Moon size={16} className={theme === "dark" ? "text-[color:var(--px-primary)]" : "text-[color:var(--px-text-muted)]"} />
+            <Moon size={16} className={theme === "dark" ? "text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)]"} />
             <span className={theme === "dark" ? "font-bold" : ""}>Dark</span>
           </DropdownMenu.Item>
           
@@ -63,7 +63,7 @@ export function ThemeToggle() {
             className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-[color:var(--px-text)] outline-none hover:bg-[color:var(--px-muted)] focus:bg-[color:var(--px-muted)]"
             onClick={() => setTheme("system")}
           >
-            <Monitor size={16} className={theme === "system" ? "text-[color:var(--px-primary)]" : "text-[color:var(--px-text-muted)]"} />
+            <Monitor size={16} className={theme === "system" ? "text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)]"} />
             <span className={theme === "system" ? "font-bold" : ""}>System</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
