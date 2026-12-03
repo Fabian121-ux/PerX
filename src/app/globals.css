@@ -113,6 +113,8 @@
   --px-secondary-soft: rgba(212, 175, 55, 0.14);
   --px-purple: #805b0e;
   --px-purple-soft: rgba(212, 175, 55, 0.14);
+  --px-gold: #d4af37;
+  --px-gold-bright: #e9c65a;
   --px-gold-soft: #e9c65a;
   --px-overlay: rgba(0, 0, 0, 0.68);
   --px-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
@@ -903,4 +905,14 @@ fieldset {
   .ptahx-home-page .dashboard-content {
     max-width: none;
   }
+}
+
+/* Legacy text-only accent utilities must use the readable ink token rather
+   than the deep-gold fill token, particularly on black surfaces. */
+@layer utilities {
+  [class~="text-[color:var(--px-primary)]"],
+  [class~="text-[color:var(--px-secondary)]"],
+  [class~="text-[color:var(--px-purple)]"] { color: var(--px-primary-ink); }
+  [class~="hover:text-[color:var(--px-primary)]"]:hover,
+  [class~="focus:text-[color:var(--px-primary)]"]:focus { color: var(--px-primary-ink); }
 }
