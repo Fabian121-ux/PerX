@@ -40,11 +40,24 @@ describe("site-wide readable text and button colour pairs", () => {
     expect(home).toContain("ptahx-discovery-all");
     expect(css).toContain(".dark .ptahx-discovery-all");
     expect(css).toContain(".dark .ptahx-discovery-all:hover");
-    expect(ratio("#092554", "#ffffff")).toBeGreaterThanOrEqual(7);
-    expect(ratio("#092554", "#e5efff")).toBeGreaterThanOrEqual(7);
+    expect(ratio("#141414", "#ffffff")).toBeGreaterThanOrEqual(7);
+    expect(ratio("#141414", "#f9f0d2")).toBeGreaterThanOrEqual(7);
   });
 
-  it("preserves green success status surfaces instead of recolouring to purple", () => {
+  it("keeps gold controls, neutral surfaces and text readable in both modes", () => {
+    for (const mode of ["light", "dark"] as const) {
+      expect(ratio("#ffffff", themeToken("px-primary", mode))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio("#141414", themeToken("px-gold", "light"))).toBeGreaterThanOrEqual(7);
+      expect(ratio(themeToken("px-primary-ink", mode), themeToken("px-surface-soft", mode))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(themeToken("px-text-muted", mode), themeToken("px-muted", mode))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(css).toContain("background: var(--px-gold);\n    color: #141414;");
+    expect(themeToken("px-sidebar", "light")).toBe("#111111");
+    expect(themeToken("px-surface", "light")).toBe("#ffffff");
+    expect(themeToken("px-surface", "dark")).toBe("#191919");
+  });
+
+  it("preserves green success status surfaces instead of recolouring to gold", () => {
     const aliases = css.slice(css.indexOf("  .bg-blue-50,"), css.indexOf("  .ring-blue-100,"));
     expect(aliases).not.toContain(".bg-emerald-50");
   });
