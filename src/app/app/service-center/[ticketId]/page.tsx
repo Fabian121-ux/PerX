@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppSection } from "@/components/app-section";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
+import { SupportReplyForm } from "@/components/support/support-response-form";
 import { Card } from "@/components/ui/card";
 import { getSupportTicketDetail } from "@/features/support/data";
 import { requireUser } from "@/lib/auth/session";
@@ -79,6 +80,9 @@ export default async function SupportTicketDetailPage({
                 </article>
               );
             })}
+          </div>
+          <div className="mt-5 border-t border-[color:var(--px-border)] pt-3">
+            {ticket.status === "CLOSED" || ticket.status === "RESOLVED" ? <p className="text-sm text-[color:var(--px-text-muted)]">This request is {ticket.status.toLowerCase()}. Open a new request if you still need help.</p> : <SupportReplyForm ticketId={ticket.id} />}
           </div>
         </Card>
       </div>
