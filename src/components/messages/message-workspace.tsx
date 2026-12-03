@@ -3571,7 +3571,7 @@ function ConversationEventCard({
               : rejected
                 ? "bg-red-500/10 text-red-700 dark:text-red-200"
                 : accepted || dealEvent
-                  ? "bg-emerald-500/10 text-emerald-800 dark:text-amber-200"
+                  ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
                   : "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
           }`}
         >
