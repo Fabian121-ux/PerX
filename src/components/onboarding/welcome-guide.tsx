@@ -4,19 +4,17 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, Compass, MousePointer2, Pause, Play, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { dismissOnboardingChecklistAction } from "@/features/onboarding/actions";
 import { buildProductTour, type SpotlightRect, type TourStep } from "@/lib/onboarding/product-tour";
 import { findTourElement, findTourLink, getTourRect, tourMenuSelectors, tourRectsStable, waitForTourChange, TOUR_MODE_EVENT, type TourPlaybackMode } from "@/lib/onboarding/tour-playback";
 
-const subscribe = () => () => {};
-const noWelcome = () => false;
 const closeMenus = () => window.dispatchEvent(new Event("ptahx-tour-close-menus"));
 
 type Scene = { title: string; body: string; rect: SpotlightRect | null; pointer: { x: number; y: number }; tapping: boolean; loading: boolean; atTop: boolean };
 
-export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showWelcome: boolean; accountCreatedAtMs?: number | null }) {
+export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
   const pathname = usePathname();
   const routeRef = useRef(pathname);
   const [invitationDismissed, setInvitationDismissed] = useState(!showWelcome);
@@ -30,13 +28,10 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
   const launchFocus = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const activeRun = useRef<AbortController | null>(null);
-  const youngAccount = useSyncExternalStore(subscribe, useCallback(() => {
-    if (accountCreatedAtMs === null) return false;
-    const age = Date.now() - accountCreatedAtMs;
-    return age >= 0 && age < 3 * 86_400_000;
-  }, [accountCreatedAtMs]), noWelcome);
   const open = steps.length > 0;
-  const invitation = !invitationDismissed && youngAccount && !open;
+  // A member who has not chosen to start or skip the tour is still eligible.
+  // Account age is not evidence that onboarding was actually seen.
+  const invitation = showWelcome && !invitationDismissed && !open;
   const step = steps[index];
 
   useEffect(() => { routeRef.current = pathname; }, [pathname]);
@@ -264,10 +259,10 @@ export function WelcomeGuide({ showWelcome, accountCreatedAtMs = null }: { showW
       <Dialog.Root open={invitation} onOpenChange={(value) => { if (!value) dismiss(); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[110] bg-slate-950/60" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[111] w-[min(92vw,25rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 text-[color:var(--px-text)] shadow-xl outline-none">
+          <Dialog.Content onPointerDownOutside={(event) => event.preventDefault()} className="fixed left-1/2 top-1/2 z-[111] w-[min(92vw,25rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 text-[color:var(--px-text)] shadow-xl outline-none">
             <Compass aria-hidden className="mb-3 text-[color:var(--px-primary-ink)]" size={30} />
             <Dialog.Title className="text-xl font-black">Welcome to PtahX</Dialog.Title>
-            <Dialog.Description className="mt-2 text-sm text-[color:var(--px-text-muted)]">Watch the guided walkthrough. Pause or exit whenever you like.</Dialog.Description>
+            <Dialog.Description className="mt-2 text-sm text-[color:var(--px-text-muted)]">Learn how to find opportunities, build connections, publish updates and use the platform. Take the guided walkthrough at your own pace.</Dialog.Description>
             <div className="mt-5 grid gap-2">
               <Button type="button" onClick={begin} disabled={pending}>Start visual tour</Button>
               <Button type="button" variant="ghost" onClick={dismiss}>Explore on my own</Button>

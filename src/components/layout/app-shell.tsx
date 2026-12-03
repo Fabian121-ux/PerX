@@ -202,7 +202,7 @@ export function AppShell({
       </div>
       <PwaActivityBadge key={`badge:${user.id}`} counts={liveUnreadCounts} />
       <ActivityBanners key={`activity:${user.id}`} userId={user.id} />
-      <WelcomeGuide key={user.id} showWelcome={!user.onboardingDismissedAt} accountCreatedAtMs={user.createdAt?.getTime() ?? null} />
+      <WelcomeGuide key={user.id} showWelcome={!user.onboardingDismissedAt} />
     </SoftwareKeyboardProvider>
   );
 }

@@ -15,9 +15,9 @@ test("email code verifies once, creates a session, and cannot be replayed", asyn
   try {
     await db.query(
       `INSERT INTO "User" (id, email, username, name, "passwordHash",
-        "accountClassification", "verificationStatus", "onboardingDismissedAt", "updatedAt")
+        "accountClassification", "verificationStatus", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, 'Code Fixture', $4, 'PUBLIC_BETA_USER',
-         'PENDING', NOW(), NOW())`,
+         'PENDING', NOW() - INTERVAL '7 days', NOW())`,
       [userId, email, `verify_${userId.replaceAll("-", "").slice(0, 20)}`, await bcrypt.hash("safe-password123", 10)],
     );
     await db.query(
@@ -40,6 +40,13 @@ test("email code verifies once, creates a session, and cannot be replayed", asyn
     await page.getByLabel("Verification code").fill(code);
     await page.getByRole("button", { name: "Verify and continue" }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    await expect(page.getByRole("dialog", { name: "Welcome to PtahX" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start visual tour" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "Explore on my own" }).click();
+    await expect.poll(async () => Boolean((await db.query('SELECT "onboardingDismissedAt" FROM "User" WHERE id=$1', [userId])).rows[0]?.onboardingDismissedAt)).toBe(true);
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: "Welcome to PtahX" })).toHaveCount(0);
     const verified = await db.query<{
       emailVerifiedAt: Date | null;
       verificationStatus: string;
