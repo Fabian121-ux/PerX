@@ -94,7 +94,7 @@ export function AdminShell({
   return (
     <div className="min-h-dvh bg-slate-950 text-white">
       <a
-        className="sr-only fixed left-4 top-4 z-50 rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950 focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-cyan-300"
+        className="sr-only fixed left-4 top-4 z-50 rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950 focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-amber-300"
         href="#admin-main"
       >
         Skip to admin content
@@ -108,7 +108,7 @@ export function AdminShell({
           >
             <BrandLogo className="h-9 w-auto sm:hidden" compact dark />
             <BrandLogo className="hidden h-10 w-auto sm:block" dark />
-            <span className="hidden rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold text-cyan-100 sm:inline-flex">
+            <span className="hidden rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-xs font-bold text-amber-100 sm:inline-flex">
               Admin
             </span>
           </Link>
@@ -118,12 +118,12 @@ export function AdminShell({
               <p className="max-w-48 truncate text-[11px] text-slate-400">@{user.username}</p>
             </div>
             <Link
-              className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-cyan-300/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:text-sm"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-amber-300/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:text-sm"
               href="/app"
             >
               User app
             </Link>
-            <SignOutButton className="inline-flex min-h-11 max-w-36 shrink-0 items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-cyan-300/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-70 sm:max-w-none sm:text-sm" />
+            <SignOutButton className="inline-flex min-h-11 max-w-36 shrink-0 items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-amber-300/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-70 sm:max-w-none sm:text-sm" />
           </div>
         </div>
       </header>
