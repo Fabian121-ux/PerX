@@ -922,3 +922,27 @@ fieldset {
   background-color: #ffffff !important;
   color: #141414 !important;
 }
+
+/* Photo labels are fixed color pairs, independent of the surrounding theme. */
+.ptahx-image-badge {
+  background-color: #ffffff;
+  color: #141414;
+  border-color: #d4af37;
+}
+@keyframes ptahx-like-pop {
+  0% { transform: scale(.78); }
+  40% { transform: scale(1.35) rotate(-9deg); }
+  70% { transform: scale(.94) rotate(5deg); }
+  100% { transform: scale(1); }
+}
+@keyframes ptahx-like-spark {
+  0% { opacity: .95; transform: translateY(3px) scale(.6); }
+  100% { opacity: 0; transform: translateY(-19px) scale(1.2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ptahx-like-pop { animation: ptahx-like-pop 360ms ease-out; }
+  .ptahx-like-spark { animation: ptahx-like-spark 420ms ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ptahx-like-spark { display: none; }
+}
