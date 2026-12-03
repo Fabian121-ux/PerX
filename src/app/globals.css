@@ -900,3 +900,25 @@ fieldset {
     max-width: none;
   }
 }
+
+/* The administrative console deliberately stays dark regardless of the member theme. */
+.ptahx-admin-shell {
+  --px-header: #181818;
+  --px-page: #111111;
+  --px-surface: #191919;
+  --px-surface-soft: #222222;
+  --px-surface-elevated: #292929;
+  --px-muted: #303030;
+  --px-hover: #333333;
+  --px-text: #fafafa;
+  --px-text-muted: #c7c7c7;
+  --px-border: #353535;
+  --px-border-strong: #555555;
+  --px-primary-ink: #e8c75e;
+  --px-focus: #e8c75e;
+}
+/* Preserve the intentional white/black skip-link pair on dark admin pages. */
+.ptahx-admin-shell > a[href="#admin-main"] {
+  background-color: #ffffff !important;
+  color: #141414 !important;
+}
