@@ -122,11 +122,11 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(incomingText).toBeVisible();
     await expect(quote).toBeVisible();
-    await expect(incoming).toHaveCSS("background-color", "rgb(22, 34, 53)");
-    await expect(incomingText).toHaveCSS("color", "rgb(248, 250, 252)");
-    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(206, 215, 231)");
-    await expect(outgoing).toHaveCSS("background-color", "rgb(30, 86, 73)");
-    await expect(section).toHaveCSS("background-color", "rgb(17, 29, 49)");
+    await expect(incoming).toHaveCSS("background-color", "rgb(25, 25, 25)");
+    await expect(incomingText).toHaveCSS("color", "rgb(250, 249, 246)");
+    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(199, 196, 188)");
+    await expect(outgoing).toHaveCSS("background-color", "rgb(66, 53, 29)");
+    await expect(section).toHaveCSS("background-color", "rgb(16, 16, 16)");
 
     await page.emulateMedia({ colorScheme: "dark" });
     if (testInfo.project.name === "mobile-chrome") {
@@ -144,10 +144,10 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await expect(incomingText).toBeVisible();
     await expect(incoming).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(incomingText).toHaveCSS("color", "rgb(16, 19, 26)");
-    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(82, 97, 116)");
-    await expect(outgoing).toHaveCSS("background-color", "rgb(221, 247, 220)");
-    await expect(section).toHaveCSS("background-color", "rgb(247, 245, 240)");
+    await expect(incomingText).toHaveCSS("color", "rgb(23, 23, 23)");
+    await expect(quote.getByText(originalBody, { exact: true })).toHaveCSS("color", "rgb(89, 87, 80)");
+    await expect(outgoing).toHaveCSS("background-color", "rgb(255, 240, 200)");
+    await expect(section).toHaveCSS("background-color", "rgb(250, 249, 246)");
 
     // Simulate a slow send response. The second message should be accepted
     // locally while the first is still waiting for its database confirmation.
