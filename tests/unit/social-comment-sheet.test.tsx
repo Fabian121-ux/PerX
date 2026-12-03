@@ -24,7 +24,7 @@ describe("in-feed comments", () => {
     void _viewerReaction;
     render(<SocialPostCard post={publicPost} fullBody />);
     expect(fetcher).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Comment", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Comment$/ }));
     expect(await screen.findByText(parent.body)).toBeVisible();
     expect(screen.getByRole("link", { name: "Sign in to join the conversation" })).toHaveAttribute("href", expect.stringContaining("/sign-in?next="));
     expect(screen.queryByRole("button", { name: "Post comment" })).toBeNull();
