@@ -196,7 +196,7 @@ export function FeedPostCard(props: FeedPostCardProps) {
           }
         >
           {post.type === "PRODUCT" ? (
-            <span className="absolute left-3 top-3 z-10 rounded-full bg-[#061936]/85 px-3 py-1 text-[11px] font-bold text-white shadow-sm">Product</span>
+            <span className="absolute left-3 top-3 z-10 rounded-full bg-[#111111]/90 px-3 py-1 text-[11px] font-bold text-white shadow-sm">Product</span>
           ) : null}
           <Image
             alt={post.imageAlt}
