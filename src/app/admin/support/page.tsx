@@ -1,11 +1,16 @@
+import { ButtonLink } from "@/components/ui/button";
 import { AdminSection } from "@/components/admin-section";
 import { Card, EmptyState } from "@/components/ui/card";
 import { getPrisma } from "@/lib/db/prisma";
 import { requireCapabilityOrNotFound } from "@/lib/auth/session";
 
-export default async function AdminSupportPage() {
+export default async function AdminSupportPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   await requireCapabilityOrNotFound("support:manage");
+  const { status } = await searchParams;
+  const validStatuses = ["OPEN", "IN_PROGRESS", "WAITING_ON_USER", "RESOLVED", "CLOSED"] as const;
+  const selected = validStatuses.find(value => value === status);
   const tickets = await getPrisma().supportTicket.findMany({
+    where: selected ? { status: selected } : { status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_USER"] } },
     select: {
       _count: { select: { messages: true } },
       author: { select: { name: true, username: true } },
@@ -21,9 +26,13 @@ export default async function AdminSupportPage() {
 
   return (
     <AdminSection
-      description="Review support tickets, statuses, categories, and response volume."
+      description="Respond to members, manage requests and review resolved cases."
       title="Support"
     >
+      <nav aria-label="Support status filters" className="mb-4 flex flex-wrap gap-2">
+        <ButtonLink href="/admin/support" size="sm" variant={!selected ? "primary" : "secondary"}>Active</ButtonLink>
+        {validStatuses.map(value => <ButtonLink key={value} href={`/admin/support?status=${value}`} size="sm" variant={selected === value ? "primary" : "secondary"}>{value.toLowerCase().replaceAll("_", " ")}</ButtonLink>)}
+      </nav>
       {tickets.length ? (
         <div className="grid gap-3">
           {tickets.map((ticket) => (
@@ -38,15 +47,13 @@ export default async function AdminSupportPage() {
                     Opened by {ticket.author.username || ticket.author.name} · {ticket._count.messages} message(s)
                   </p>
                 </div>
-                <p className="text-xs text-[color:var(--px-text-muted)]">
-                  Updated {ticket.updatedAt.toLocaleString()}
-                </p>
+                <div className="grid gap-2"><p className="text-xs text-[color:var(--px-text-muted)]">Updated {ticket.updatedAt.toLocaleString()}</p><ButtonLink href={`/admin/support/${ticket.id}`} size="sm" variant="secondary">Open request</ButtonLink></div>
               </div>
             </Card>
           ))}
         </div>
       ) : (
-        <EmptyState body="No support tickets are currently open." title="No support tickets" />
+        <EmptyState body="No requests match this filter." title="No support tickets" />
       )}
     </AdminSection>
   );
