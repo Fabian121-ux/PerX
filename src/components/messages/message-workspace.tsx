@@ -2821,7 +2821,7 @@ export function MessageWorkspace({
                     ) : (
                       <ConversationEventCard
                         event={entry.conversationEvent}
-                        canRespond={!activeConversation.dealHref && (activeConversation.events ?? []).filter(event => event.type.startsWith("PROPOSAL_")).at(-1)?.id === entry.conversationEvent.id}
+                        canRespond={!activeConversation.dealHref && [...(activeConversation.events ?? [])].filter(event => event.type.startsWith("PROPOSAL_")).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0]?.id === entry.conversationEvent.id}
                         highlighted={
                           highlightedMessageId === entry.conversationEvent.id
                         }
