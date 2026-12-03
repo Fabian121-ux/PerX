@@ -74,10 +74,10 @@ export default async function SocialModerationPage({
     };
   };
 
-  const statusFilter: Pick<Prisma.PostWhereInput, "moderationStatus"> = exactId || view === "all" || view === "removed" ? {}
-    : view === "published" ? { moderationStatus: "APPROVED" }
-    : view === "hidden" ? { moderationStatus: "REJECTED" }
-    : { moderationStatus: { in: ["PENDING", "FLAGGED"] } };
+  const statusFilter = exactId || view === "all" || view === "removed" ? {}
+    : view === "published" ? { moderationStatus: "APPROVED" as const }
+    : view === "hidden" ? { moderationStatus: "REJECTED" as const }
+    : { moderationStatus: { in: ["PENDING" as const, "FLAGGED" as const] } };
   const removalFilter = exactId ? {} : view === "removed" ? { deletedAt: { not: null } } : { deletedAt: null };
   const postWhere: Prisma.PostWhereInput = {
     ...removalFilter, ...statusFilter,
