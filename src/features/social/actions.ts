@@ -286,11 +286,15 @@ export async function moderateSocialAction(
       targetType = z
         .enum(["post", "comment"])
         .safeParse(form.get("targetType")),
-      reason = z.string().trim().min(8).max(1000).safeParse(form.get("reason"));
-    if (!targetType.success || !reason.success)
+      reason = z.string().trim().min(8).max(1000).safeParse(form.get("reason")),
+      decision = z.enum(["hide", "restore", "remove"]).safeParse(form.get("decision") ?? "hide");
+    if (!targetType.success || !reason.success || !decision.success)
       throw new SocialError(
         "Choose content and give a reason of 8–1000 characters.",
       );
+    if (decision.data === "remove" && form.get("confirmRemove") !== "yes") {
+      throw new SocialError("Confirm removal before continuing.");
+    }
     return getPrisma().$transaction(async (tx) => {
       const postId =
         targetType.data === "post"
@@ -303,30 +307,35 @@ export async function moderateSocialAction(
             )?.postId;
       if (!postId) throw new SocialError("Content unavailable.");
       await lockPost(tx, postId);
-      if (targetType.data === "post")
-        await tx.post.update({
-          where: { id: targetId },
-          data: { moderationStatus: "REJECTED" },
-        });
-      else
-        await tx.postComment.update({
-          where: { id: targetId },
-          data: { moderationStatus: "REJECTED" },
-        });
+      const target = targetType.data === "post"
+        ? await tx.post.findUnique({ where: { id: targetId }, select: { deletedAt: true, moderationStatus: true } })
+        : await tx.postComment.findUnique({ where: { id: targetId }, select: { deletedAt: true, moderationStatus: true } });
+      if (!target || target.deletedAt) throw new SocialError("Content unavailable or already removed.");
+      if (decision.data === "restore" && target.moderationStatus !== "REJECTED") {
+        throw new SocialError("Only hidden content can be restored.");
+      }
+      if (decision.data === "hide" && target.moderationStatus === "REJECTED") {
+        throw new SocialError("This content is already hidden.");
+      }
+      const data = decision.data === "remove"
+        ? { deletedAt: new Date() }
+        : { moderationStatus: decision.data === "hide" ? "REJECTED" as const : "APPROVED" as const };
+      if (targetType.data === "post") await tx.post.update({ where: { id: targetId }, data });
+      else await tx.postComment.update({ where: { id: targetId }, data });
       const entityType = targetType.data === "post" ? "post" : "post_comment";
       await tx.moderationAction.create({
         data: {
           actorId: user.id,
           entityType,
           entityId: targetId,
-          action: "hide",
+          action: decision.data,
           reason: reason.data,
         },
       });
       await audit(
         tx,
         user.id,
-        `${targetType.data}.hidden`,
+        `${targetType.data}.${decision.data === "hide" ? "hidden" : decision.data === "restore" ? "restored" : "removed_by_admin"}`,
         targetId,
         entityType,
       );
