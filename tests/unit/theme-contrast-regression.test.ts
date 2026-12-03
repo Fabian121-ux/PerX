@@ -40,8 +40,15 @@ describe("site-wide readable text and button colour pairs", () => {
     expect(home).toContain("ptahx-discovery-all");
     expect(css).toContain(".dark .ptahx-discovery-all");
     expect(css).toContain(".dark .ptahx-discovery-all:hover");
-    expect(ratio("#092554", "#ffffff")).toBeGreaterThanOrEqual(7);
-    expect(ratio("#092554", "#e5efff")).toBeGreaterThanOrEqual(7);
+    expect(ratio("#30230a", "#ffffff")).toBeGreaterThanOrEqual(7);
+    expect(ratio("#30230a", "#fff4d7")).toBeGreaterThanOrEqual(7);
+  });
+
+  it("keeps black text readable on bright gold and white text readable on deep gold", () => {
+    for (const mode of ["light", "dark"] as const) {
+      expect(ratio("#171717", themeToken("px-gold", mode))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio("#ffffff", themeToken("px-primary", mode))).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("preserves green success status surfaces instead of recolouring to purple", () => {
