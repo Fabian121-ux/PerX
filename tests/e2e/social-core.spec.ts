@@ -47,26 +47,24 @@ test("real social persistence, guest return, ownership, moderation and narrow la
     await page.goto('/app'); await expect(card).toBeVisible();
     // This is the real client-stream surface that previously kept stale
     // reaction props after a successful server mutation.
-    await card.getByRole('button',{name:'More reactions',exact:true}).click();
-    await card.getByRole('button',{name:'Celebrate',exact:true}).click();
-    await expect(card.getByTestId('reaction-count')).toHaveText('1 reactions');
-    await expect(card.getByRole('button',{name:'Celebrate',exact:true})).toHaveAttribute('aria-pressed','true');
-    expect((await db.query('SELECT "userId",kind FROM "PostReaction" WHERE "postId"=$1',[postId])).rows).toEqual([{userId:users[0].id,kind:'CELEBRATE'}]);
+    await card.getByRole('button',{name:'Like',exact:true}).click();
+    await expect(card.getByTestId('reaction-count')).toHaveText('1 like');
+    await expect(card.getByRole('button',{name:'Like',exact:true})).toHaveAttribute('aria-pressed','true');
+    expect((await db.query('SELECT "userId",kind FROM "PostReaction" WHERE "postId"=$1',[postId])).rows).toEqual([{userId:users[0].id,kind:'LIKE'}]);
     await page.reload();
-    await expect(card.getByRole('button',{name:'Celebrate',exact:true})).toHaveAttribute('aria-pressed','true');
-    await card.getByRole('button',{name:'Celebrate',exact:true}).click();
-    await expect(card.getByTestId('reaction-count')).toHaveText('0 reactions');
+    await expect(card.getByRole('button',{name:'Like',exact:true})).toHaveAttribute('aria-pressed','true');
+    await card.getByRole('button',{name:'Like',exact:true}).click();
+    await expect(card.getByTestId('reaction-count')).toHaveText('0 likes');
     expect((await db.query('SELECT count(*)::int AS count FROM "PostReaction" WHERE "postId"=$1',[postId])).rows[0].count).toBe(0);
     const guestContext=await browser.newContext({viewport:{width:testInfo.project.name==="mobile-chrome"?320:1280,height:800}});contexts.push(guestContext);
     const guest=await guestContext.newPage();
     await guest.goto('/');await expect(guest.locator(`[data-social-post-id="${postId}"]`)).toBeVisible();await noOverflow(guest);
     await guest.locator(`[data-social-post-id="${postId}"]`).getByRole('link',{name:'Open post',exact:true}).click();
-    await guest.getByRole('link',{name:'Sign in to react',exact:true}).click();
+    await guest.getByRole('link',{name:'Sign in to like',exact:true}).click();
     expect(new URL(guest.url()).searchParams.get('next')).toBe(path);
     await submitSignIn(guest,1,path);
-    await guest.getByRole('button',{name:'More reactions',exact:true}).click();
     const reactionButtons = guest.locator(`[data-social-post-id="${postId}"] button[name="kind"]`);
-    await expect(reactionButtons).toHaveCount(4);
+    await expect(reactionButtons).toHaveCount(1);
     const hitAreas = await reactionButtons.evaluateAll((buttons) => buttons.map((button) => {
       const rect = button.getBoundingClientRect();
       return { width: rect.width, height: rect.height, hasIcon: !!button.querySelector('svg'), label: button.getAttribute('aria-label') };
@@ -74,14 +72,13 @@ test("real social persistence, guest return, ownership, moderation and narrow la
     expect(hitAreas.every((area) => area.width >= 44 && area.height >= 44 && area.hasIcon && area.label)).toBe(true);
     await noOverflow(guest);
     await guest.getByRole('button',{name:'Like',exact:true}).click();
-    await expect(guest.getByTestId('reaction-count')).toHaveText('1 reactions');
+    await expect(guest.getByTestId('reaction-count')).toHaveText('1 like');
     await expect(guest.getByRole('button',{name:'Like',exact:true})).toHaveAttribute('aria-pressed','true');
     expect((await db.query('SELECT "userId",kind FROM "PostReaction" WHERE "postId"=$1',[postId])).rows).toEqual([{userId:users[1].id,kind:'LIKE'}]);
     await guest.getByRole('button',{name:'Like',exact:true}).click();
-    await expect(guest.getByTestId('reaction-count')).toHaveText('0 reactions');
-    await guest.getByRole('button',{name:'More reactions',exact:true}).click();
-    await guest.getByRole('button',{name:'Support',exact:true}).click();
-    await expect(guest.getByTestId('reaction-count')).toHaveText('1 reactions');
+    await expect(guest.getByTestId('reaction-count')).toHaveText('0 likes');
+    await guest.getByRole('button',{name:'Like',exact:true}).click();
+    await expect(guest.getByTestId('reaction-count')).toHaveText('1 like');
     await guest.getByRole('button',{name:'Comment',exact:true}).click();
     await expect(guest.getByRole('dialog',{name:'Comments'})).toBeVisible();
     await guest.getByLabel('Your comment').fill('Useful community insight');

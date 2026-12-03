@@ -5,11 +5,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/feed/share-button";
 import { SocialCommentSheet } from "@/components/social/social-comment-sheet";
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
-import { ChevronDown, HandHeart, Lightbulb, Loader2, MessageCircle, PartyPopper, ThumbsUp } from "lucide-react";
+import { Loader2, MessageCircle, ThumbsUp } from "lucide-react";
 import { setPostReactionAction } from "@/features/social/actions";
 import {
-  reactionKinds,
-  reactionLabels,
   socialPostPath,
   socialSignInPath,
   type ReactionKind,
@@ -17,16 +15,8 @@ import {
   type SocialPostView,
 } from "@/lib/social/contracts";
 
-const reactionIcons = {
-  LIKE: ThumbsUp,
-  CELEBRATE: PartyPopper,
-  SUPPORT: HandHeart,
-  INSIGHTFUL: Lightbulb,
-} satisfies Record<ReactionKind, typeof ThumbsUp>;
-
-function ReactionIcon({ kind, active = false }: { kind: ReactionKind; active?: boolean }) {
-  const Icon = reactionIcons[kind];
-  return <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.75 : 2} fill={active && kind === "LIKE" ? "currentColor" : "none"} />;
+function ReactionIcon({ active = false }: { active?: boolean }) {
+  return <ThumbsUp aria-hidden="true" size={17} strokeWidth={active ? 2.75 : 2} fill={active ? "currentColor" : "none"} />;
 }
 
 export function SocialPostCard({
@@ -156,7 +146,7 @@ export function SocialPostCard({
         </button>
       ) : null}
       <div className="mt-1 flex min-h-8 flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
-        <span data-testid="reaction-count" aria-live="polite">{engagement.count} reactions</span>
+        <span data-testid="reaction-count" aria-live="polite">{engagement.count} {engagement.count === 1 ? "like" : "likes"}</span>
         <button type="button" aria-haspopup="dialog" onClick={(event) => { commentTrigger.current = event.currentTarget; setCommentsOpen(true); }} data-testid="comment-count" className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">{commentCount} comments</button>
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-1 border-t border-[color:var(--px-border)]">
@@ -165,11 +155,11 @@ export function SocialPostCard({
         ) : (
           <Link
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-            aria-label="Sign in to react"
+            aria-label="Sign in to like"
             href={socialSignInPath(post.id)}
           >
-            <ReactionIcon kind="LIKE" />
-            Sign in to react
+            <ReactionIcon />
+            Sign in to like
           </Link>
         )}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
@@ -190,71 +180,35 @@ function ReactionControls({
   currentReaction: ReactionKind | null;
   onCommitted: (next: ReactionKind | null) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  // Existing reaction kinds count as a Like. No migration or loss of engagement.
+  const liked = currentReaction !== null;
+  const [burst, setBurst] = useState(0);
   const [state, submit, pending] = useActionState(async (previous: SocialFormState, form: FormData) => {
     const result = await setPostReactionAction(previous, form);
-    // The selected icon and count reflect only a confirmed database write.
     if (result.status === "success") {
-      const kind = form.get("kind");
-      onCommitted(kind === "" ? null : kind as ReactionKind);
-      setExpanded(false);
+      const next = form.get("kind") === "" ? null : "LIKE";
+      onCommitted(next);
+      if (next) setBurst(value => value + 1);
+      else setBurst(0);
     }
     return result;
   }, { status: "idle" });
-  const primary = currentReaction ?? "LIKE";
-
-  function reactionButton(kind: ReactionKind) {
-    const selected = currentReaction === kind;
-    return (
-      <button
-        className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${
-          selected
-            ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
-            : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"
-        }`}
-        key={kind}
-        name="kind"
-        type="submit"
-        value={selected ? "" : kind}
-        aria-pressed={selected}
-        aria-label={reactionLabels[kind]}
-        title={selected ? `Remove ${reactionLabels[kind]} reaction` : reactionLabels[kind]}
-        disabled={pending}
-      >
-        <ReactionIcon kind={kind} active={selected} />
-        {reactionLabels[kind]}
-      </button>
-    );
-  }
-
   return (
     <form action={submit} aria-busy={pending} className="min-w-0">
       <input type="hidden" name="postId" value={post.id} />
-      <div className="flex flex-wrap items-center gap-1">
-        {reactionButton(primary)}
-        <button
-          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60"
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={`reaction-options-${post.id}`}
-          disabled={pending}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          <span className="sr-only sm:not-sr-only">More reactions</span>
-          <ChevronDown aria-hidden size={14} className={expanded ? "rotate-180" : ""} />
-        </button>
-        {pending ? <span role="status" className="inline-flex min-h-11 items-center text-xs text-[color:var(--px-text-muted)]"><Loader2 aria-hidden size={15} className="animate-spin motion-reduce:animate-none" /><span className="sr-only">Saving…</span></span> : null}
-      </div>
-      <div id={`reaction-options-${post.id}`} hidden={!expanded}>
-        <div className="mt-1 flex flex-wrap gap-1 rounded-lg bg-[color:var(--px-surface-soft)] p-1">
-          {reactionKinds.filter((kind) => kind !== primary).map(reactionButton)}
-        </div>
-      </div>
-      {state.status === "error" && (
-        <p role="alert" className="mt-1 text-xs text-[color:var(--px-error)]">
-          {state.message}
-        </p>
-      )}
+      <button
+        className={`relative inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${liked ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"}`}
+        name="kind" value={liked ? "" : "LIKE"} type="submit" aria-pressed={liked}
+        aria-label="Like" title={liked ? "Remove like" : "Like"} disabled={pending}
+      >
+        <span key={burst} className={liked && burst ? "relative inline-flex ptahx-like-pop" : "relative inline-flex"}>
+          <ReactionIcon active={liked} />
+          {liked && burst > 0 ? <span aria-hidden="true" className="pointer-events-none absolute -top-1 left-0 text-[color:var(--px-primary-ink)] ptahx-like-spark">✦</span> : null}
+        </span>
+        Like
+      </button>
+      {pending ? <span role="status" className="inline-flex px-1 text-[color:var(--px-text-muted)]"><Loader2 aria-hidden size={15} className="animate-spin motion-reduce:animate-none" /><span className="sr-only">Saving…</span></span> : null}
+      {state.status === "error" ? <p role="alert" className="mt-1 text-xs text-[color:var(--px-error)]">{state.message}</p> : null}
     </form>
   );
 }

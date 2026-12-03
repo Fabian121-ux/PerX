@@ -52,82 +52,51 @@ describe("mobile social reaction controls", () => {
     expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
   });
 
-  it("persists the button kind and updates the count and selection only on success", async () => {
+  it("toggles one Like and plays a burst only after success", async () => {
     const action = vi.mocked(setPostReactionAction);
-    render(<SocialPostCard post={post} viewerId="viewer-1" />);
-    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 reactions");
-
-    fireEvent.click(screen.getByRole("button", { name: "More reactions" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Insightful" }));
-    });
-    expect(action).toHaveBeenCalledTimes(1);
-    expect((action.mock.calls[0][1] as FormData).get("postId")).toBe("post-1");
-    expect((action.mock.calls[0][1] as FormData).get("kind")).toBe("INSIGHTFUL");
-    expect(screen.getByRole("button", { name: "Insightful" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: /^Like$/ })).toBeNull();
-    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 reactions");
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Insightful" }));
-    });
-    expect((action.mock.calls[1][1] as FormData).get("kind")).toBe("");
-    expect(screen.queryByRole("button", { name: "Insightful" })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Like$/ })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 reactions");
-
-    fireEvent.click(screen.getByRole("button", { name: "More reactions" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Celebrate" }));
-    });
-    expect((action.mock.calls[2][1] as FormData).get("kind")).toBe("CELEBRATE");
-    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 reactions");
-  });
-
-  it("shows server errors without falsely changing the saved reaction", async () => {
-    vi.mocked(setPostReactionAction).mockResolvedValueOnce({
-      status: "error", message: "This action is temporarily unavailable.",
-    });
-    render(<SocialPostCard post={post} viewerId="viewer-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "More reactions" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Support" }));
-    });
-    expect(screen.getByRole("alert")).toHaveTextContent("temporarily unavailable");
-    expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 reactions");
-  });
-
-  it("shows a compact primary reaction and discloses the labeled touch-sized choices", () => {
-    render(<SocialPostCard post={post} viewerId="viewer-1" />);
-    const like = screen.getByRole("button", { name: /^Like$/ });
-    const more = screen.getByRole("button", { name: "More reactions" });
+    render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    expect(like).toHaveAttribute("aria-pressed", "false");
+    expect(like).toHaveClass("min-h-11");
+    expect(screen.queryByRole("button", { name: "More reactions" })).toBeNull();
+    await act(async () => { fireEvent.click(like); });
+    expect(action.mock.calls[0][1].get("kind")).toBe("LIKE");
     expect(like).toHaveAttribute("aria-pressed", "true");
-    expect(like).toHaveClass("min-h-11", "rounded-lg");
-    expect(like.className).toContain("bg-[color:var(--px-primary-soft)]");
-    expect(like).toHaveAttribute("title", "Remove Like reaction");
-    expect(like.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(like).toHaveTextContent("Like");
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("button", { name: "Insightful" })).toBeNull();
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    const insightful = screen.getByRole("button", { name: "Insightful" });
-    expect(insightful).toHaveAttribute("aria-pressed", "false");
-    expect(insightful).toHaveClass("min-h-11", "rounded-lg");
-    expect(insightful).toHaveTextContent("Insightful");
-    expect(screen.getAllByRole("button", { name: /^(Like|Celebrate|Support|Insightful)$/ })).toHaveLength(4);
-    fireEvent.click(more);
-    expect(screen.queryByRole("button", { name: "Insightful" })).toBeNull();
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 like");
+    expect(like.querySelector(".ptahx-like-pop")).not.toBeNull();
+    await act(async () => { fireEvent.click(like); });
+    expect(action.mock.calls[1][1].get("kind")).toBe("");
+    expect(like).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
+    expect(like.querySelector(".ptahx-like-pop")).toBeNull();
+  });
+  it("retains legacy engagement as a selected Like", async () => {
+    render(<SocialPostCard post={{ ...post, viewerReaction: "SUPPORT" }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    expect(like).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 like");
+    expect(like.querySelector(".ptahx-like-pop")).toBeNull();
+    await act(async () => { fireEvent.click(like); });
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
+  });
+  it("does not animate or change counts on failed persistence", async () => {
+    vi.mocked(setPostReactionAction).mockResolvedValueOnce({ status: "error", message: "Temporarily unavailable." });
+    render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    await act(async () => { fireEvent.click(like); });
+    expect(screen.getByRole("alert")).toHaveTextContent("Temporarily unavailable");
+    expect(like).toHaveAttribute("aria-pressed", "false");
+    expect(like.querySelector(".ptahx-like-pop")).toBeNull();
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
   });
   it("renders one labeled guest link with a safe sign-in return path", () => {
     const guestPost: SocialPostView = { ...post };
     delete guestPost.viewerReaction;
     render(<SocialPostCard post={guestPost} />);
-    const link = screen.getByRole("link", { name: "Sign in to react" });
+    const link = screen.getByRole("link", { name: "Sign in to like" });
     expect(link).toHaveClass("min-h-11");
     expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(link).toHaveTextContent("Sign in to react");
+    expect(link).toHaveTextContent("Sign in to like");
     expect(link.getAttribute("href")).toContain("/sign-in?next=");
     expect(screen.queryByRole("link", { name: "Celebrate" })).toBeNull();
   });

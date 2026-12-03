@@ -191,8 +191,8 @@ export async function setPostReactionAction(
       else
         await tx.postReaction.upsert({
           where: { postId_userId: { postId, userId: user.id } },
-          create: { postId, userId: user.id, kind: parsed.data },
-          update: { kind: parsed.data },
+          create: { postId, userId: user.id, kind: "LIKE" },
+          update: { kind: "LIKE" },
         });
       await audit(tx, user.id, "reaction.updated", postId);
       return { id: postId };

@@ -88,11 +88,11 @@ export default async function OpportunityDetailPage({
               <div aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-tr from-black/60 via-black/15 to-transparent" />
               <div className="pointer-events-none absolute bottom-5 left-5 right-5 z-20">
                 <div className="flex flex-wrap gap-2">
-                  <Badge className="bg-white/90 capitalize text-[color:var(--px-text)]">
+                  <Badge onImage className="capitalize">
                     {opportunity.type.replaceAll("_", " ").toLowerCase()}
                   </Badge>
                   {opportunity.category ? (
-                    <Badge className="bg-white/90 text-[color:var(--px-text)]">
+                    <Badge onImage>
                       {opportunity.category.name}
                     </Badge>
                   ) : null}

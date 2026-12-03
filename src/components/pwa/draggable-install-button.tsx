@@ -124,7 +124,7 @@ export function DraggableInstallButton({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       aria-label="Install PtahX app. Drag to reposition"
-      className="ptahx-pwa-fab fixed z-[70] grid h-[54px] w-[54px] place-items-center rounded-full border-2 border-white/70 bg-[#1558d4] text-white shadow-[0_8px_24px_rgba(8,25,61,0.4)] outline-none transition-[box-shadow,background-color] hover:bg-[#0a469f] focus-visible:ring-4 focus-visible:ring-amber-400"
+      className="ptahx-pwa-fab fixed z-[70] grid h-[54px] w-[54px] place-items-center rounded-full border-2 border-[#8a6100] bg-[#d4af37] text-[#141414] shadow-[0_8px_24px_rgba(0,0,0,0.28)] outline-none transition-[box-shadow,background-color] hover:bg-[#e8c75e] focus-visible:ring-4 focus-visible:ring-amber-400"
       type="button"
       title="Install PtahX — drag to move"
       style={{ left: position?.x ?? -100, top: position?.y ?? -100, touchAction: "none", visibility: position ? "visible" : "hidden" }}

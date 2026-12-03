@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { enforceTestDatabaseIsolation } from "./utils/db-guard";
 
-test("post reactions persist, switch, and toggle from the authenticated feed", async ({ page }, testInfo) => {
+test("single Like persists and toggles from the authenticated feed", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   enforceTestDatabaseIsolation();
 
@@ -62,36 +62,25 @@ test("post reactions persist, switch, and toggle from the authenticated feed", a
     const card = page.locator(`[data-social-post-id="${postId}"]`);
     await expect(card).toBeVisible({ timeout: 60_000 });
     await expect(card.getByText(body, { exact: true })).toBeVisible();
-    await expect(card.getByTestId("reaction-count")).toHaveText("0 reactions");
+    await expect(card.getByTestId("reaction-count")).toHaveText("0 likes");
 
     await card.getByRole("button", { name: "Like", exact: true }).click();
     await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(card.getByTestId("reaction-count")).toHaveText("1 reactions");
+    await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
     await expect.poll(savedReactions).toEqual([{ userId, kind: "LIKE" }]);
 
-    const more = card.getByRole("button", { name: "More reactions", exact: true });
-    await expect(card.getByRole("button", { name: "Insightful", exact: true })).toHaveCount(0);
-    await more.click();
-    await expect(more).toHaveAttribute("aria-expanded", "true");
-    await card.getByRole("button", { name: "Insightful", exact: true }).click();
-    await expect(card.getByRole("button", { name: "Insightful", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(more).toHaveAttribute("aria-expanded", "false");
-    await expect(card.getByTestId("reaction-count")).toHaveText("1 reactions");
-    await expect.poll(savedReactions).toEqual([{ userId, kind: "INSIGHTFUL" }]);
-
-    await card.getByRole("button", { name: "Insightful", exact: true }).click();
+    await expect(card.getByRole("button", { name: "More reactions", exact: true })).toHaveCount(0);
+    await expect(card.locator(".ptahx-like-pop")).toHaveCount(1);
+    await card.getByRole("button", { name: "Like", exact: true }).click();
     await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
-    await expect(card.getByTestId("reaction-count")).toHaveText("0 reactions");
+    await expect(card.getByTestId("reaction-count")).toHaveText("0 likes");
     await expect.poll(savedReactions).toEqual([]);
-
-    await more.click();
-    await card.getByRole("button", { name: "Support", exact: true }).click();
-    await expect(card.getByRole("button", { name: "Support", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(savedReactions).toEqual([{ userId, kind: "SUPPORT" }]);
-
+    await card.getByRole("button", { name: "Like", exact: true }).click();
+    await expect.poll(savedReactions).toEqual([{ userId, kind: "LIKE" }]);
     await page.reload();
-    await expect(card.getByRole("button", { name: "Support", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(card.getByTestId("reaction-count")).toHaveText("1 reactions");
+    await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
+    await expect(card.locator(".ptahx-like-pop")).toHaveCount(0);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {

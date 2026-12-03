@@ -157,13 +157,13 @@ export function trustBadgeClassName(level: TrustLevel) {
   switch (level) {
     case "STRONG":
     case "ESTABLISHED":
-      return "border-green-200 bg-green-50 text-green-800";
+      return "border-green-200 bg-green-50 text-green-800 dark:border-green-700 dark:bg-green-950 dark:text-green-200";
     case "UNDER_REVIEW":
-      return "border-amber-200 bg-amber-50 text-amber-900";
+      return "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200";
     case "RESTRICTED":
-      return "border-red-200 bg-red-50 text-red-800";
+      return "border-red-200 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200";
     case "BUILDING":
-      return "border-blue-200 bg-blue-50 text-blue-800";
+      return "border-[color:var(--px-border-strong)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]";
     case "NEW":
     default:
       return "border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] text-[color:var(--px-text-muted)]";
