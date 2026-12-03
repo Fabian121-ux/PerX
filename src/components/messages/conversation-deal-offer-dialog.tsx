@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Handshake, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { useSoftwareKeyboard } from "@/components/layout/software-keyboard-provider";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import {
   DEFAULT_CHAT_DEAL_DRAFT,
@@ -39,6 +40,35 @@ export function ConversationDealOfferDialog({
   opportunityTitle: string;
   participantName: string;
 }) {
+  const keyboard = useSoftwareKeyboard();
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && contentRef.current?.contains(active) && active.matches("input, textarea")) {
+          active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        }
+      });
+    };
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", reveal);
+    viewport?.addEventListener("scroll", reveal);
+    window.addEventListener("resize", reveal);
+    contentRef.current?.addEventListener("focusin", reveal);
+    const node = contentRef.current;
+    reveal();
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", reveal);
+      viewport?.removeEventListener("scroll", reveal);
+      window.removeEventListener("resize", reveal);
+      node?.removeEventListener("focusin", reveal);
+    };
+  }, [open]);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ChatDealDraft>({ ...DEFAULT_CHAT_DEAL_DRAFT });
   const [isPending, startTransition] = useTransition();
@@ -90,7 +120,7 @@ export function ConversationDealOfferDialog({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-[color:var(--px-overlay)]" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-[91] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6">
+        <Dialog.Content ref={contentRef} data-testid="deal-terms-dialog" style={{ "--deal-keyboard-inset": `${keyboard.inset}px` } as React.CSSProperties} className="fixed inset-x-0 bottom-[var(--deal-keyboard-inset)] z-[91] max-h-[min(92dvh,calc(100dvh-var(--deal-keyboard-inset)-8px))] overflow-y-auto overscroll-contain scroll-py-4 rounded-t-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:right-auto sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] sm:p-5">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[color:var(--px-border-strong)] sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
@@ -119,7 +149,7 @@ export function ConversationDealOfferDialog({
           </div>
 
           <form
-            className="mt-4 grid gap-3"
+            className="mt-3 grid gap-3"
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
               if (isPending || submissionLockRef.current) return;
@@ -216,6 +246,7 @@ export function ConversationDealOfferDialog({
                 name="description"
                 required
                 rows={4}
+                className="scroll-m-4 text-base"
                 placeholder="Describe the work and expected result…"
               />
             </Field>
@@ -247,10 +278,10 @@ export function ConversationDealOfferDialog({
                 {error}
               </p>
             ) : null}
-            <div className="sticky bottom-0 -mx-1 flex flex-col-reverse gap-2 border-t border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-1 py-3 sm:flex-row sm:justify-end">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-1 py-3 sm:flex-row sm:justify-end">
               <Dialog.Close asChild>
                 <button
-                  className="min-h-11 rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-black text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+                  className="min-h-11 rounded-xl border border-[color:var(--px-border)] px-3 text-sm font-black text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                   type="button"
                   disabled={isPending}
                 >
