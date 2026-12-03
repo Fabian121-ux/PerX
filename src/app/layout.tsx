@@ -12,6 +12,7 @@ import "./globals.css";
 
 export const viewport: Viewport = {
   initialScale: 1,
+  themeColor: "#111111",
   interactiveWidget: "resizes-content",
   viewportFit: "cover",
   width: "device-width",
