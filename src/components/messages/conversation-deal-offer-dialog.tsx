@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Handshake, Loader2, X } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import { useSoftwareKeyboard } from "@/components/layout/software-keyboard-provider";
 import { Field, Input, Textarea } from "@/components/ui/form";
@@ -120,7 +120,7 @@ export function ConversationDealOfferDialog({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-[color:var(--px-overlay)]" />
-        <Dialog.Content ref={contentRef} data-testid="deal-terms-dialog" style={{ "--deal-keyboard-inset": `${keyboard.inset}px` } as React.CSSProperties} className="fixed inset-x-0 bottom-[var(--deal-keyboard-inset)] z-[91] max-h-[min(92dvh,calc(100dvh-var(--deal-keyboard-inset)-8px))] overflow-y-auto overscroll-contain scroll-py-4 rounded-t-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:right-auto sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] sm:p-5">
+        <Dialog.Content ref={contentRef} data-testid="deal-terms-dialog" style={{ "--deal-keyboard-inset": `${keyboard.inset}px` } as CSSProperties} className="fixed inset-x-0 bottom-[var(--deal-keyboard-inset)] z-[91] max-h-[min(92dvh,calc(100dvh_-_var(--deal-keyboard-inset)_-_8px))] overflow-y-auto overscroll-contain scroll-py-4 rounded-t-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none sm:left-1/2 sm:right-auto sm:top-1/2 sm:bottom-auto sm:max-h-[90dvh] sm:w-[min(38rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] sm:p-5">
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[color:var(--px-border-strong)] sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
