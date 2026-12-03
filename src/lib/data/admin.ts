@@ -7,7 +7,7 @@ export async function getAdminMetrics() {
   return provider.admin.getAdminMetrics();
 }
 
-export async function getAdminUsersPage(params?: CursorPageParams) {
+export async function getAdminUsersPage(params?: CursorPageParams & { query?: string }) {
   const provider = await getPtahXDataProvider();
   return provider.admin.getAdminUsersPage(params);
 }

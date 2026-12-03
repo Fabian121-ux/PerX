@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { Card } from "@/components/ui/card";
+import { Button, ButtonLink } from "@/components/ui/button";
 
 import { AdminList, AdminSection } from "@/components/admin-section";
 import { CursorPagination } from "@/components/cursor-pagination";
@@ -9,31 +12,47 @@ import type { AdminUserSummary } from "@/lib/data/providers/interfaces";
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string }>;
+  searchParams: Promise<{ cursor?: string; q?: string }>;
 }) {
   await requireCapabilityOrNotFound("users:read");
   const params = await searchParams;
-  const page = await getAdminUsersPage({
-    cursor: params.cursor,
-    pageSize: 20,
+  const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
+  const page = await getAdminUsersPage({ cursor, pageSize: 20, query }).catch((error: unknown) => {
+    unstable_rethrow(error);
+    console.error("[ptahx:admin-users] directory unavailable");
+    return null;
   });
+  const basePath = query ? `/admin/users?q=${encodeURIComponent(query)}` : "/admin/users";
 
   return (
     <AdminSection
       description="Review current account availability, authorization roles, verification, and bounded persisted activity. Enforcement history and role administration are outside this view."
       title="Users"
     >
+      <Card>
+        <form action="/admin/users" className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1 text-sm font-semibold text-[color:var(--px-text)]">Find an account
+            <input name="q" type="search" maxLength={100} defaultValue={query} placeholder="Exact username, email or account ID" className="mt-2 block min-h-11 w-full rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-3 text-sm" />
+          </label>
+          <Button type="submit">Search</Button>
+          {query ? <ButtonLink href="/admin/users" variant="secondary">Clear</ButtonLink> : null}
+        </form>
+        <p className="mt-2 text-xs text-[color:var(--px-text-muted)]">Exact matches use existing unique account indexes. Open an account before taking administrative action.</p>
+      </Card>
+      {!page ? <Card><p role="status">User records are temporarily unavailable, or the page link is invalid.</p><ButtonLink href={basePath} variant="secondary">Try first page</ButtonLink></Card> : <>
       <AdminList
-        empty="No users"
+        empty={query ? "No matching account" : "No users"}
         items={page.items}
         render={(item) => <AdminRecord item={item} />}
       />
       <CursorPagination
-        basePath="/admin/users"
+        basePath={basePath}
         cursor={page.cursor}
         label="Admin users pagination"
         nextCursor={page.nextCursor}
       />
+      </>}
     </AdminSection>
   );
 }

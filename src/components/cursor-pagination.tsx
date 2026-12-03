@@ -25,7 +25,7 @@ export function CursorPagination({
       ) : null}
       {nextCursor ? (
         <ButtonLink
-          href={`${basePath}?cursor=${encodeURIComponent(nextCursor)}`}
+          href={`${basePath}${basePath.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(nextCursor)}`}
           variant="secondary"
         >
           Next

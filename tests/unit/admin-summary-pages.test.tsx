@@ -90,9 +90,14 @@ describe("admin operational summary pages", () => {
     // detail record, where the capability is re-checked and the change is
     // audited against a named user.
     expect(markup).toContain("/admin/users/user-1");
-    expect(markup).not.toContain("<form");
-    expect(markup).not.toContain("<button");
-    expect(markup).not.toContain("<input");
+    expect(markup).toContain('action="/admin/users"');
+    expect(markup).toContain('type="search"');
+    const record = markup.match(/<article[\s\S]*?<\/article>/)?.[0] ?? "";
+    expect(record).toContain("/admin/users/user-1");
+    expect(record).not.toContain("<form");
+    expect(record).not.toContain("<button");
+    expect(record).not.toContain("<input");
+    expect(markup).not.toContain('method="post"');
   });
 
   it("renders bounded Deal counts and settlement disclosure without transitions", async () => {

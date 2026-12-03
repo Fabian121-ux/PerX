@@ -1,3 +1,4 @@
+import { adminUserSearchScope } from "@/lib/data/admin-user-search";
 import { getPrisma } from "@/lib/db/prisma";
 import {
   buildPublicOpportunityWhere,
@@ -358,9 +359,10 @@ async function getConversationMessagesPage(
 }
 
 async function getAdminUsersPage(
-  params?: CursorPageParams,
+  params?: CursorPageParams & { query?: string },
 ): Promise<CursorPage<AdminUserSummary>> {
-  const scope = "admin:users";
+  const query = params?.query?.trim().slice(0, 100) ?? "";
+  const scope = adminUserSearchScope(query);
   const { cursor, pageSize, requestedCursor } = normalizeCursorPageParams(
     params,
     scope,
@@ -397,7 +399,7 @@ async function getAdminUsersPage(
       verificationStatus: true,
     },
     take: pageSize + 1,
-    where: withCursor<Prisma.UserWhereInput>({}, cursor, {
+    where: withCursor<Prisma.UserWhereInput>(query ? { OR: [{ id: query }, { email: query.toLowerCase() }, { username: query.replace(/^@/, "").toLowerCase() }] } : {}, cursor, {
       direction: "desc",
       field: "createdAt",
     }),
