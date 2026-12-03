@@ -1204,6 +1204,7 @@ export async function rejectProposalAction(formData: FormData) {
         userId: version.proposal.senderId,
       },
     });
+    await tx.conversation.update({ where: { id: version.proposal.conversationId! }, data: { updatedAt: new Date() } });
     await tx.auditLog.create({
       data: {
         action: "proposal.version_rejected",
@@ -1436,5 +1437,8 @@ export async function acceptProposalAction(formData: FormData) {
     { timeout: 30_000 },
   );
 
+  if (formData.get("returnToChat") === "true") {
+    redirect(`/app/messages/${version.proposal.conversationId}`);
+  }
   redirect(`/app/deals/${deal.id}`);
 }
