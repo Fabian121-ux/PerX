@@ -21,12 +21,12 @@ describe("fixed foreground/background pairs on mobile navy surfaces", () => {
     expect(messages).toContain('border-[color:var(--px-primary)] text-[color:var(--px-primary-ink)]');
     expect(messages).toContain('border-transparent text-[color:var(--px-text-muted)]');
     expect(messages).toContain('placeholder:text-[color:var(--px-text-muted)]');
-    expect(css).toContain("--px-primary-ink: #1d4ed8;");
-    expect(css).toContain("--px-primary-ink: #b8b0ff;");
-    expect(ratio("#1d4ed8", "#ffffff")).toBeGreaterThan(4.5);
-    expect(ratio("#b8b0ff", "#162235")).toBeGreaterThan(4.5);
-    expect(ratio("#526174", "#eef3fb")).toBeGreaterThan(4.5);
-    expect(ratio("#ced7e7", "#243650")).toBeGreaterThan(4.5);
+    expect(css).toContain("--px-primary-ink: #805b0e;");
+    expect(css).toContain("--px-primary-ink: #f0cf73;");
+    expect(ratio("#805b0e", "#ffffff")).toBeGreaterThan(4.5);
+    expect(ratio("#f0cf73", "#191919")).toBeGreaterThan(4.5);
+    expect(ratio("#595750", "#efede7")).toBeGreaterThan(4.5);
+    expect(ratio("#c7c4bc", "#292929")).toBeGreaterThan(4.5);
   });
 
   it("hides the floating button in chat, Deal and keyboard workflows", () => {

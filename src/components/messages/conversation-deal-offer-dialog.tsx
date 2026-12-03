@@ -124,7 +124,7 @@ export function ConversationDealOfferDialog({
           <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[color:var(--px-border-strong)] sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]">
                 <Handshake aria-hidden size={20} />
               </span>
               <div className="min-w-0">
@@ -289,7 +289,7 @@ export function ConversationDealOfferDialog({
                 </button>
               </Dialog.Close>
               <button
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[color:var(--px-primary)] px-5 text-sm font-black text-white hover:bg-[color:var(--px-primary-strong)] disabled:cursor-wait disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[color:var(--px-gold)] px-5 text-sm font-black text-[#171717] hover:bg-[color:var(--px-gold-bright)] disabled:cursor-wait disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
                 disabled={isPending}
                 type="submit"
               >

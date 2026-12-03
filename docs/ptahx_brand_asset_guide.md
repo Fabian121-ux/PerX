@@ -72,18 +72,15 @@ All React rendering should go through `src/components/brand-logo.tsx`.
 
 ## Colour Tokens
 
-The UI system follows the reference screenshots, not the previous black-and-gold theme.
+The primary identity is gold, white and black. Light and dark appearance share the same brand language.
 
-- Light page: `#f4f7fb`
-- Light surface: `#ffffff`
-- Sidebar/navy: `#061936`
-- Header: `#f8fafc`
-- Primary action: `#2563eb`
-- Secondary accent: `#5b46f2`
-- Dark page: `#0f1726`
-- Dark surface: `#162235`
-- Dark elevated: `#21314a`
-- Gold: limited to logo, verification/trust accents and occasional badges.
+- Gold action: `#d4af37` with black text; hover `#e9c65a`.
+- Deep gold: `#805b0e` for readable light-mode accents and legacy white-text buttons.
+- Black navigation: `#111111`.
+- Light page: `#faf9f6`; surface: `#ffffff`.
+- Dark page: `#101010`; surface: `#191919`; elevated: `#292929`.
+- Dark accent text: `#f0cf73`.
+- Green and red are reserved for semantic success and error states.
 
 Semantic variables live in `src/app/globals.css`.
 
@@ -91,8 +88,8 @@ Semantic variables live in `src/app/globals.css`.
 
 - Font: Geist Sans with Geist Mono for code-like data where needed.
 - Cards: 16px base radius, subtle borders, soft shadows, compact metadata.
-- Buttons: blue/purple primary system; light/dark secondary surfaces; visible focus rings.
-- Mobile: navy header, visible search, padded horizontal scrollers, safe bottom navigation.
+- Buttons: gold primary system; light/dark secondary surfaces; visible focus rings.
+- Mobile: black header, visible search, padded horizontal scrollers, safe bottom navigation.
 
 ## Prohibited Logo Changes
 
