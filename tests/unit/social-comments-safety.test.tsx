@@ -75,7 +75,7 @@ describe("social comment safety", () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete comment" }));
     expect(screen.getByText("Delete this comment? This cannot be undone.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
     expect(screen.queryByText("Delete this comment? This cannot be undone.")).toBeNull();
   });
 
