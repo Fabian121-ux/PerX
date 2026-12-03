@@ -505,6 +505,36 @@ suite("social core production authorization and PostgreSQL persistence", () => {
       ).toBe("error");
     },
   );
+  dbTest("admin content management restores hidden content and removes only with explicit confirmation", async (f) => {
+    const a = await f.user(), admin = await f.user(["ADMIN"]);
+    const p = await post(f, a.id);
+    const comment = await f.prisma.postComment.create({ data: { postId: p.id, authorId: a.id, body: "Comment for moderation" } });
+    const moderate = (targetType: string, targetId: string, decision: string, confirmRemove = "") =>
+      actions.moderateSocialAction(idle, form({ targetType, targetId, decision, reason: "Manual safety review", confirmRemove }));
+    await login(a.id);
+    expect((await moderate("post", p.id, "remove", "yes")).status).toBe("error");
+    expect((await moderate("post", p.id, "restore")).status).toBe("error");
+    await login(admin.id);
+    expect((await moderate("post", p.id, "remove")).status).toBe("error");
+    expect(await getSocialPost(p.id)).not.toBeNull();
+    expect((await moderate("comment", comment.id, "hide")).status).toBe("success");
+    expect((await getSocialPost(p.id))?.comments).toHaveLength(0);
+    expect((await moderate("comment", comment.id, "restore")).status).toBe("success");
+    expect((await getSocialPost(p.id))?.comments).toHaveLength(1);
+    expect((await moderate("comment", comment.id, "remove", "yes")).status).toBe("success");
+    expect((await getSocialPost(p.id))?.comments).toHaveLength(0);
+    expect((await moderate("comment", comment.id, "restore")).status).toBe("error");
+    expect((await moderate("post", p.id, "hide")).status).toBe("success");
+    expect(await getSocialPost(p.id)).toBeNull();
+    expect((await moderate("post", p.id, "restore")).status).toBe("success");
+    expect(await getSocialPost(p.id)).not.toBeNull();
+    expect((await moderate("post", p.id, "remove", "yes")).status).toBe("success");
+    expect(await getSocialPost(p.id)).toBeNull();
+    expect((await moderate("post", p.id, "restore")).status).toBe("error");
+    expect(await f.prisma.post.findUnique({ where: { id: p.id } })).toMatchObject({ deletedAt: expect.any(Date) });
+    expect(await f.prisma.moderationAction.count({ where: { entityId: p.id, action: "remove", reason: "Manual safety review" } })).toBe(1);
+    expect(await f.prisma.auditLog.count({ where: { entityId: p.id, action: "social.post.removed_by_admin" } })).toBe(1);
+  });
   dbTest(
     "session revocation and publishing restriction prevent mutations",
     async (f) => {
