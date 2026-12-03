@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { AdminSection } from "@/components/admin-section";
 import { SocialModerationForm } from "@/components/social/moderation-form";
-import { CursorPagination } from "@/components/cursor-pagination";
 import { requireCapabilityOrNotFound } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
 import {
@@ -18,18 +17,26 @@ type SocialModerationItem = {
   body: string;
   createdAt: Date;
   moderationStatus: string;
+  deletedAt: Date | null;
   author: { id: string; name: string; username: string };
 };
 
 export default async function SocialModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; cursor?: string }>;
+  searchParams: Promise<{ id?: string; cursor?: string; view?: string; kind?: string }>;
 }) {
   await requireCapabilityOrNotFound("admin:moderate");
   const params = await searchParams;
   const exactId = params.id?.trim().slice(0, 128);
-  const scope = "admin:social-moderation";
+  const view = ["all", "review", "published", "hidden", "removed"].includes(params.view ?? "") ? params.view! : "all";
+  const kind = params.kind === "post" || params.kind === "comment" ? params.kind : "all";
+  const scope = `admin:social:${view}:${kind}`;
+  const listHref = (nextCursor?: string | null) => {
+    const query = new URLSearchParams({ view, kind });
+    if (nextCursor) query.set("cursor", nextCursor);
+    return `/admin/social?${query.toString()}`;
+  };
   const { cursor, pageSize, requestedCursor } = normalizeCursorPageParams(
     { cursor: exactId ? undefined : params.cursor, pageSize: 20 },
     scope,
@@ -67,39 +74,24 @@ export default async function SocialModerationPage({
     };
   };
 
-  const statusFilter: Pick<Prisma.PostWhereInput, "moderationStatus"> =
-    exactId
-      ? {}
-      : { moderationStatus: { in: ["PENDING", "FLAGGED"] } };
-
-  // Keep the queue bounded and narrow. Do not fetch every column, reactions,
-  // comments, or arbitrary related data for a moderation summary.
-  const postWhere: Prisma.PostWhereInput = {
-    deletedAt: null,
-    ...statusFilter,
-    ...(exactId ? { id: exactId } : {}),
-    ...(afterCursor("post")
-      ? { AND: [afterCursor("post") as Prisma.PostWhereInput] }
-      : {}),
-  };
-  const commentStatusFilter: Pick<
-    Prisma.PostCommentWhereInput,
-    "moderationStatus"
-  > = exactId
-    ? {}
+  const statusFilter: Pick<Prisma.PostWhereInput, "moderationStatus"> = exactId || view === "all" || view === "removed" ? {}
+    : view === "published" ? { moderationStatus: "APPROVED" }
+    : view === "hidden" ? { moderationStatus: "REJECTED" }
     : { moderationStatus: { in: ["PENDING", "FLAGGED"] } };
-
-  const commentWhere: Prisma.PostCommentWhereInput = {
-    deletedAt: null,
-    ...commentStatusFilter,
+  const removalFilter = exactId ? {} : view === "removed" ? { deletedAt: { not: null } } : { deletedAt: null };
+  const postWhere: Prisma.PostWhereInput = {
+    ...removalFilter, ...statusFilter,
     ...(exactId ? { id: exactId } : {}),
-    ...(afterCursor("comment")
-      ? { AND: [afterCursor("comment") as Prisma.PostCommentWhereInput] }
-      : {}),
+    ...(afterCursor("post") ? { AND: [afterCursor("post") as Prisma.PostWhereInput] } : {}),
+  };
+  const commentWhere: Prisma.PostCommentWhereInput = {
+    ...removalFilter, ...statusFilter,
+    ...(exactId ? { id: exactId } : {}),
+    ...(afterCursor("comment") ? { AND: [afterCursor("comment") as Prisma.PostCommentWhereInput] } : {}),
   };
 
   const [posts, comments] = await Promise.all([
-    getPrisma().post.findMany({
+    kind === "comment" && !exactId ? Promise.resolve([]) : getPrisma().post.findMany({
       where: postWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
@@ -107,11 +99,12 @@ export default async function SocialModerationPage({
         body: true,
         createdAt: true,
         moderationStatus: true,
+        deletedAt: true,
         author: { select: { id: true, name: true, username: true } },
       },
       take: pageSize + 1,
     }),
-    getPrisma().postComment.findMany({
+    kind === "post" && !exactId ? Promise.resolve([]) : getPrisma().postComment.findMany({
       where: commentWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
@@ -119,6 +112,7 @@ export default async function SocialModerationPage({
         body: true,
         createdAt: true,
         moderationStatus: true,
+        deletedAt: true,
         author: { select: { id: true, name: true, username: true } },
       },
       take: pageSize + 1,
@@ -158,12 +152,14 @@ export default async function SocialModerationPage({
 
   return (
     <AdminSection
-      title="Social moderation"
-      description="Review pending and flagged posts and comments. Every moderation decision requires a reason and writes to the shared audit log."
+      title="Community content management"
+      description="Browse posts and comments, hide or restore content, and remove content when necessary. Every decision is recorded with a reason."
     >
       <form className="mb-4 flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">Visibility<select name="view" defaultValue={view} className="min-h-11 rounded-lg border border-white/20 bg-slate-900 px-3 text-white"><option value="all">All active content</option><option value="published">Published</option><option value="review">Needs review</option><option value="hidden">Hidden</option><option value="removed">Removed</option></select></label>
+        <label className="grid gap-1 text-sm">Content type<select name="kind" defaultValue={kind} className="min-h-11 rounded-lg border border-white/20 bg-slate-900 px-3 text-white"><option value="all">Posts and comments</option><option value="post">Posts</option><option value="comment">Comments</option></select></label>
         <label className="grid gap-1 text-sm">
-          Find content by ID
+          Content ID (optional)
           <input
             className="min-h-11 w-full min-w-0 rounded-lg border border-white/20 bg-slate-900 px-3 py-2 text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-auto"
             name="id"
@@ -175,7 +171,7 @@ export default async function SocialModerationPage({
           className="min-h-11 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-4 font-semibold text-white transition hover:bg-cyan-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           type="submit"
         >
-          Find content
+          Apply filters
         </button>
         {exactId ? (
           <Link
@@ -189,7 +185,7 @@ export default async function SocialModerationPage({
       <p className="mb-3 text-sm text-[color:var(--px-text-muted)]">
         {exactId
           ? "Showing the exact matching post or comment, if it exists."
-          : "Pending and flagged content only. Results are cursor-paginated to keep database reads and response sizes bounded."}
+          : "Showing the selected content and visibility filters. Results are paginated."}
       </p>
       {items.length ? (
         <div className="grid gap-4">
@@ -200,7 +196,7 @@ export default async function SocialModerationPage({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide">
-                  {item.targetType} · {item.moderationStatus}
+                  {item.targetType} · {item.deletedAt ? "REMOVED" : item.moderationStatus}
                 </p>
                 <time
                   className="text-xs text-[color:var(--px-text-muted)]"
@@ -224,10 +220,7 @@ export default async function SocialModerationPage({
               <p className="my-3 whitespace-pre-wrap break-words text-sm">
                 {item.body}
               </p>
-              <SocialModerationForm
-                targetId={item.targetId}
-                targetType={item.targetType}
-              />
+              {item.deletedAt ? <p className="text-xs text-[color:var(--px-text-muted)]">Removed from public view. Retained for audit.</p> : <SocialModerationForm targetId={item.targetId} targetType={item.targetType} moderationStatus={item.moderationStatus} />}
             </section>
           ))}
         </div>
@@ -235,17 +228,10 @@ export default async function SocialModerationPage({
         <div className="rounded-xl border p-6 text-sm text-[color:var(--px-text-muted)]">
           {exactId
             ? "No matching content was found."
-            : "The social moderation queue is clear."}
+            : "No content matches these filters."}
         </div>
       )}
-      {!exactId ? (
-        <CursorPagination
-          basePath="/admin/social"
-          cursor={page.cursor}
-          label="Social moderation pagination"
-          nextCursor={page.nextCursor}
-        />
-      ) : null}
+      {!exactId && (page.cursor || page.nextCursor) ? <nav aria-label="Social moderation pagination" className="mt-5 flex flex-wrap gap-3">{page.cursor ? <Link className="min-h-11 px-3 py-2 font-semibold" href={listHref()}>First page</Link> : null}{page.nextCursor ? <Link className="min-h-11 px-3 py-2 font-semibold" href={listHref(page.nextCursor)}>Next</Link> : null}</nav> : null}
     </AdminSection>
   );
 }
