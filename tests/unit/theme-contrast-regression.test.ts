@@ -57,6 +57,19 @@ describe("site-wide readable text and button colour pairs", () => {
     expect(themeToken("px-surface", "dark")).toBe("#191919");
   });
 
+  it("keeps image-overlay badges independent of theme and uses the correct public header logo", () => {
+    const badge = css.match(/\.ptahx-image-badge\s*\{([^}]+)\}/)?.[1] ?? "";
+    expect(badge).toContain("background-color: #ffffff;");
+    expect(badge).toContain("color: #141414;");
+    expect(ratio("#141414", "#ffffff")).toBeGreaterThanOrEqual(7);
+    const detail = readFileSync(join(process.cwd(), "src/app/(public)/opportunities/[slug]/page.tsx"), "utf8");
+    const header = readFileSync(join(process.cwd(), "src/components/layout/site-header.tsx"), "utf8");
+    expect(detail.match(/<Badge onImage/g)).toHaveLength(2);
+    expect(header).toContain('className="h-11 dark:hidden"');
+    expect(header).toContain('<BrandLogo dark className="hidden h-11 dark:block"');
+    expect(ratio("#141414", "#d4af37")).toBeGreaterThanOrEqual(7);
+  });
+
   it("preserves green success status surfaces instead of recolouring to gold", () => {
     const aliases = css.slice(css.indexOf("  .bg-blue-50,"), css.indexOf("  .ring-blue-100,"));
     expect(aliases).not.toContain(".bg-emerald-50");
