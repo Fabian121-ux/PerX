@@ -17,8 +17,8 @@ const tx = vi.hoisted(() => ({
   conversationParticipant: { updateMany: vi.fn() },
   notification: { create: vi.fn() },
   opportunity: { findFirst: vi.fn() },
-  proposal: { create: vi.fn(), findFirst: vi.fn() },
-  proposalVersion: { create: vi.fn() },
+  proposal: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
+  proposalVersion: { create: vi.fn(), updateMany: vi.fn() },
   session: { findFirst: vi.fn() },
 }));
 
@@ -404,6 +404,38 @@ describe("accepted proposal navigation retries", () => {
     await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow("redirect:/app?error=forbidden");
     expect(tx.conversation.findFirst).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("recovers a concurrent acceptance after losing the parent claim without writing a version", async () => {
+    prisma.proposalVersion.findFirst.mockResolvedValueOnce({
+      id: "version-1", proposalId: "proposal-1",
+      proposal: { deal: null, opportunity: { ownerId: "user-2" }, conversationId },
+    });
+    tx.proposal.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow(`redirect:/app/messages/${conversationId}`);
+    expect(tx.proposal.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.proposalVersion.updateMany).not.toHaveBeenCalled();
+    expect(prisma.deal.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        proposalVersionId: "version-1",
+        participants: { some: { userId: "user-2" } },
+        proposalVersion: { status: "ACCEPTED" },
+      }),
+    }));
+    expect(tx.conversationEvent.create).not.toHaveBeenCalled();
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("does not recover an unrelated agreement after losing a concurrent claim", async () => {
+    prisma.proposalVersion.findFirst.mockResolvedValueOnce({
+      id: "version-1", proposalId: "proposal-1",
+      proposal: { deal: null, opportunity: { ownerId: "user-2" }, conversationId },
+    });
+    tx.proposal.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.deal.findFirst.mockResolvedValueOnce(null);
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow("redirect:/app?error=forbidden");
+    expect(tx.proposalVersion.updateMany).not.toHaveBeenCalled();
+    expect(tx.conversation.findFirst).not.toHaveBeenCalled();
   });
 
   it("preserves account restrictions on retry", async () => {
