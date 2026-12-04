@@ -36,7 +36,8 @@ export default async function Home() {
       <header className="sticky top-0 z-30 border-b border-[color:var(--px-border)] bg-[color:var(--px-surface)]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[640px] items-center justify-between gap-2 px-3 sm:px-4">
           <Link href="/" aria-label="PtahX home">
-            <BrandLogo className="h-9" />
+            <BrandLogo className="h-9 dark:hidden" />
+            <BrandLogo dark className="hidden h-9 dark:block" />
           </Link>
           <nav
             aria-label="Account"
