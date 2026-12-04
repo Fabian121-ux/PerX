@@ -73,5 +73,6 @@ export async function GET(request: Request) {
     conversations: snapshot.conversations ?? [],
     messageMutations: mutationPage?.items ?? [],
     mutationCursor: mutationPage?.checkpoint ?? mutationCursor,
-  });
+    mutationHasMore: mutationPage?.hasMore ?? false,
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

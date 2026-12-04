@@ -15,6 +15,7 @@ const tx = vi.hoisted(() => ({
 const prisma = vi.hoisted(() => ({
   $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
   message: { findFirst: mocks.messageFindFirst },
+  conversationParticipant: { updateMany: vi.fn() },
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -32,6 +33,7 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 import {
   deleteMessageAction,
   removeConversationForMeAction,
+  setConversationTypingAction,
 } from "@/features/messages/actions";
 
 const conversationId = "cl01234567890123456789012";
@@ -43,6 +45,27 @@ describe("participant-scoped message lifecycle", () => {
     mocks.requireUser.mockResolvedValue({ id: "user-1", name: "Current User" });
     tx.conversationParticipant.updateMany.mockResolvedValue({ count: 1 });
     tx.message.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("uses the authorized conversation predicate for typing and denies unavailable threads", async () => {
+    prisma.conversationParticipant.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(setConversationTypingAction(conversationId, true)).resolves.toEqual({ error: "Conversation not found." });
+    expect(prisma.conversationParticipant.updateMany).toHaveBeenCalledWith({
+      data: { typingUntil: expect.any(Date) },
+      where: {
+        conversationId, removedAt: null, userId: "user-1",
+        conversation: {
+          status: "ACTIVE",
+          participants: {
+            some: { removedAt: null, userId: "user-1" },
+            none: { user: { OR: [
+              { blocksMade: { some: { blockedUserId: "user-1" } } },
+              { blocksReceived: { some: { blockerUserId: "user-1" } } },
+            ] } },
+          },
+        },
+      },
+    });
   });
 
   it("removes only the current participant's chat-list entry", async () => {

@@ -862,6 +862,10 @@ export function MessageWorkspace({
     // Latest server-issued change marker. Opaque to the client; no client clock
     // participates in change detection.
     let changeVersion: string | null = null;
+    // The mutation cursor intentionally trails recent writes. Even when the
+    // aggregate marker is stable, a later catch-up can reveal older edits.
+    let lastSuccessfulSyncAt: number | null = null;
+    let mutationBacklog = false;
     // Start of the current degraded episode. The server retries its own
     // Realtime subscription during an outage and emits a reconciliation on each
     // brief success; treating every one of those as full recovery reset the
@@ -897,6 +901,8 @@ export function MessageWorkspace({
       fallbackGeneration += 1;
       syncVersion += 1;
       changeVersion = null;
+      mutationBacklog = false;
+      lastSuccessfulSyncAt = Date.now();
       fallbackRunning = false;
       if (fallbackTimer === null) return;
       window.clearTimeout(fallbackTimer);
@@ -988,6 +994,8 @@ export function MessageWorkspace({
           replaceExpiredHistory(incoming);
           await reconcileConversationSnapshot(incoming);
           if (!active || requestVersion !== syncVersion) return false;
+          mutationBacklog = incoming.mutationHasMore;
+          lastSuccessfulSyncAt = Date.now();
           if (expiredCursor) {
             setLiveConnectionVersion((version) => version + 1);
           }
@@ -1064,7 +1072,13 @@ export function MessageWorkspace({
         // Only pay for a full snapshot when the cheap probe says something
         // actually changed.
         const generation = fallbackGeneration;
-        const probe = await probeChanged();
+        // Drain at most one bounded page per tick, without requiring a new
+        // message. Periodic reconciliation also catches mutations that have
+        // crossed the server safety window and keeps the cursor from expiring.
+        const catchUpDue = Boolean(activeId) && (mutationBacklog || (lastSuccessfulSyncAt !== null && Date.now() - lastSuccessfulSyncAt >= 60_000));
+        const probe = catchUpDue
+          ? { changed: true, version: null }
+          : await probeChanged();
         if (!active || generation !== fallbackGeneration) return;
         const reconciled = !probe.changed || await sync();
         if (!active || generation !== fallbackGeneration) return;
@@ -4551,6 +4565,7 @@ function parseConversationStreamEnvelope(value: unknown): {
   conversations: WorkspaceConversation[];
   messageMutations: WorkspaceMessageMutation[];
   mutationCursor: string | null;
+  mutationHasMore: boolean;
 } | null {
   const conversations = parseConversationEnvelope(value);
   if (!conversations || !value || typeof value !== "object") return null;
@@ -4558,6 +4573,7 @@ function parseConversationStreamEnvelope(value: unknown): {
     conversationList?: unknown;
     messageMutations?: unknown;
     mutationCursor?: unknown;
+    mutationHasMore?: unknown;
   };
   if (
     payload.messageMutations !== undefined &&
@@ -4625,6 +4641,7 @@ function parseConversationStreamEnvelope(value: unknown): {
     conversationList,
     conversations,
     messageMutations,
+    mutationHasMore: payload.mutationHasMore === true,
     mutationCursor:
       typeof payload.mutationCursor === "string"
         ? payload.mutationCursor
