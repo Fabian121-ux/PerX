@@ -864,7 +864,7 @@ export function MessageWorkspace({
     let changeVersion: string | null = null;
     // The mutation cursor intentionally trails recent writes. Even when the
     // aggregate marker is stable, a later catch-up can reveal older edits.
-    let lastSuccessfulSyncAt = 0;
+    let lastSuccessfulSyncAt: number | null = null;
     let mutationBacklog = false;
     // Start of the current degraded episode. The server retries its own
     // Realtime subscription during an outage and emits a reconciliation on each
@@ -1075,7 +1075,7 @@ export function MessageWorkspace({
         // Drain at most one bounded page per tick, without requiring a new
         // message. Periodic reconciliation also catches mutations that have
         // crossed the server safety window and keeps the cursor from expiring.
-        const catchUpDue = Boolean(activeId) && (mutationBacklog || Date.now() - lastSuccessfulSyncAt >= 60_000);
+        const catchUpDue = Boolean(activeId) && (mutationBacklog || (lastSuccessfulSyncAt !== null && Date.now() - lastSuccessfulSyncAt >= 60_000));
         const probe = catchUpDue
           ? { changed: true, version: null }
           : await probeChanged();
