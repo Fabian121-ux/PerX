@@ -49,7 +49,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/app/messages/conversation-1",
 }));
 
-import { MessageWorkspace } from "@/components/messages/message-workspace";
+import { MessageWorkspace, hasNewerPersistedEntry, type WorkspaceConversation } from "@/components/messages/message-workspace";
 import { FeedbackProvider } from "@/components/ui/feedback-provider";
 
 function render(ui: ReactElement) {
@@ -1361,6 +1361,16 @@ describe("message workspace exact targets", () => {
     expect(
       view.queryByRole("button", { name: "Load older conversations" }),
     ).toBeNull();
+  });
+
+  it("does not clear unread state for a newer persisted message or event", () => {
+    const message = { id: "message-a", createdAt: "2026-07-31T10:00:00.000Z", body: "Read", senderId: "user-2", senderName: "Other User" };
+    const conversation: Pick<WorkspaceConversation, "messages" | "events"> = { messages: [message] };
+    expect(hasNewerPersistedEntry(conversation, message.id, "message")).toBe(false);
+    expect(hasNewerPersistedEntry({ messages: [message, { ...message, id: "local-1", createdAt: "2026-07-31T10:01:00.000Z" }] }, message.id, "message")).toBe(false);
+    expect(hasNewerPersistedEntry({ messages: [message, { ...message, id: "message-b" }] }, message.id, "message")).toBe(true);
+    expect(hasNewerPersistedEntry({ ...conversation, events: [{ id: "event-new", type: "PROPOSAL_SUBMITTED", createdAt: "2026-07-31T10:01:00.000Z", snapshot: {} }] }, message.id, "message")).toBe(true);
+    expect(hasNewerPersistedEntry({ messages: [] }, message.id, "message")).toBe(true);
   });
 
   it("marks list conversations read only after explicit activation", async () => {
