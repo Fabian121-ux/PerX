@@ -278,6 +278,64 @@ describe("message workspace delivery", () => {
     }
   });
 
+  it("expires a received typing indicator without requiring another server event", async () => {
+    vi.useFakeTimers();
+    try {
+      const conversation = { id: "conversation-1", participantName: "Other User", messages: [otherUserMessage] };
+      const view = render(<MessageWorkspace conversations={[conversation]} currentUserId="user-1" />);
+      const typingUntil = new Date(Date.now() + 7_000).toISOString();
+      const envelope = { conversations: [{ ...conversation, participantIsTyping: true, participantTypingUntil: typingUntil }] };
+      await act(async () => { EventSourceMock.current?.emit("conversations", envelope); });
+      expect(view.getByText("typing…")).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(4_000); });
+      await act(async () => { EventSourceMock.current?.emit("conversations", envelope); });
+      expect(view.getByText("typing…")).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_001); });
+      expect(view.queryByText("typing…")).toBeNull();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts a stalled fallback sync and permits a subsequent retry", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      let firstSignal: AbortSignal | undefined;
+      const conversation = { id: "conversation-1", participantName: "Other User", messages: [otherUserMessage] };
+      vi.stubGlobal("fetch", vi.fn(async (input: string, options?: RequestInit) => {
+        const pathname = new URL(input, "https://ptahx.test").pathname;
+        if (pathname === "/api/messages/check") return { ok: true, json: async () => ({ changed: true, version: "after-timeout" }) };
+        if (pathname === "/api/messages/sync") {
+          calls += 1;
+          if (calls === 1) {
+            firstSignal = options?.signal ?? undefined;
+            return new Promise((_resolve, reject) => {
+              firstSignal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+            });
+          }
+          return { ok: true, json: async () => ({ conversations: [{ ...conversation, messages: [otherUserMessage, {
+            ...otherUserMessage, id: "recovered-after-timeout", body: "Recovered after timeout", createdAt: "2026-07-31T10:01:00.000Z",
+          }] }] }) };
+        }
+        return { ok: true, json: async () => ({ conversations: [] }) };
+      }));
+      const view = render(<MessageWorkspace conversations={[conversation]} currentUserId="user-1" />);
+      await act(async () => { EventSourceMock.current?.emit("stream-error", {}); });
+      expect(calls).toBe(1);
+      expect(firstSignal?.aborted).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(12_001); });
+      expect(firstSignal?.aborted).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(calls).toBeGreaterThan(1);
+      expect(view.getByText("Recovered after timeout")).toBeTruthy();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
   describe("older history reachability", () => {
     it("keeps a server cursor delivered by a full-history snapshot", async () => {
       const view = render(
