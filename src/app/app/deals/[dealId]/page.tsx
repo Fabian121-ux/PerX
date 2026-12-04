@@ -90,30 +90,30 @@ export default async function DealWorkspacePage({
       <Link href="/app/deals" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[color:var(--px-primary-ink)] hover:underline">
         <ArrowLeft aria-hidden size={17} /> All agreements
       </Link>
-      <div className="rounded-[26px] border border-[#294e86] bg-[linear-gradient(125deg,#071b3d,#143e80)] p-5 text-white shadow-[0_15px_34px_rgba(4,25,60,0.18)] sm:p-6">
-        <p className="text-[11px] font-black uppercase tracking-[0.17em] text-white/85">PtahX · Deal room</p>
+      <div className="rounded-[26px] border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] p-5 text-[color:var(--px-text)] shadow-sm sm:p-6">
+        <p className="text-[11px] font-black uppercase tracking-[0.17em] text-[color:var(--px-text-muted)]">PtahX · Deal room</p>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-2xl font-black text-white sm:text-3xl">{amount}</h2>
-            <p className="mt-1 text-xs font-semibold text-white/80">Agreed value — not money held by PtahX</p>
+            <h2 className="text-2xl font-black text-[color:var(--px-text)] sm:text-3xl">{amount}</h2>
+            <p className="mt-1 text-xs font-semibold text-[color:var(--px-text-muted)]">Agreed value — not money held by PtahX</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/35 bg-white/15 px-3 py-1.5 text-xs font-black text-white">
-              {formatDealStage(deal.status)}
+            <span className="rounded-full border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] px-3 py-1.5 text-xs font-black text-[color:var(--px-text)]">
+              {deal.status === "RELEASED" ? "Simulated release recorded" : formatDealStage(deal.status)}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/40 bg-amber-200/20 px-3 py-1.5 text-xs font-black text-amber-100">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--px-border-strong)] bg-[color:var(--px-primary-soft)] px-3 py-1.5 text-xs font-black text-[color:var(--px-primary-ink)]">
               <LockKeyhole aria-hidden size={13} />
               {acceptedTerms?.versionNumber ? `Terms v${acceptedTerms.versionNumber} locked` : "Accepted terms recorded"}
             </span>
           </div>
         </div>
-        <p className="mt-4 break-all text-[11px] font-semibold text-white/80">
+        <p className="mt-4 break-all text-[11px] font-semibold text-[color:var(--px-text-muted)]">
           Deal reference: {deal.id}
         </p>
-        <div className="mt-5 grid grid-cols-3 gap-3 border-t border-white/20 pt-4">
-          <div><p className="text-2xl font-black text-white">{progress.completed}/{progress.total}</p><p className="mt-1 text-[11px] text-white/85">Milestones done</p></div>
-          <div><p className="text-2xl font-black text-white">{progress.awaitingReview}</p><p className="mt-1 text-[11px] text-white/85">Awaiting review</p></div>
-          <div><p className="text-2xl font-black text-white">{participants.length}</p><p className="mt-1 text-[11px] text-white/85">Participants</p></div>
+        <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[color:var(--px-border)] pt-4">
+          <div><p className="text-2xl font-black text-[color:var(--px-text)]">{progress.completed}/{progress.total}</p><p className="mt-1 text-[11px] text-[color:var(--px-text-muted)]">Milestones done</p></div>
+          <div><p className="text-2xl font-black text-[color:var(--px-text)]">{progress.awaitingReview}</p><p className="mt-1 text-[11px] text-[color:var(--px-text-muted)]">Awaiting review</p></div>
+          <div><p className="text-2xl font-black text-[color:var(--px-text)]">{participants.length}</p><p className="mt-1 text-[11px] text-[color:var(--px-text-muted)]">Participants</p></div>
         </div>
       </div>
 
@@ -130,14 +130,21 @@ export default async function DealWorkspacePage({
         <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/deliveries`}><PackageCheck aria-hidden size={17} /> Deliveries</Link>
         <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/escrow`}><LockKeyhole aria-hidden size={17} /> Agreement state</Link>
         {discussionHref ? (
-          <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#1656cc] px-3 text-sm font-black text-white hover:bg-[#0b459d]" href={discussionHref}><MessageSquareText aria-hidden size={17} /> Discussion</Link>
+          <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[color:var(--px-primary)] px-3 text-sm font-black text-white hover:bg-[color:var(--px-primary-strong)]" href={discussionHref}><MessageSquareText aria-hidden size={17} /> Discussion</Link>
         ) : (
           <span className="flex min-h-12 items-center justify-center rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] px-3 text-center text-xs font-semibold text-[color:var(--px-text-muted)]">No linked discussion</span>
         )}
       </nav>
 
+      {completed ? (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-4 text-[color:var(--px-text)]">
+          <CheckCircle2 aria-hidden className="mt-0.5 shrink-0 text-[color:var(--px-primary-ink)]" size={21} />
+          <div><h2 className="text-sm font-black">Work approval recorded</h2><p className="mt-1 text-xs leading-5 text-[color:var(--px-text-muted)]">The agreement is recorded as approved. This does not confirm any payment or transfer of funds.</p></div>
+        </div>
+      ) : null}
+
       {nextAction ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#5b8bd3]/50 bg-[#ecf3ff] p-4 text-[#112c5a] dark:border-[#5b8bd3]/50 dark:bg-[#1a3154] dark:text-white">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-primary-soft)] p-4 text-[color:var(--px-text)]">
           <div className="flex min-w-0 items-start gap-3">
             {nextAction === "review" ? <CheckCircle2 aria-hidden className="mt-0.5 shrink-0" size={21} /> : <Truck aria-hidden className="mt-0.5 shrink-0" size={21} />}
             <div>
@@ -219,7 +226,7 @@ export default async function DealWorkspacePage({
               Discuss the work in the linked conversation. Formal decisions stay in the locked agreement history—not in editable chat messages.
             </p>
             {discussionHref ? (
-              <Link href={discussionHref} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1558d4] px-4 text-sm font-black text-white hover:bg-[#0c469d]">
+              <Link href={discussionHref} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white hover:bg-[color:var(--px-primary-strong)]">
                 <MessageSquareText aria-hidden size={18} /> Open conversation <ArrowRight aria-hidden size={17} />
               </Link>
             ) : (

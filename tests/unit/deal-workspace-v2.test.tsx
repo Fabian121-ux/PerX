@@ -107,6 +107,18 @@ describe("participant-authorized Deal room", () => {
     expect(second.queryByRole("button", { name: "Submit review" })).not.toBeInTheDocument();
   });
 
+  it("distinguishes recorded approval and simulated release from real payment", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
+    const completed = { ...deal, status: "RELEASED", milestones: deal.milestones.map((item) => ({ ...item, status: "RELEASED" })) };
+    mocks.getDealForUser.mockResolvedValue(completed);
+    const view = render(await page());
+    expect(view.getByRole("heading", { name: "Work approval recorded" })).toBeInTheDocument();
+    expect(view.getByText("Simulated release recorded")).toBeInTheDocument();
+    expect(view.getByText(/does not confirm any payment or transfer of funds/i)).toBeInTheDocument();
+    expect(view.queryByRole("link", { name: "Review delivery" })).not.toBeInTheDocument();
+    expect(view.getByRole("link", { name: "Discussion" })).toHaveClass("bg-[color:var(--px-primary)]");
+  });
+
   it("shows the actual submitted work before the client can approve it", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
     mocks.getDealForUser.mockResolvedValue({
