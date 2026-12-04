@@ -28,7 +28,8 @@ import { buildConversationAccessWhere } from "@/lib/messages/access";
  *   - newest `Message.createdAt`          (insert)
  *   - newest `Message.editedAt`           (edit)
  *   - newest `Message.deletedAt`          (soft delete / tombstone)
- *   - newest participant `lastReadAt`     (read-state movement)
+ *   - scoped participant read and typing markers (independent movement)
+ *   - newest participant `lastReadAt` for list-only probes
  *
  * Every component is server-derived. The client only ever receives an opaque
  * digest, so no client clock and no client-supplied identity participates in
@@ -71,9 +72,9 @@ function toMillis(value: Date | null | undefined) {
  * Computes the current change marker for a viewer, optionally scoped to one
  * conversation.
  *
- * Deliberately aggregate-only: no message bodies, no profile graph, no trust
- * data, no proposals. Aggregates are cheap and, critically, constant in size -
- * the response does not grow with conversation or message count.
+ * No message bodies, profile graph, trust data or proposals. A scoped probe
+ * reads only participant markers and aggregate message metadata; the response
+ * remains a fixed-size opaque digest.
  */
 export async function getMessageChangeMarker({
   conversationId,
@@ -100,9 +101,10 @@ export async function getMessageChangeMarker({
         _max: { createdAt: true, deletedAt: true, editedAt: true },
         where: { conversationId },
       }),
-      prisma.conversationParticipant.aggregate({
-        _max: { lastReadAt: true },
-        where: { conversationId },
+      prisma.conversationParticipant.findMany({
+        select: { userId: true, lastReadAt: true, typingUntil: true },
+        orderBy: { userId: "asc" },
+        where: { conversationId, removedAt: null },
       }),
     ]);
 
@@ -115,7 +117,9 @@ export async function getMessageChangeMarker({
         toMillis(messageState._max.createdAt),
         toMillis(messageState._max.editedAt),
         toMillis(messageState._max.deletedAt),
-        toMillis(readState._max.lastReadAt),
+        // Independent participant markers prevent the viewer's newer read
+        // timestamp from masking a peer's read or typing change.
+        ...readState.flatMap((participant) => [participant.userId, toMillis(participant.lastReadAt), toMillis(participant.typingUntil)]),
       ]),
     };
   }

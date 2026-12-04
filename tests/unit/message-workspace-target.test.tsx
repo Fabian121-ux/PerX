@@ -1683,6 +1683,7 @@ describe("message workspace exact targets", () => {
     expect(view.getByText("No conversations yet")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith("/api/messages/sync", {
       cache: "no-store",
+      signal: expect.any(AbortSignal),
     });
   });
 

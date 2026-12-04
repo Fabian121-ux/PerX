@@ -150,6 +150,7 @@ export type WorkspaceConversation = {
   participantName: string;
   participantPresence?: "hidden" | "online" | "recent" | "offline";
   participantIsTyping?: boolean;
+  participantTypingUntil?: string | null;
   participantProfile?: {
     biography: string;
     headline: string;
@@ -460,7 +461,7 @@ export function MessageWorkspace({
 
   useEffect(() => {
     const updateVisibility = () =>
-      setDocumentVisible(document.visibilityState === "visible");
+      setDocumentVisible(document.visibilityState === "visible" && navigator.onLine !== false);
     const resume = () => {
       updateVisibility();
       if (document.visibilityState === "visible") {
@@ -472,10 +473,13 @@ export function MessageWorkspace({
     };
     updateVisibility();
     document.addEventListener("visibilitychange", updateVisibility);
+    const offline = () => { updateVisibility(); setLiveState("reconnecting"); };
+    window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
     window.addEventListener("pageshow", restorePage);
     return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("offline", offline);
       window.removeEventListener("online", resume);
       window.removeEventListener("pageshow", restorePage);
     };
@@ -876,6 +880,24 @@ export function MessageWorkspace({
     let syncInFlight = false;
     let syncVersion = 0;
     let freshHistoryId: string | null = null;
+    const transportRequests = new Set<AbortController>();
+    const abortTransportRequests = () => {
+      for (const controller of transportRequests) controller.abort();
+      transportRequests.clear();
+    };
+    // Bound both the request and its response body, and cancel obsolete work.
+    const fetchTransportJson = async (url: string) => {
+      const controller = new AbortController();
+      transportRequests.add(controller);
+      const timeout = window.setTimeout(() => controller.abort(), 12_000);
+      try {
+        const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+        return { ok: response.ok, status: response.status, payload: response.ok ? await response.json() : null };
+      } finally {
+        window.clearTimeout(timeout);
+        transportRequests.delete(controller);
+      }
+    };
     /**
      * Stops degraded polling.
      *
@@ -898,6 +920,7 @@ export function MessageWorkspace({
           degradedSince = null;
         }
       }
+      abortTransportRequests();
       fallbackGeneration += 1;
       syncVersion += 1;
       changeVersion = null;
@@ -923,11 +946,9 @@ export function MessageWorkspace({
       setSyncedConversations([]);
       setLiveState("fallback");
       try {
-        const response = await fetch("/api/messages/sync", {
-          cache: "no-store",
-        });
+        const response = await fetchTransportJson("/api/messages/sync");
         if (!response.ok) return;
-        const incoming = parseConversationStreamEnvelope(await response.json());
+        const incoming = parseConversationStreamEnvelope(response.payload);
         if (!active || !incoming) return;
         const authorizedConversations = sortWorkspaceConversations(
           applyWorkspaceMessageMutations(
@@ -966,10 +987,7 @@ export function MessageWorkspace({
           const mutationCursor = mutationCursorsRef.current[activeId];
           if (mutationCursor) params.set("mutationCursor", mutationCursor);
         }
-        let response = await fetch(
-          `/api/messages/sync${params.size ? `?${params}` : ""}`,
-          { cache: "no-store" },
-        );
+        let response = await fetchTransportJson(`/api/messages/sync${params.size ? `?${params}` : ""}`);
         if (!active || requestVersion !== syncVersion) return false;
         if (response.status === 400 && activeId && params.has("mutationCursor")) {
           // A stale cursor is not loss of access. Get a fresh authorized
@@ -978,7 +996,7 @@ export function MessageWorkspace({
           freshHistoryId = activeId;
           expiredCursor = true;
           params.delete("mutationCursor");
-          response = await fetch(`/api/messages/sync?${params}`, { cache: "no-store" });
+          response = await fetchTransportJson(`/api/messages/sync?${params}`);
           if (!active || requestVersion !== syncVersion) return false;
         }
         if ([401, 403, 404].includes(response.status)) {
@@ -986,7 +1004,7 @@ export function MessageWorkspace({
           return false;
         }
         if (!response.ok) return false;
-        const incoming = parseConversationStreamEnvelope(await response.json());
+        const incoming = parseConversationStreamEnvelope(response.payload);
         if (active && requestVersion === syncVersion && incoming) {
           if (activeId && incoming.mutationCursor) {
             mutationCursorsRef.current[activeId] = incoming.mutationCursor;
@@ -1030,12 +1048,9 @@ export function MessageWorkspace({
       if (activeId) params.set("conversationId", activeId);
       if (changeVersion) params.set("since", changeVersion);
       try {
-        const response = await fetch(
-          `/api/messages/check${params.size ? `?${params}` : ""}`,
-          { cache: "no-store" },
-        );
+        const response = await fetchTransportJson(`/api/messages/check${params.size ? `?${params}` : ""}`);
         if (!response.ok) return { changed: true, version: null };
-        const payload: unknown = await response.json();
+        const payload: unknown = response.payload;
         if (
           typeof payload !== "object" ||
           payload === null ||
@@ -2686,12 +2701,15 @@ export function MessageWorkspace({
                     </p>
                   )}
                   <span className="block truncate text-xs text-[color:var(--px-text-muted)]">
-                    {activeConversation.participantIsTyping
-                      ? "typing…"
-                      : presenceLabel(activeConversation.participantPresence) ??
-                      activeConversation.participantRole ??
-                      activeConversation.opportunityTitle ??
-                      "PtahX conversation"}
+                    <TypingPresence
+                      key={`${activeConversation.id}:${activeConversation.participantIsTyping}:${activeConversation.participantTypingUntil ?? ""}`}
+                      typing={activeConversation.participantIsTyping === true}
+                      until={activeConversation.participantTypingUntil}
+                      fallback={presenceLabel(activeConversation.participantPresence) ??
+                        activeConversation.participantRole ??
+                        activeConversation.opportunityTitle ??
+                        "PtahX conversation"}
+                    />
                   </span>
                 </div>
               </div>
@@ -4816,6 +4834,18 @@ function messageExcerpt(message: ReplyPreview | WorkspaceMessage) {
   const normalized = message.body.replace(/\s+/g, " ").trim();
   if (!normalized) return "Original message unavailable";
   return normalized.length > 96 ? `${normalized.slice(0, 96)}...` : normalized;
+}
+
+function TypingPresence({ typing, until, fallback }: { typing: boolean; until?: string | null; fallback: string }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!typing) return;
+    const remaining = until ? Date.parse(until) - Date.now() : 7_000;
+    const duration = Number.isFinite(remaining) ? Math.max(0, Math.min(7_000, remaining)) : 7_000;
+    const timer = window.setTimeout(() => setExpired(true), duration);
+    return () => window.clearTimeout(timer);
+  }, [typing, until]);
+  return typing && !expired ? "typing…" : fallback;
 }
 
 function presenceLabel(presence?: "hidden" | "online" | "recent" | "offline") {
