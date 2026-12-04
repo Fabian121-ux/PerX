@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AppSection } from "@/components/app-section";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,8 @@ import { formatMoney } from "@/lib/money";
 export default async function MilestonesPage({ params }: { params: Promise<{ dealId: string }> }) {
   const { dealId } = await params;
   const user = await getCurrentUser();
-  const deal = await getDealForUser(dealId, user!.id);
+  if (!user) redirect("/sign-in");
+  const deal = await getDealForUser(dealId, user.id);
   if (!deal) notFound();
 
   return (
