@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Trash2, UploadCloud } from "lucide-react";
 
+import { prepareBrowserPhoto } from "@/lib/uploads/prepare-browser-photo";
 import { Button } from "@/components/ui/button";
 
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -41,7 +42,10 @@ export function ProfileImageUploader({
 
   const activeImage = previewUrl || imageUrl;
 
-  function upload(file: File) {
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  async function upload(file: File) {
+    if (busy) return;
     setError("");
 
     if (!storageEnabled) {
@@ -65,7 +69,7 @@ export function ProfileImageUploader({
     setProgress(0);
 
     const body = new FormData();
-    body.set("image", file);
+    body.set("image", await prepareBrowserPhoto(file, 768));
 
     const request = new XMLHttpRequest();
     request.open("POST", "/api/profile/image");
@@ -76,7 +80,6 @@ export function ProfileImageUploader({
     };
     request.onload = () => {
       setBusy(false);
-      URL.revokeObjectURL(localPreview);
       try {
         const response = JSON.parse(request.responseText) as {
           error?: string;
@@ -101,22 +104,33 @@ export function ProfileImageUploader({
       URL.revokeObjectURL(localPreview);
       setError("Profile image upload failed.");
     };
-    request.send(body);
+    request.timeout = 60_000;
+    request.ontimeout = request.onerror;
+    request.onabort = request.onerror;
+    try { request.send(body); } catch {
+      setBusy(false);
+      setPreviewUrl("");
+      setError("Profile image upload failed. Try again.");
+    }
+    if (inputRef.current) inputRef.current.value = "";
   }
 
   async function removeImage() {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/profile/image", { method: "DELETE" });
-    setBusy(false);
-    if (response.ok) {
+    try {
+      const response = await fetch("/api/profile/image", { method: "DELETE" });
+      if (response.ok) {
       setImageUrl("");
       setPreviewUrl("");
       setProgress(0);
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    setError("Could not remove the profile image.");
+      setError("Could not remove the profile image.");
+    } catch {
+      setError("Could not remove the profile image. Check your connection and retry.");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -130,8 +144,7 @@ export function ProfileImageUploader({
               alt={`${name} profile preview`}
               className="h-full w-full object-cover"
               onError={() => {
-                setImageUrl("");
-                setPreviewUrl("");
+                if (previewUrl) setPreviewUrl("");
               }}
               src={activeImage}
             />
@@ -154,7 +167,7 @@ export function ProfileImageUploader({
               id="profile-image-file"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
-                if (file) upload(file);
+                if (file) void upload(file);
               }}
               ref={inputRef}
               type="file"
