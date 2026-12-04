@@ -129,7 +129,7 @@ export function ChatDealRoom({
 
           {conversation.dealOffer ? (
             <button
-              className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[color:var(--px-primary)] p-4 text-left text-sm font-black text-white transition hover:bg-[color:var(--px-primary-hover)]"
+              className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[color:var(--px-primary)] p-4 text-left text-sm font-black text-white transition hover:bg-[color:var(--px-primary-strong)]"
               onClick={onCreateTerms}
               type="button"
             >
@@ -179,7 +179,7 @@ export function ChatDealRoom({
               <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {onRequestListing ? (
                   <button
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white hover:bg-[color:var(--px-primary-hover)]"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white hover:bg-[color:var(--px-primary-strong)]"
                     type="button"
                     onClick={onRequestListing}
                   >
