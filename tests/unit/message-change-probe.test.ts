@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const aggregateMessage = vi.fn();
 const aggregateParticipant = vi.fn();
+const findManyParticipants = vi.fn();
 const findFirstConversation = vi.fn();
 const findManyConversation = vi.fn();
 
@@ -11,7 +12,7 @@ vi.mock("@/lib/db/prisma", () => ({
       findFirst: findFirstConversation,
       findMany: findManyConversation,
     },
-    conversationParticipant: { aggregate: aggregateParticipant },
+    conversationParticipant: { aggregate: aggregateParticipant, findMany: findManyParticipants },
     message: { aggregate: aggregateMessage },
   }),
 }));
@@ -40,6 +41,7 @@ function setConversationState({
     _max: { createdAt, deletedAt, editedAt },
   });
   aggregateParticipant.mockResolvedValue({ _max: { lastReadAt } });
+  findManyParticipants.mockResolvedValue([{ userId: "user-1", lastReadAt, typingUntil: null }]);
 }
 
 beforeEach(() => {
@@ -127,6 +129,36 @@ describe("message change probe", () => {
     expect(after.version).not.toBe(before.version);
   });
 
+  it("detects a peer read even if the viewer already has a newer read timestamp", async () => {
+    setConversationState({});
+    const viewerRead = new Date("2026-01-01T00:12:00Z");
+    const participants = [
+      { userId: "user-1", lastReadAt: viewerRead, typingUntil: null },
+      { userId: "user-2", lastReadAt: null, typingUntil: null },
+    ];
+    findManyParticipants.mockResolvedValue(participants);
+    const before = await getMessageChangeMarker({ conversationId: "conv-1", userId: "user-1" });
+    findManyParticipants.mockResolvedValue([participants[0], { ...participants[1], lastReadAt: new Date("2026-01-01T00:11:00Z") }]);
+    const after = await getMessageChangeMarker({ conversationId: "conv-1", userId: "user-1" });
+    expect(after.version).not.toBe(before.version);
+    expect(findManyParticipants).toHaveBeenCalledWith({
+      select: { userId: true, lastReadAt: true, typingUntil: true },
+      orderBy: { userId: "asc" },
+      where: { conversationId: "conv-1", removedAt: null },
+    });
+  });
+
+  it("detects peer typing starts and stops without requiring a new message", async () => {
+    setConversationState({});
+    const args = { conversationId: "conv-1", userId: "user-1" };
+    const before = await getMessageChangeMarker(args);
+    findManyParticipants.mockResolvedValue([{ userId: "user-1", lastReadAt: null, typingUntil: new Date("2026-01-01T00:12:00Z") }]);
+    const typing = await getMessageChangeMarker(args);
+    expect(typing.version).not.toBe(before.version);
+    setConversationState({});
+    expect((await getMessageChangeMarker(args)).version).toBe(before.version);
+  });
+
   it("reports unauthorized without disclosing existence", async () => {
     findFirstConversation.mockResolvedValue(null);
     const result = await probeMessageChanges({
@@ -139,6 +171,7 @@ describe("message change probe", () => {
     expect(result.changed).toBe(false);
     // No aggregate should run for a conversation the viewer cannot see.
     expect(aggregateMessage).not.toHaveBeenCalled();
+    expect(findManyParticipants).not.toHaveBeenCalled();
   });
 
   it("treats a missing since value as changed", async () => {
@@ -176,8 +209,9 @@ describe("message change probe", () => {
       findFirstConversation.mock.calls.length +
       findManyConversation.mock.calls.length +
       aggregateMessage.mock.calls.length +
-      aggregateParticipant.mock.calls.length;
-    // Authorization + message aggregate + participant aggregate.
+      aggregateParticipant.mock.calls.length +
+      findManyParticipants.mock.calls.length;
+    // Authorization + message aggregate + participant marker query.
     expect(queries).toBeLessThanOrEqual(3);
   });
 
@@ -191,6 +225,7 @@ describe("message change probe", () => {
       ...findFirstConversation.mock.calls,
       ...aggregateMessage.mock.calls,
       ...aggregateParticipant.mock.calls,
+      ...findManyParticipants.mock.calls,
     ]);
     expect(serialized).not.toContain("body");
     expect(serialized).not.toContain("sender");
