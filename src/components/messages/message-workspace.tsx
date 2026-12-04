@@ -895,6 +895,8 @@ export function MessageWorkspace({
         }
       }
       fallbackGeneration += 1;
+      syncVersion += 1;
+      changeVersion = null;
       fallbackRunning = false;
       if (fallbackTimer === null) return;
       window.clearTimeout(fallbackTimer);
@@ -946,8 +948,8 @@ export function MessageWorkspace({
       setSyncedConversations((current) => current.map((item) => item.id === id ? fresh : item));
       setReplyTarget(null);
     };
-    const sync = async () => {
-      if (syncInFlight) return;
+    const sync = async (): Promise<boolean> => {
+      if (syncInFlight) return false;
       syncInFlight = true;
       const requestVersion = ++syncVersion;
       let expiredCursor = false;
@@ -962,7 +964,7 @@ export function MessageWorkspace({
           `/api/messages/sync${params.size ? `?${params}` : ""}`,
           { cache: "no-store" },
         );
-        if (!active || requestVersion !== syncVersion) return;
+        if (!active || requestVersion !== syncVersion) return false;
         if (response.status === 400 && activeId && params.has("mutationCursor")) {
           // A stale cursor is not loss of access. Get a fresh authorized
           // snapshot and discard potentially stale older message history.
@@ -971,13 +973,13 @@ export function MessageWorkspace({
           expiredCursor = true;
           params.delete("mutationCursor");
           response = await fetch(`/api/messages/sync?${params}`, { cache: "no-store" });
-          if (!active || requestVersion !== syncVersion) return;
+          if (!active || requestVersion !== syncVersion) return false;
         }
         if ([401, 403, 404].includes(response.status)) {
           void recoverAuthorizedList();
-          return;
+          return false;
         }
-        if (!response.ok) return;
+        if (!response.ok) return false;
         const incoming = parseConversationStreamEnvelope(await response.json());
         if (active && requestVersion === syncVersion && incoming) {
           if (activeId && incoming.mutationCursor) {
@@ -985,12 +987,16 @@ export function MessageWorkspace({
           }
           replaceExpiredHistory(incoming);
           await reconcileConversationSnapshot(incoming);
-          if (expiredCursor && active && requestVersion === syncVersion) {
+          if (!active || requestVersion !== syncVersion) return false;
+          if (expiredCursor) {
             setLiveConnectionVersion((version) => version + 1);
           }
+          return true;
         }
+        return false;
       } catch {
-        // Polling is the fallback freshness path; persisted messages remain available after refresh.
+        // Keep the marker unacknowledged so the next fallback tick retries.
+        return false;
       } finally {
         syncInFlight = false;
       }
@@ -1011,7 +1017,7 @@ export function MessageWorkspace({
      * Access loss (401/403/404) is delegated to the full sync path, which owns
      * the authorized-list recovery behaviour.
      */
-    const probeChanged = async () => {
+    const probeChanged = async (): Promise<{ changed: boolean; version: string | null }> => {
       const params = new URLSearchParams();
       if (activeId) params.set("conversationId", activeId);
       if (changeVersion) params.set("since", changeVersion);
@@ -1020,21 +1026,20 @@ export function MessageWorkspace({
           `/api/messages/check${params.size ? `?${params}` : ""}`,
           { cache: "no-store" },
         );
-        if (!response.ok) return true;
+        if (!response.ok) return { changed: true, version: null };
         const payload: unknown = await response.json();
         if (
           typeof payload !== "object" ||
           payload === null ||
           typeof (payload as { changed?: unknown }).changed !== "boolean"
         ) {
-          return true;
+          return { changed: true, version: null };
         }
         const next = (payload as { version?: unknown }).version;
         const changed = (payload as { changed: boolean }).changed;
-        if (typeof next === "string" && next) changeVersion = next;
-        return changed;
+        return { changed, version: typeof next === "string" && next ? next : null };
       } catch {
-        return true;
+        return { changed: true, version: null };
       }
     };
 
@@ -1059,10 +1064,13 @@ export function MessageWorkspace({
         // Only pay for a full snapshot when the cheap probe says something
         // actually changed.
         const generation = fallbackGeneration;
-        const changed = await probeChanged();
+        const probe = await probeChanged();
         if (!active || generation !== fallbackGeneration) return;
-        if (changed) await sync();
+        const reconciled = !probe.changed || await sync();
         if (!active || generation !== fallbackGeneration) return;
+        // A probe only observes the server version. Acknowledge it after the
+        // corresponding snapshot was successfully applied, not on observation.
+        if (reconciled && probe.version) changeVersion = probe.version;
         scheduleFallback();
       }, delay);
     };
