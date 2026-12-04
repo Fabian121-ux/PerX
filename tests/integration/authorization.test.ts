@@ -6,6 +6,7 @@ import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
 import { updateOpportunityAction } from "@/features/opportunities/actions";
 import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
+import { approveDeliveryAction, submitDeliveryAction } from "@/features/deals/actions";
 import {
   getConnectedLabel,
   getConnectionsTabData,
@@ -481,6 +482,45 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       expect(getDeliveryApprovalDecision(deal, client.id)).toEqual({
         allowed: true,
       });
+    },
+  );
+
+  dbTest(
+    "records two milestone deliveries and approvals without real payment or duplicate approval",
+    async (f) => {
+      const client = await f.user(["CLIENT"]);
+      const provider = await f.user(["FREELANCER"]);
+      const deal = await f.deal(client.id, provider.id, "IN_PROGRESS");
+      const milestones = await Promise.all(["First delivery", "Final delivery"].map((title) =>
+        f.prisma.dealMilestone.create({
+          data: { dealId: deal.id, title, description: title, amountMinor: 50000n, currency: "NGN", status: "IN_PROGRESS" },
+        }),
+      ));
+      for (let index = 0; index < milestones.length; index++) {
+        const milestone = milestones[index];
+        const form = new FormData();
+        form.set("dealId", deal.id);
+        form.set("milestoneId", milestone.id);
+        form.set("title", milestone.title);
+        form.set("notes", "The agreed work is ready for review.");
+        requestCookies.clear();
+        await createSession(provider.id);
+        await expectRedirect(submitDeliveryAction(form), `/app/deals/${deal.id}`);
+        expect(await f.prisma.deal.findUnique({ where: { id: deal.id } })).toMatchObject({ status: "SUBMITTED" });
+        await expectRedirect(approveDeliveryAction(form), `/app/deals/${deal.id}/deliveries?error=not-client`);
+        requestCookies.clear();
+        await createSession(client.id);
+        await expectRedirect(approveDeliveryAction(form), `/app/deals/${deal.id}`);
+        expect(await f.prisma.deal.findUnique({ where: { id: deal.id } })).toMatchObject({
+          status: index === milestones.length - 1 ? "APPROVED" : "IN_PROGRESS",
+        });
+        expect(await f.prisma.dealMilestone.findUnique({ where: { id: milestone.id } })).toMatchObject({ status: "APPROVED" });
+        await expectRedirect(approveDeliveryAction(form), `/app/deals/${deal.id}/deliveries?error=delivery-unavailable`);
+        expect(await f.prisma.approval.count({ where: { dealId: deal.id, milestoneId: milestone.id } })).toBe(1);
+        expect(await f.prisma.delivery.count({ where: { dealId: deal.id, milestoneId: milestone.id, status: "APPROVED" } })).toBe(1);
+      }
+      expect(await f.prisma.release.count({ where: { dealId: deal.id } })).toBe(0);
+      expect(await f.prisma.ledgerEntry.count({ where: { dealId: deal.id } })).toBe(0);
     },
   );
 
