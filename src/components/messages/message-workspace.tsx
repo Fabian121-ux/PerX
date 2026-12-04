@@ -864,7 +864,7 @@ export function MessageWorkspace({
     let changeVersion: string | null = null;
     // The mutation cursor intentionally trails recent writes. Even when the
     // aggregate marker is stable, a later catch-up can reveal older edits.
-    let lastSuccessfulSyncAt = Date.now();
+    let lastSuccessfulSyncAt = 0;
     let mutationBacklog = false;
     // Start of the current degraded episode. The server retries its own
     // Realtime subscription during an outage and emits a reconciliation on each
