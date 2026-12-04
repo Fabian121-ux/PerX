@@ -3565,8 +3565,13 @@ function ConversationEventCard({
   const currency = getSnapshotString(event.snapshot, "currency");
   const reason = getSnapshotString(event.snapshot, "reason");
   const description = getSnapshotString(event.snapshot, "description");
-  const dealEvent =
-    event.type === "DEAL_CREATED" || event.type.startsWith("DEAL_");
+  const deliverySubmitted = event.type === "MILESTONE_SUBMITTED";
+  const deliveryApproved = event.type === "MILESTONE_APPROVED";
+  const simulatedRelease = event.type === "SIMULATED_RELEASE_RECORDED";
+  const statusChanged = event.type === "DEAL_STATUS_CHANGED";
+  const deliveryTitle = getSnapshotString(event.snapshot, "title");
+  const recordedStatus = getSnapshotString(event.snapshot, "dealStatus") ?? getSnapshotString(event.snapshot, "toStatus") ?? getSnapshotString(event.snapshot, "status");
+  const dealEvent = event.type === "DEAL_CREATED" || statusChanged || deliverySubmitted || deliveryApproved || simulatedRelease;
   const objection = event.type === "PROPOSAL_OBJECTION_RAISED";
   const accepted = event.type === "PROPOSAL_ACCEPTED";
   const rejected = event.type === "PROPOSAL_REJECTED";
@@ -3577,8 +3582,12 @@ function ConversationEventCard({
   const deliveryDays = getSnapshotNumber(event.snapshot, "deliveryDays");
   const revisions = getSnapshotNumber(event.snapshot, "includedRevisions");
   const mayDecide = canRespond && termsEvent && event.proposalHref === "/app/proposals/received" && Boolean(event.proposalVersionId);
-  const title = dealEvent
+  const title = event.type === "DEAL_CREATED"
     ? "Deal record created"
+    : statusChanged ? "Deal status updated"
+    : deliverySubmitted ? "Delivery submitted"
+    : deliveryApproved ? "Delivery approved"
+    : simulatedRelease ? "Simulated release recorded"
     : objection
       ? `Objection to proposal version ${versionNumber ?? ""}`.trim()
       : accepted
@@ -3611,7 +3620,7 @@ function ConversationEventCard({
               ? "bg-amber-500/10 text-amber-800 dark:text-amber-200"
               : rejected
                 ? "bg-red-500/10 text-red-700 dark:text-red-200"
-                : accepted || dealEvent
+                : accepted || deliveryApproved || event.type === "DEAL_CREATED"
                   ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
                   : "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]"
           }`}
@@ -3641,6 +3650,8 @@ function ConversationEventCard({
               {formatMinorMoney(amountMinor, currency, useBrowserFormatting)}
             </p>
           ) : null}
+          {deliveryTitle && deliverySubmitted ? <p className="text-sm font-bold text-[color:var(--px-text)] break-words">{deliveryTitle}</p> : null}
+          {recordedStatus && (statusChanged || deliveryApproved) ? <p className="mt-2 text-xs font-semibold text-[color:var(--px-text-muted)]">Deal status: {recordedStatus.replaceAll("_", " ").toLowerCase()}</p> : null}
           {description && (termsEvent || accepted) ? (
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[color:var(--px-text-muted)]">
               {description}
@@ -3657,8 +3668,14 @@ function ConversationEventCard({
               ? "This submitted version is locked. Any term change requires a new numbered revision."
               : accepted
                 ? "Acceptance applies only to this exact locked version and is retained in the Deal history."
-                : dealEvent
-                  ? "This is an agreement record. Online payment is not active, and PtahX has not collected or held funds."
+                : deliverySubmitted
+                  ? "Work was submitted for review. Open the Deal to view the recorded delivery details."
+                  : deliveryApproved
+                    ? "Delivery approval is recorded. Online payment is not active; no real funds were released."
+                    : simulatedRelease
+                      ? "Simulation record only. No real funds were collected, held, transferred or released."
+                      : dealEvent
+                        ? "This is an agreement record. Online payment is not active, and PtahX has not collected or held funds."
                   : objection
                     ? "The submitted terms remain unchanged. The proposal creator can prepare a separate revision."
                     : rejected
