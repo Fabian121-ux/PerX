@@ -467,6 +467,9 @@ function eventSummary(type: string) {
   if (type === "PROPOSAL_ACCEPTED") return "Proposal accepted";
   if (type === "PROPOSAL_REJECTED") return "Proposal rejected";
   if (type === "DEAL_CREATED") return "Deal record created";
+  if (type === "DEAL_STATUS_CHANGED") return "Deal status updated";
+  if (type === "PROPOSAL_REVISION_CREATED") return "Proposal revision prepared";
+  if (type === "PROPOSAL_REVISION_SUBMITTED") return "Proposal revision submitted";
   if (type === "MILESTONE_SUBMITTED") return "Milestone delivery submitted";
   if (type === "MILESTONE_APPROVED") return "Milestone approved";
   if (type === "SIMULATED_RELEASE_RECORDED")
