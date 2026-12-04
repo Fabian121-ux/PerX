@@ -173,6 +173,59 @@ describe("message workspace delivery", () => {
     expect(view.getByText("typing…")).toBeTruthy();
   });
 
+  it("retries an observed change after a failed fallback sync, then skips unchanged snapshots", async () => {
+    vi.useFakeTimers();
+    try {
+      const incoming = {
+        conversations: [{
+          id: "conversation-1",
+          participantName: "Other User",
+          messages: [otherUserMessage, {
+            ...otherUserMessage, id: "message-recovered",
+            body: "Recovered after the sync failure",
+            createdAt: "2026-07-31T10:01:00.000Z",
+          }],
+        }],
+      };
+      let syncCalls = 0;
+      const probes: Array<string | null> = [];
+      const fetcher = vi.fn(async (input: string) => {
+        const url = new URL(input, "https://ptahx.test");
+        if (url.pathname === "/api/messages/check") {
+          const since = url.searchParams.get("since");
+          probes.push(since);
+          return { ok: true, json: async () => ({ changed: since !== "version-new", version: "version-new" }) };
+        }
+        if (url.pathname === "/api/messages/sync") {
+          syncCalls += 1;
+          if (syncCalls <= 2) return { ok: false, status: 503 };
+          return { ok: true, json: async () => incoming };
+        }
+        return { ok: true, json: async () => ({ conversations: [] }) };
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const view = render(<MessageWorkspace conversations={[{
+        id: "conversation-1", participantName: "Other User", messages: [otherUserMessage],
+      }]} currentUserId="user-1" />);
+      await act(async () => { EventSourceMock.current?.emit("stream-error", {}); });
+      expect(syncCalls).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(syncCalls).toBe(2);
+      expect(probes).toEqual([null]);
+      expect(view.queryByText("Recovered after the sync failure")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(syncCalls).toBe(3);
+      expect(probes).toEqual([null, null]);
+      expect(view.getByText("Recovered after the sync failure")).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(probes).toEqual([null, null, "version-new"]);
+      expect(syncCalls).toBe(3);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
   describe("older history reachability", () => {
     it("keeps a server cursor delivered by a full-history snapshot", async () => {
       const view = render(
