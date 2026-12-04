@@ -303,6 +303,7 @@ function formatMessageSnapshot(
           other?.imageUrl ?? other?.profile?.profileImageUrl ?? null,
         participantId: other?.id ?? null,
         participantName: other?.name ?? "Conversation",
+        participantTypingUntil: conversation.participants.find((entry) => entry.userId !== userId)?.typingUntil?.toISOString() ?? null,
         participantIsTyping: Boolean(
           other &&
           conversation.participants.find(
