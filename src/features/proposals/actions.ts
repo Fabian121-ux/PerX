@@ -1220,6 +1220,35 @@ export async function rejectProposalAction(formData: FormData) {
   redirect(`/app/messages/${version.proposal.conversationId}`);
 }
 
+// Recover only the exact accepted version and an agreement the caller may read.
+async function redirectExistingAcceptedAgreement(
+  versionId: string,
+  userId: string,
+  returnToChat: boolean,
+): Promise<never> {
+  const acceptedDeal = await getPrisma().deal.findFirst({
+    select: { id: true, proposal: { select: { conversationId: true } } },
+    where: {
+      proposalVersionId: versionId,
+      proposal: { opportunity: { ownerId: userId } },
+      participants: { some: { userId } },
+      proposalVersion: { status: "ACCEPTED" },
+    },
+  });
+  if (acceptedDeal) {
+    const conversationId = acceptedDeal.proposal.conversationId;
+    if (returnToChat && conversationId) {
+      const authorizedConversation = await getPrisma().conversation.findFirst({
+        select: { id: true },
+        where: { ...buildConversationAccessWhere(userId), id: conversationId },
+      });
+      if (authorizedConversation) redirect(`/app/messages/${conversationId}`);
+    }
+    redirect(`/app/deals/${acceptedDeal.id}`);
+  }
+  redirect("/app?error=forbidden");
+}
+
 export async function acceptProposalAction(formData: FormData) {
   const user = await requireUser();
   requireProposalDecisionCapability(user.roles);
@@ -1241,29 +1270,7 @@ export async function acceptProposalAction(formData: FormData) {
     where: { id: parsed.data, status: "SUBMITTED" },
   });
   if (!version) {
-    // Retrying a completed acceptance (double tap, lost response, refresh)
-    // should reopen the exact existing agreement, not make a second one.
-    const acceptedDeal = await getPrisma().deal.findFirst({
-      select: { id: true, proposal: { select: { conversationId: true } } },
-      where: {
-        proposalVersionId: parsed.data,
-        proposal: { opportunity: { ownerId: user.id } },
-        participants: { some: { userId: user.id } },
-        proposalVersion: { status: "ACCEPTED" },
-      },
-    });
-    if (acceptedDeal) {
-      const conversationId = acceptedDeal.proposal.conversationId;
-      if (formData.get("returnToChat") === "true" && conversationId) {
-        const authorizedConversation = await getPrisma().conversation.findFirst({
-          select: { id: true },
-          where: { ...buildConversationAccessWhere(user.id), id: conversationId },
-        });
-        if (authorizedConversation) redirect(`/app/messages/${conversationId}`);
-      }
-      redirect(`/app/deals/${acceptedDeal.id}`);
-    }
-    redirect("/app?error=forbidden");
+    return redirectExistingAcceptedAgreement(parsed.data, user.id, formData.get("returnToChat") === "true");
   }
   if (
     version.proposal.deal ||
@@ -1285,11 +1292,14 @@ export async function acceptProposalAction(formData: FormData) {
           versions: { some: { id: version.id, status: "SUBMITTED" } },
         },
       });
+      // A concurrent acceptance may have won after our initial read.
+      // No version or other record may be written after losing the parent claim.
+      if (!claimedProposal.count) return null;
       const claimedVersion = await tx.proposalVersion.updateMany({
         data: { acceptedAt: new Date(), status: "ACCEPTED" },
         where: { id: version.id, status: "SUBMITTED" },
       });
-      if (!claimedVersion.count || !claimedProposal.count) {
+      if (!claimedVersion.count) {
         throw new Error(
           "Proposal version is no longer available for acceptance.",
         );
@@ -1447,6 +1457,10 @@ export async function acceptProposalAction(formData: FormData) {
     },
     { timeout: 30_000 },
   );
+
+  if (!deal) {
+    return redirectExistingAcceptedAgreement(parsed.data, user.id, formData.get("returnToChat") === "true");
+  }
 
   if (formData.get("returnToChat") === "true") {
     redirect(`/app/messages/${version.proposal.conversationId}`);
