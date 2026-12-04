@@ -13,6 +13,7 @@ import {
 import { getPrisma } from "@/lib/db/prisma";
 import { getServerEnv, hasDatabaseUrl, getResolvedDataMode } from "@/lib/env";
 import { writeAuditLog } from "@/lib/logging/audit";
+import { buildConversationAccessWhere } from "@/lib/messages/access";
 import { parseMessageRouteId } from "@/lib/messages/entry";
 import { messageMutationTransactionTimeoutMs } from "@/lib/messages/mutations";
 import { markConversationReadForUser } from "@/lib/messages/read-state";
@@ -526,7 +527,7 @@ export async function setConversationTypingAction(
     },
     where: {
       conversationId: parsed.data,
-      conversation: { status: "ACTIVE" },
+      conversation: buildConversationAccessWhere(user.id),
       removedAt: null,
       userId: user.id,
     },
