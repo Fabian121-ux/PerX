@@ -84,12 +84,12 @@ export function ChatDealRoom({
   };
 
   const records = (conversation.events ?? []).filter((e) =>
-    e.type.startsWith("PROPOSAL_") || e.type.startsWith("DEAL_"),
-  ).slice(-6).reverse();
+    e.type.startsWith("PROPOSAL_") || e.type.startsWith("DEAL_") || e.type === "MILESTONE_SUBMITTED" || e.type === "MILESTONE_APPROVED" || e.type === "SIMULATED_RELEASE_RECORDED",
+  ).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id)).slice(0, 6);
   return (
     <Dialog.Root onOpenChange={onOpenChange} open={open}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[#061936]/55" />
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-black/60" />
         <Dialog.Content
           aria-label="Deal room"
           className="fixed inset-x-0 bottom-0 z-[91] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-[color:var(--px-text)] shadow-2xl outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(34rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-6"
@@ -129,7 +129,7 @@ export function ChatDealRoom({
 
           {conversation.dealOffer ? (
             <button
-              className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[#1958cb] p-4 text-left text-sm font-black text-white transition hover:bg-[#0d459f]"
+              className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[color:var(--px-primary)] p-4 text-left text-sm font-black text-white transition hover:bg-[color:var(--px-primary-hover)]"
               onClick={onCreateTerms}
               type="button"
             >
@@ -179,7 +179,7 @@ export function ChatDealRoom({
               <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {onRequestListing ? (
                   <button
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#1656c7] px-4 text-sm font-black text-white hover:bg-[#0f459e]"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white hover:bg-[color:var(--px-primary-hover)]"
                     type="button"
                     onClick={onRequestListing}
                   >
@@ -203,8 +203,11 @@ export function ChatDealRoom({
               <ol className="mt-3 grid gap-2">
                 {records.map((event) => (
                   <li key={event.id} className="rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3">
-                    <p className="text-xs font-black text-[color:var(--px-text)]">{event.type.replaceAll("_", " ")}</p>
+                    <p className="text-xs font-black text-[color:var(--px-text)]">{event.type === "MILESTONE_SUBMITTED" ? "Delivery submitted" : event.type === "MILESTONE_APPROVED" ? "Delivery approved" : event.type === "SIMULATED_RELEASE_RECORDED" ? "Simulated release recorded" : event.type.replaceAll("_", " ")}</p>
                     <p className="mt-1 text-xs text-[color:var(--px-text-muted)]">{event.actorName || "PtahX system record"}</p>
+                    {event.type === "MILESTONE_SUBMITTED" && typeof event.snapshot.title === "string" ? <p className="mt-1 break-words text-xs font-semibold text-[color:var(--px-text)]">{event.snapshot.title}</p> : null}
+                    {event.type === "MILESTONE_APPROVED" && typeof event.snapshot.dealStatus === "string" ? <p className="mt-1 text-xs text-[color:var(--px-text-muted)]">Agreement status: {event.snapshot.dealStatus.replaceAll("_", " ").toLowerCase()}</p> : null}
+                    {event.type === "SIMULATED_RELEASE_RECORDED" ? <p className="mt-1 text-xs text-[color:var(--px-text-muted)]">Simulation only. No real funds were released.</p> : null}
                     {event.dealHref || event.proposalHref ? (
                       <Link href={event.dealHref || event.proposalHref || "#"} onClick={() => onOpenChange(false)}
                         className="mt-2 inline-flex min-h-9 items-center gap-1 text-xs font-black text-[color:var(--px-primary-ink)] underline underline-offset-4">
