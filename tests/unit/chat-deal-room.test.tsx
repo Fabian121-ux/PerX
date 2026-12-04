@@ -47,6 +47,24 @@ describe("conversation Deal room uses real versioned records", () => {
     expect(screen.getByRole("link", { name: /Open agreement/ })).toHaveAttribute("href", "/app/deals/real-deal-1");
     expect(screen.queryByRole("button", { name: /Create proposal/ })).not.toBeInTheDocument();
   });
+  it("shows recorded milestone history newest first without exposing delivery notes", () => {
+    render(<ChatDealRoom conversation={{
+      ...base, dealOffer: undefined, dealHref: "/app/deals/real-deal-1",
+      deal: { id: "real-deal-1", title: "Delivery", amountMinor: "3500000", currency: "NGN", status: "APPROVED", settlementMode: "PROVIDER_DISABLED" },
+      events: [
+        { id: "approval", type: "MILESTONE_APPROVED", createdAt: "2026-10-20T12:00:00Z", snapshot: { dealStatus: "APPROVED" }, dealHref: "/app/deals/real-deal-1" },
+        ...base.events!,
+        { id: "delivery", type: "MILESTONE_SUBMITTED", createdAt: "2026-10-20T11:00:00Z", snapshot: { title: "Completed documentation", notes: "Private detail" }, dealHref: "/app/deals/real-deal-1" },
+      ],
+    }} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
+    const records = screen.getAllByRole("listitem");
+    expect(records[0]).toHaveTextContent("Delivery approved");
+    expect(records[0]).toHaveTextContent("Agreement status: approved");
+    expect(records[1]).toHaveTextContent("Delivery submitted");
+    expect(records[1]).toHaveTextContent("Completed documentation");
+    expect(screen.queryByText("Private detail")).not.toBeInTheDocument();
+  });
+
   it("does not claim to hold real funds or provide a fake payment button", () => {
     render(<ChatDealRoom conversation={base} open onCreateTerms={vi.fn()} onOpenChange={vi.fn()} />);
     expect(screen.getByText(/Payments and real escrow are unavailable/i)).toBeInTheDocument();
