@@ -226,6 +226,58 @@ describe("message workspace delivery", () => {
     }
   });
 
+  it("drains remaining mutation pages even when the change marker stays unchanged", async () => {
+    vi.useFakeTimers();
+    try {
+      const probes: string[] = [];
+      const cursors: Array<string | null> = [];
+      let syncCalls = 0;
+      const fetcher = vi.fn(async (input: string) => {
+        const url = new URL(input, "https://ptahx.test");
+        if (url.pathname === "/api/messages/check") {
+          probes.push(url.search);
+          return { ok: true, json: async () => ({ changed: false, version: "stable" }) };
+        }
+        if (url.pathname === "/api/messages/sync") {
+          cursors.push(url.searchParams.get("mutationCursor"));
+          syncCalls += 1;
+          return { ok: true, json: async () => ({
+            conversations: [{ id: "conversation-1", participantName: "Other User", messages: [otherUserMessage] }],
+            mutationCursor: `page-${syncCalls}`,
+            mutationHasMore: syncCalls === 1,
+            messageMutations: syncCalls === 2 ? [{
+              id: otherUserMessage.id, conversationId: "conversation-1",
+              body: "Edit recovered from later page", deletedAt: null,
+              editedAt: "2026-07-31T10:10:00.000Z",
+            }] : [],
+          }) };
+        }
+        return { ok: true, json: async () => ({ conversations: [] }) };
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const view = render(<MessageWorkspace conversations={[{
+        id: "conversation-1", participantName: "Other User", messages: [otherUserMessage],
+      }]} currentUserId="user-1" />);
+      await act(async () => { EventSourceMock.current?.emit("stream-error", {}); });
+      expect(syncCalls).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(syncCalls).toBe(2);
+      expect(cursors).toEqual([null, "page-1"]);
+      expect(probes).toHaveLength(0);
+      expect(view.getByText("Edit recovered from later page")).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(syncCalls).toBe(2);
+      expect(probes).toHaveLength(1);
+      // The marker is unchanged, but the next periodic reconciliation must
+      // still advance the delayed mutation watermark.
+      await act(async () => { await vi.advanceTimersByTimeAsync(100_000); });
+      expect(syncCalls).toBeGreaterThan(2);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
   describe("older history reachability", () => {
     it("keeps a server cursor delivered by a full-history snapshot", async () => {
       const view = render(
