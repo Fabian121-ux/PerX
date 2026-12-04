@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, Star, Trash2 } from "lucide-react";
 
+import { prepareBrowserPhoto } from "@/lib/uploads/prepare-browser-photo";
 import { Button } from "@/components/ui/button";
 import {
   useConfirm,
@@ -35,6 +36,8 @@ export function ListingImageManager({
   const [error, setError] = useState("");
   const [preview, setPreview] = useState("");
 
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
   const maxSizeLabel = useMemo(() => {
     if (maxBytes < 1024 * 1024) return `${Math.max(1, Math.floor(maxBytes / 1024))} KB`;
     return `${Math.floor(maxBytes / 1024 / 1024)} MB`;
@@ -43,14 +46,16 @@ export function ListingImageManager({
   const upload = async () => {
     const file = inputRef.current?.files?.[0];
     if (!file || busy) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > maxBytes) {
+      setError(`Choose a JPEG, PNG or WebP image up to ${maxSizeLabel}.`);
+      return;
+    }
     setBusy(true);
     setError("");
-
-    const formData = new FormData();
-    formData.set("image", file);
-    formData.set("makeCover", images.length ? "false" : "true");
-
     try {
+      const formData = new FormData();
+      formData.set("image", await prepareBrowserPhoto(file, 1920));
+      formData.set("makeCover", images.length ? "false" : "true");
       const response = await fetch(`/api/opportunities/${opportunityId}/images`, {
         body: formData,
         method: "POST",
@@ -64,6 +69,8 @@ export function ListingImageManager({
       if (inputRef.current) inputRef.current.value = "";
       toast({ title: "Image uploaded", tone: "success" });
       router.refresh();
+    } catch {
+      setError("Request failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -86,6 +93,8 @@ export function ListingImageManager({
       }
       toast({ title: "Cover image updated", tone: "success" });
       router.refresh();
+    } catch {
+      setError("Request failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -115,6 +124,8 @@ export function ListingImageManager({
       }
       toast({ title: "Image removed", tone: "success" });
       router.refresh();
+    } catch {
+      setError("Request failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -172,7 +183,7 @@ export function ListingImageManager({
           {images.map((image) => (
             <div className="overflow-hidden rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface)] ring-1 ring-[color:var(--px-border)]" key={image.id}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img alt="Listing image" className="h-36 w-full object-cover" src={image.url} />
+              <img alt="Listing image" className="h-36 w-full object-cover" src={image.url} loading="lazy" decoding="async" />
               <div className="flex flex-wrap gap-2 p-3">
                 <Button
                   disabled={busy || image.isCover}
