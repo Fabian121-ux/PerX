@@ -677,6 +677,27 @@ describe("message workspace exact targets", () => {
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 
+  it("distinguishes delivery and status records from deal creation", () => {
+    const view = render(<MessageWorkspace conversations={[{
+      id: "conversation-1", participantName: "Other User", messages: [],
+      events: [
+        { id: "event-delivery", createdAt: "2026-07-31T11:00:00.000Z", type: "MILESTONE_SUBMITTED", snapshot: { title: "Completed project draft" }, dealHref: "/app/deals/deal-1" },
+        { id: "event-approved", createdAt: "2026-07-31T12:00:00.000Z", type: "MILESTONE_APPROVED", snapshot: { dealStatus: "APPROVED", onlinePaymentActive: false }, dealHref: "/app/deals/deal-1" },
+        { id: "event-status", createdAt: "2026-07-31T13:00:00.000Z", type: "DEAL_STATUS_CHANGED", snapshot: { toStatus: "IN_PROGRESS" }, dealHref: "/app/deals/deal-1" },
+        { id: "event-simulation", createdAt: "2026-07-31T14:00:00.000Z", type: "SIMULATED_RELEASE_RECORDED", snapshot: { realFundsReleased: false }, dealHref: "/app/deals/deal-1" },
+      ],
+    }]} currentUserId="user-1" />);
+    expect(view.getByRole("heading", { name: "Delivery submitted" })).toBeTruthy();
+    expect(view.getByText("Completed project draft")).toBeTruthy();
+    expect(view.getByRole("heading", { name: "Delivery approved" })).toBeTruthy();
+    expect(view.getByText("Deal status: approved")).toBeTruthy();
+    expect(view.getByRole("heading", { name: "Deal status updated" })).toBeTruthy();
+    expect(view.getByText("Deal status: in progress")).toBeTruthy();
+    expect(view.getByRole("heading", { name: "Simulated release recorded" })).toBeTruthy();
+    expect(view.getByText(/Simulation record only. No real funds/)).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Deal record created" })).toBeNull();
+  });
+
   it("opens @deal in a plain chat and lets a member ask for a listing", async () => {
     const view = render(
       <MessageWorkspace
