@@ -124,6 +124,28 @@ describe("participant-authorized Deal room", () => {
     expect(second.getByText(/Approval is unavailable/i)).toBeInTheDocument();
   });
 
+  it("keeps submitted work visible but hides approval when the server would deny it", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
+    const submitted = {
+      ...deal, status: "SUBMITTED",
+      milestones: [{ ...deal.milestones[1], status: "SUBMITTED" }],
+      deliveries: [{ id: "delivery-1", milestoneId: "m2", title: "Completed shipment", notes: "Ready for review.", status: "SUBMITTED", createdAt: new Date() }],
+    };
+    mocks.getDealForUser.mockResolvedValue({ ...submitted, releases: [{ id: "release-1", milestoneId: "m2" }] });
+    const released = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(released.queryByRole("button", { name: "Approve submitted milestone" })).not.toBeInTheDocument();
+    expect(released.getByText(/Approval is unavailable for your account or this milestone/i)).toBeInTheDocument();
+    expect(released.getAllByText("Ready for review.").length).toBeGreaterThan(0);
+    released.unmount();
+
+    mocks.getDealForUser.mockResolvedValue({
+      ...submitted,
+      participants: [{ id: "p0", userId: "other-buyer", role: "buyer", user: { name: "Other buyer", username: "other" } }, ...deal.participants],
+    });
+    const second = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(second.queryByRole("button", { name: "Approve submitted milestone" })).not.toBeInTheDocument();
+  });
+
   it("does not fetch related conversation for a Deal that the viewer cannot access", async () => {
     mocks.getDealForUser.mockResolvedValue(null);
     await expect(page()).rejects.toThrow("notFound");

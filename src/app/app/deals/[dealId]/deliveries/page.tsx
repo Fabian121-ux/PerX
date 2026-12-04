@@ -10,6 +10,7 @@ import { approveDeliveryAction, submitDeliveryAction } from "@/features/deals/ac
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDealForUser } from "@/lib/data/app";
 import { hasCapability } from "@/lib/permissions/capabilities";
+import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
 
 export default async function DeliveriesPage({ params, searchParams }: { params: Promise<{ dealId: string }>; searchParams?: Promise<{ error?: string }> }) {
   const { dealId } = await params;
@@ -37,6 +38,8 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
   const deliveries = (deal.deliveries ?? []) as { id: string; milestoneId: string | null; title: string; notes: string; status: string; createdAt: Date }[];
   const awaitingReview = deliveries.filter((item) => item.milestoneId === submittedMilestone?.id && item.status === "SUBMITTED");
   const reviewDelivery = awaitingReview.length === 1 ? awaitingReview[0] : undefined;
+  const approvalAllowed = canApprove && !!submittedMilestone && !!reviewDelivery &&
+    getDeliveryApprovalDecision(deal, user.id, submittedMilestone.id).allowed;
 
   return (
     <AppSection description="Authorized providers submit milestone work and clients record review decisions. Payment is not active for provider-disabled Deals." title="Deliveries">
@@ -83,7 +86,7 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[color:var(--px-text)]">{reviewDelivery.notes}</p>
             </article>
           ) : deal.status === "SUBMITTED" ? <FormNotice className="mt-4" tone="warning">The submitted delivery record could not be identified. Approval is unavailable until the record is resolved.</FormNotice> : null}
-          {canApprove && deal.status === "SUBMITTED" && submittedMilestone && reviewDelivery ? (
+          {approvalAllowed && submittedMilestone ? (
             <form action={approveDeliveryAction} className="mt-4">
               <input name="dealId" type="hidden" value={deal.id} />
               <input name="milestoneId" type="hidden" value={submittedMilestone.id} />
@@ -92,7 +95,9 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
           ) : (
             <p className="mt-4 rounded-xl bg-[color:var(--px-muted)] p-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
               {canApprove
-                ? "No submitted milestone is awaiting your review."
+                ? deal.status === "SUBMITTED" && reviewDelivery
+                  ? "Approval is unavailable for your account or this milestone. Review the latest agreement state."
+                  : "No submitted milestone is awaiting your review."
                 : "Only the client or buyer can approve submitted work."}
             </p>
           )}
