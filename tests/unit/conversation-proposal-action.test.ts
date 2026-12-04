@@ -25,6 +25,9 @@ const tx = vi.hoisted(() => ({
 const prisma = vi.hoisted(() => ({
   $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
   opportunity: tx.opportunity,
+  proposalVersion: { findFirst: vi.fn() },
+  deal: { findFirst: vi.fn() },
+  conversation: tx.conversation,
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
@@ -47,7 +50,7 @@ vi.mock("@/lib/env", () => ({
   hasDatabaseUrl: () => true,
 }));
 
-import { saveProposalDraftAction, submitProposalAction, submitConversationProposalAction } from "@/features/proposals/actions";
+import { acceptProposalAction, saveProposalDraftAction, submitProposalAction, submitConversationProposalAction } from "@/features/proposals/actions";
 
 const conversationId = "cl01234567890123456789012";
 const clientRequestId = "123e4567-e89b-42d3-a456-426614174000";
@@ -348,5 +351,65 @@ describe("conversation proposal submission", () => {
       }),
     ).resolves.toEqual({ error: "Authentication required." });
     expect(tx.proposal.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("accepted proposal navigation retries", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireUser.mockResolvedValue({ id: "user-2", roles: ["CLIENT"] });
+    mocks.assertCanCreateDeal.mockResolvedValue(null);
+    prisma.proposalVersion.findFirst.mockResolvedValue(null);
+    prisma.deal.findFirst.mockResolvedValue({ id: "deal-existing", proposal: { conversationId } });
+    tx.conversation.findFirst.mockResolvedValue({ id: conversationId });
+  });
+
+  function acceptanceForm(returnToChat: boolean) {
+    const form = new FormData();
+    form.set("versionId", "version-1");
+    if (returnToChat) form.set("returnToChat", "true");
+    return form;
+  }
+
+  it("returns an authorized chat retry to the existing conversation without creating another agreement", async () => {
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow(`redirect:/app/messages/${conversationId}`);
+    expect(prisma.deal.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        proposalVersionId: "version-1",
+        proposal: { opportunity: { ownerId: "user-2" } },
+        participants: { some: { userId: "user-2" } },
+        proposalVersion: { status: "ACCEPTED" },
+      },
+    }));
+    expect(tx.conversation.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: conversationId,
+        status: "ACTIVE",
+        participants: expect.objectContaining({ some: { userId: "user-2", removedAt: null } }),
+      }),
+    }));
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("retains the existing deal destination for non-chat retries or unavailable conversations", async () => {
+    await expect(acceptProposalAction(acceptanceForm(false))).rejects.toThrow("redirect:/app/deals/deal-existing");
+    expect(tx.conversation.findFirst).not.toHaveBeenCalled();
+    tx.conversation.findFirst.mockResolvedValueOnce(null);
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow("redirect:/app/deals/deal-existing");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not return an agreement that fails the existing ownership and participant checks", async () => {
+    prisma.deal.findFirst.mockResolvedValueOnce(null);
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow("redirect:/app?error=forbidden");
+    expect(tx.conversation.findFirst).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("preserves account restrictions on retry", async () => {
+    mocks.assertCanCreateDeal.mockResolvedValueOnce("Deal activity is restricted.");
+    await expect(acceptProposalAction(acceptanceForm(true))).rejects.toThrow("Deal activity is restricted.");
+    expect(prisma.deal.findFirst).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

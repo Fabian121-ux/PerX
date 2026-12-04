@@ -16,6 +16,7 @@ import { buildPublicOpportunityWhere } from "@/lib/data/public-opportunities";
 import type { Prisma } from "@/generated/prisma/client";
 import { getResolvedDataMode, hasDatabaseUrl } from "@/lib/env";
 import { parseMoneyToMinor } from "@/lib/money";
+import { buildConversationAccessWhere } from "@/lib/messages/access";
 import { hasCapability } from "@/lib/permissions/capabilities";
 import type { RoleName } from "@/lib/permissions/capabilities";
 import { lockUserAccount, lockUserPairs } from "@/lib/network/pair-lock";
@@ -1243,7 +1244,7 @@ export async function acceptProposalAction(formData: FormData) {
     // Retrying a completed acceptance (double tap, lost response, refresh)
     // should reopen the exact existing agreement, not make a second one.
     const acceptedDeal = await getPrisma().deal.findFirst({
-      select: { id: true },
+      select: { id: true, proposal: { select: { conversationId: true } } },
       where: {
         proposalVersionId: parsed.data,
         proposal: { opportunity: { ownerId: user.id } },
@@ -1251,7 +1252,17 @@ export async function acceptProposalAction(formData: FormData) {
         proposalVersion: { status: "ACCEPTED" },
       },
     });
-    if (acceptedDeal) redirect(`/app/deals/${acceptedDeal.id}`);
+    if (acceptedDeal) {
+      const conversationId = acceptedDeal.proposal.conversationId;
+      if (formData.get("returnToChat") === "true" && conversationId) {
+        const authorizedConversation = await getPrisma().conversation.findFirst({
+          select: { id: true },
+          where: { ...buildConversationAccessWhere(user.id), id: conversationId },
+        });
+        if (authorizedConversation) redirect(`/app/messages/${conversationId}`);
+      }
+      redirect(`/app/deals/${acceptedDeal.id}`);
+    }
     redirect("/app?error=forbidden");
   }
   if (
