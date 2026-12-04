@@ -1746,7 +1746,8 @@ export function MessageWorkspace({
         if (stopped) return;
         setSyncedConversations((current) =>
           current.map((conversation) =>
-            conversation.id === activeConversation.id
+            conversation.id === activeConversation.id &&
+            !hasNewerPersistedEntry(conversation, latestEntryId, latestEntryKind)
               ? { ...conversation, unreadCount: 0 }
               : conversation,
           ),
@@ -4540,6 +4541,27 @@ function applyWorkspaceMessageMutations(
         };
       }),
     };
+  });
+}
+
+// The server acknowledges an exact timeline entry. A newer message or event
+// can arrive while that request is in flight, before effect cleanup runs.
+export function hasNewerPersistedEntry(
+  conversation: Pick<WorkspaceConversation, "messages" | "events">,
+  acknowledgedId: string,
+  acknowledgedKind: "message" | "event",
+) {
+  const entries = [
+    ...conversation.messages.filter((message) => !message.id.startsWith("local-")).map((message) => ({ ...message, kind: "message" as const })),
+    ...(conversation.events ?? []).map((event) => ({ ...event, kind: "event" as const })),
+  ];
+  const acknowledged = entries.find((entry) => entry.id === acknowledgedId && entry.kind === acknowledgedKind);
+  if (!acknowledged) return true;
+  const throughAt = Date.parse(acknowledged.createdAt);
+  if (!Number.isFinite(throughAt)) return true;
+  return entries.some((entry) => {
+    const at = Date.parse(entry.createdAt);
+    return !Number.isFinite(at) || at > throughAt || (at === throughAt && entry.id.localeCompare(acknowledgedId) > 0);
   });
 }
 
