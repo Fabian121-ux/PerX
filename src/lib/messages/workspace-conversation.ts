@@ -219,6 +219,7 @@ export function toWorkspaceConversation(
       otherParticipant?.name ??
       dbConversation.opportunity?.title ??
       "Conversation",
+    participantTypingUntil: dbConversation.participants.find((participant) => participant.userId !== user.id)?.typingUntil?.toISOString() ?? null,
     participantIsTyping: Boolean(
       dbConversation.participants.find(
         (participant) => participant.userId !== user.id,
