@@ -43,26 +43,39 @@ export async function issuePasswordResetToken({
   requestedByAdminId?: string | null;
   userId: string;
 }): Promise<IssuedPasswordReset> {
-  const prisma = getPrisma();
-  const token = crypto.randomBytes(32).toString("base64url");
-  const expiresAt = new Date(
-    Date.now() + PASSWORD_RESET_TOKEN_TTL_MINUTES * 60_000,
-  );
-
-  await prisma.passwordResetToken.updateMany({
-    data: { consumedAt: new Date() },
-    where: { consumedAt: null, userId },
+  return getPrisma().$transaction(async (tx) => {
+    // Serialize issuance for this account across requests. The public
+    // preflight count is only an optimization; enforce the limit here too.
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${userId}))`;
+    const now = new Date();
+    if (requestedByAdminId === null) {
+      const recent = await tx.passwordResetToken.count({
+        where: {
+          createdAt: { gt: new Date(now.getTime() - PASSWORD_RESET_TOKEN_TTL_MINUTES * 60_000) },
+          userId,
+        },
+      });
+      if (recent >= MAX_ACTIVE_RESET_TOKENS_PER_USER) {
+        throw new Error("Password reset request limit reached.");
+      }
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TOKEN_TTL_MINUTES * 60_000);
+    // If insertion fails, the previous grant's invalidation rolls back too.
+    await tx.passwordResetToken.updateMany({
+      data: { consumedAt: now },
+      where: { consumedAt: null, userId },
+    });
+    await tx.passwordResetToken.create({
+      data: {
+        expiresAt,
+        requestedByAdminId,
+        tokenHash: hashResetToken(token),
+        userId,
+      },
+    });
+    return { expiresAt, token };
   });
-  await prisma.passwordResetToken.create({
-    data: {
-      expiresAt,
-      requestedByAdminId,
-      tokenHash: hashResetToken(token),
-      userId,
-    },
-  });
-
-  return { expiresAt, token };
 }
 
 /**
