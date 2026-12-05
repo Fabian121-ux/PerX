@@ -26,8 +26,8 @@ test("email code verifies once, creates a session, and cannot be replayed", asyn
       [randomUUID(), userId],
     );
     await db.query(
-      `INSERT INTO "EmailVerificationToken" (id, "tokenHash", "userId", "expiresAt")
-       VALUES ($1, $2, $3, NOW() + INTERVAL '5 minutes')`,
+      `INSERT INTO "EmailVerificationToken" (id, "tokenHash", "userId", "createdAt", "expiresAt")
+       VALUES ($1, $2, $3, NOW() - INTERVAL '10 minutes', NOW() + INTERVAL '20 minutes')`,
       [grantId, await bcrypt.hash(code, 10), userId],
     );
 
@@ -37,6 +37,7 @@ test("email code verifies once, creates a session, and cannot be replayed", asyn
     await page.goto(`/verify-email?status=sent&email=${encodeURIComponent(email)}`);
     await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
     await expect(page.getByLabel("Email address").first()).toHaveValue(email);
+    await expect(page.getByText("Check your inbox. Copy the six-digit code and enter it below. It is valid for 30 minutes.")).toBeVisible();
     await page.getByLabel("Verification code").fill(code);
     await page.getByRole("button", { name: "Verify and continue" }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
