@@ -75,6 +75,21 @@ jobs:
         run: npm run test:authorization -- --sequence.shuffle --sequence.seed=42173
       - name: Full suite with Postgres available
         run: npm run test
+      - name: Verify simultaneous Deal acceptance in dedicated disposable database
+        run: |
+          node --import tsx --input-type=module -e '
+            import { enforceTestDatabaseIsolation } from "./tests/e2e/utils/db-guard.ts";
+            import { Client } from "pg";
+            enforceTestDatabaseIsolation();
+            const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+            await client.connect();
+            try { await client.query("CREATE DATABASE perx_test_deal_concurrency"); }
+            finally { await client.end(); }
+          '
+          export TEST_DATABASE_URL="$(node -e 'const url = new URL(process.env.TEST_DATABASE_URL); url.pathname = "/perx_test_deal_concurrency"; console.log(url.href)')"
+          export TEST_DIRECT_URL="$TEST_DATABASE_URL"
+          npm run db:local -- migrate deploy
+          PTAHX_TEST_DEAL_CONCURRENCY=1 npx vitest run tests/integration/deal-acceptance-concurrency.test.ts
 
   social-reactions-browser:
     runs-on: ubuntu-latest
