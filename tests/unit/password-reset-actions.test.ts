@@ -70,6 +70,7 @@ vi.mock("@/lib/env", async (importOriginal) => ({
   getResolvedDataMode: () => "database",
 }));
 
+import { logServerDataError } from "@/lib/logging/runtime";
 import {
   passwordRecoveryAction,
   resetPasswordAction,
@@ -268,6 +269,26 @@ describe("reset password submission", () => {
       where: { userId: "user-1" },
     });
     expect(redirected).toContain("/sign-in?passwordReset=1");
+  });
+
+  it("redirects after a committed password change even if the audit helper throws", async () => {
+    mocks.writeAuditLog.mockRejectedValueOnce(new Error("audit unavailable"));
+    const redirected = await captureRedirect(() =>
+      resetPasswordAction({ status: "idle" }, form({
+        confirmPassword: "CorrectHorse9",
+        password: "CorrectHorse9",
+        token: "raw",
+      })),
+    );
+    expect(redirected).toContain("/sign-in?passwordReset=1");
+    expect(mocks.tokenUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mocks.userUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.sessionDeleteMany).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    expect(mocks.writeAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: "auth.password_reset_completed" }));
+    expect(logServerDataError).toHaveBeenCalledWith(expect.objectContaining({
+      operation: "auth.password_reset.audit",
+      route: "/reset-password",
+    }));
   });
 
   it("never records the raw password or token in the audit trail", async () => {
