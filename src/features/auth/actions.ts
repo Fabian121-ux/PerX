@@ -615,7 +615,6 @@ export async function verifyEmailAction(
     return { message: "Verification is temporarily unavailable.", status: "error" };
   }
 
-  const now = new Date();
   let verifiedUserId: string | null = null;
   try {
     verifiedUserId = await getPrisma().$transaction(async (tx) => {
@@ -630,7 +629,7 @@ export async function verifyEmailAction(
 
       // Each failed guess is counted in the database, not in ephemeral
       // serverless memory. A code can only be guessed five times per window.
-      const windowStart = new Date(now.getTime() - EMAIL_VERIFICATION_ATTEMPT_WINDOW_MINUTES * 60_000);
+      const windowStart = new Date(Date.now() - EMAIL_VERIFICATION_ATTEMPT_WINDOW_MINUTES * 60_000);
       const attempts = await tx.auditLog.count({
         where: {
           action: "auth.email_code_attempt",
@@ -645,11 +644,15 @@ export async function verifyEmailAction(
         where: { userId: user.id, consumedAt: null },
         orderBy: { createdAt: "desc" },
       });
-      const matches = Boolean(
+      const matchesHash = Boolean(
         grant &&
-        grant.expiresAt > now &&
+        grant.expiresAt > new Date() &&
         await verifyEmailVerificationCode(code, grant.tokenHash),
       );
+      // Use a fresh timestamp after waiting for the account lock and comparing
+      // the code hash. An expired code must not become valid during processing.
+      const now = new Date();
+      const matches = Boolean(grant && matchesHash && grant.expiresAt > now);
       await tx.auditLog.create({
         data: {
           action: "auth.email_code_attempt",
