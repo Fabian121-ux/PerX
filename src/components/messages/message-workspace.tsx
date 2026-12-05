@@ -65,6 +65,7 @@ import {
   getFallbackActivity,
   getFallbackDelayMs,
 } from "@/lib/messages/fallback-schedule";
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 import { MAX_LOADED_CONVERSATIONS } from "@/lib/messages/limits";
 
 type ReplyPreview = {
@@ -2141,6 +2142,10 @@ export function MessageWorkspace({
 
   const uploadPhoto = async (file: File, conversationId: string) => {
     if (imageUploading) return;
+    if (areImageUploadsPaused()) {
+      setSendError(IMAGE_UPLOADS_PAUSED_MESSAGE);
+      return;
+    }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
         file.size < 1 || file.size > 5 * 1024 * 1024) {
       setSendError("Choose a JPEG, PNG or WebP photo smaller than 5 MB.");
@@ -2962,11 +2967,11 @@ export function MessageWorkspace({
                     <DropdownMenu.Content align="start" side="top" sideOffset={8} className="z-[105] min-w-52 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-2 text-[color:var(--px-text)] shadow-2xl">
                       <DropdownMenu.Label className="px-3 py-2 text-xs font-black text-[color:var(--px-text-muted)]">Attachments</DropdownMenu.Label>
                       <DropdownMenu.Item
-                        disabled={imageUploading}
+                        disabled={imageUploading || areImageUploadsPaused()}
                         onSelect={() => imageInputRef.current?.click()}
                         className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[color:var(--px-text)] outline-none focus:bg-[color:var(--px-muted)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <ImageIcon aria-hidden size={18} /> {imageUploading ? "Sending photo…" : "Photo"}
+                        <ImageIcon aria-hidden size={18} /> {imageUploading ? "Sending photo…" : "Photo"}{areImageUploadsPaused() ? <span className="ml-auto text-[10px]">Paused</span> : null}
                       </DropdownMenu.Item>
                       <DropdownMenu.Item disabled className="flex min-h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[color:var(--px-text-muted)]">
                         <Mic aria-hidden size={18} /> Voice note <span className="ml-auto text-[10px]">Coming soon</span>
@@ -2978,7 +2983,7 @@ export function MessageWorkspace({
                   accept="image/jpeg,image/png,image/webp"
                   aria-label="Choose a photo to send"
                   className="sr-only"
-                  disabled={imageUploading}
+                  disabled={imageUploading || areImageUploadsPaused()}
                   onChange={(event) => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = "";

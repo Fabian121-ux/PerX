@@ -8,6 +8,9 @@ const env = vi.hoisted(() => ({
     SUPABASE_SERVICE_ROLE_KEY: "server-secret",
   })),
 }));
+// Exercise the pre-existing storage implementation in isolation; the real pause
+// is independently covered by image-upload-paused.test.ts.
+vi.mock("@/lib/uploads/image-upload-policy", () => ({ assertImageUploadsAllowed: vi.fn() }));
 vi.mock("@/lib/env", () => ({ getServerEnv: env.getServerEnv }));
 
 import {

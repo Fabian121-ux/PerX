@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { assertCanEditProfile } from "@/lib/account/enforcement";
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: accountRestriction }, { status: 403 });
   }
 
+  if (areImageUploadsPaused()) {
+    return NextResponse.json({ error: IMAGE_UPLOADS_PAUSED_MESSAGE }, { status: 503 });
+  }
   if (!isProfileImageStorageConfigured()) {
     return NextResponse.json(
       { error: "Profile image storage is unavailable." },

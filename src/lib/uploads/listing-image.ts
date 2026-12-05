@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { getServerEnv } from "@/lib/env";
+import { assertImageUploadsAllowed } from "@/lib/uploads/image-upload-policy";
 
 const allowedTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -57,6 +58,7 @@ export async function uploadListingImage({
   opportunityId: string;
   userId: string;
 }) {
+  assertImageUploadsAllowed();
   const env = getServerEnv();
   if (!isListingImageStorageConfigured()) {
     throw new Error("Listing image storage is not configured.");

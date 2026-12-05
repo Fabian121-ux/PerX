@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { getServerEnv } from "@/lib/env";
+import { assertImageUploadsAllowed } from "@/lib/uploads/image-upload-policy";
 
 const maxChatImageBytes = 5 * 1024 * 1024;
 const imageTypes = {
@@ -70,6 +71,7 @@ export async function uploadMessageImage({
   userId: string;
   extension: string;
 }) {
+  assertImageUploadsAllowed();
   const env = storageSettings();
   // Fail closed if the configured bucket is missing or public: the service
   // role can upload into public buckets too, but chat photos must be private.
