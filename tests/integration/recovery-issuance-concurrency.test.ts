@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as databaseModule from "@/lib/db/prisma";
@@ -65,12 +64,38 @@ describe.runIf(enabled)("Password recovery issuance on real PostgreSQL", () => {
     const getPrisma = vi.spyOn(databaseModule, "getPrisma").mockReturnValue(database);
     try {
       const previous = await issuePasswordResetToken({ userId: user.id });
-      // A nonexistent admin reference forces a real foreign-key failure after
-      // invalidation; no production account, admin session or email is used.
-      await expect(issuePasswordResetToken({
-        userId: user.id,
-        requestedByAdminId: randomUUID(),
-      })).rejects.toMatchObject({ code: "P2003" });
+      // A real database uniqueness violation occurs after invalidation.
+      // Override only the generated token hash at the insert boundary, keeping
+      // the actual transaction, update, and constraint enforcement intact.
+      const proxy = new Proxy(database, {
+        get(target, property) {
+          if (property !== "$transaction") return Reflect.get(target, property, target);
+          return async (...args: Parameters<typeof database.$transaction>) => {
+            const [callback, options] = args;
+            if (typeof callback !== "function") throw new Error("Expected callback transaction");
+            return database.$transaction(async (tx) => {
+              const transaction = new Proxy(tx, {
+                get(client, key) {
+                  if (key !== "passwordResetToken") return Reflect.get(client, key, client);
+                  const tokens = client.passwordResetToken;
+                  return new Proxy(tokens, {
+                    get(delegate, operation) {
+                      if (operation !== "create") return Reflect.get(delegate, operation, delegate);
+                      return (input: Parameters<typeof tokens.create>[0]) => tokens.create({
+                        ...input,
+                        data: { ...input.data, tokenHash: hashResetToken(previous.token) },
+                      });
+                    },
+                  });
+                },
+              });
+              return callback(transaction);
+            }, options);
+          };
+        },
+      });
+      getPrisma.mockReturnValue(proxy);
+      await expect(issuePasswordResetToken({ userId: user.id })).rejects.toMatchObject({ code: "P2002" });
       const grants = await database.passwordResetToken.findMany({
         where: { userId: user.id },
         select: { consumedAt: true, expiresAt: true, tokenHash: true },
