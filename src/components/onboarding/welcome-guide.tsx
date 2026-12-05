@@ -18,6 +18,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
   const pathname = usePathname();
   const routeRef = useRef(pathname);
   const [invitationDismissed, setInvitationDismissed] = useState(!showWelcome);
+  const [dismissalError, setDismissalError] = useState(false);
   const [steps, setSteps] = useState<TourStep[]>([]);
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<TourPlaybackMode>("manual");
@@ -31,7 +32,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
   const open = steps.length > 0;
   // A member who has not chosen to start or skip the tour is still eligible.
   // Account age is not evidence that onboarding was actually seen.
-  const invitation = showWelcome && !invitationDismissed && !open;
+  const invitation = showWelcome && !invitationDismissed && !open && !pending;
   const step = steps[index];
 
   useEffect(() => { routeRef.current = pathname; }, [pathname]);
@@ -44,11 +45,16 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
 
   const dismiss = useCallback(() => {
     setInvitationDismissed(true);
+    setDismissalError(false);
     if (dismissed.current) return;
     dismissed.current = true;
     startTransition(async () => {
       try { await dismissOnboardingChecklistAction(); }
-      catch { dismissed.current = false; }
+      catch {
+        dismissed.current = false;
+        setDismissalError(true);
+        setInvitationDismissed(false);
+      }
     });
   }, []);
 
@@ -264,6 +270,7 @@ export function WelcomeGuide({ showWelcome }: { showWelcome: boolean }) {
             <Dialog.Title className="text-xl font-black">Welcome to PtahX</Dialog.Title>
             <Dialog.Description className="mt-2 text-sm text-[color:var(--px-text-muted)]">Learn how to find opportunities, build connections, publish updates and use the platform. Take the guided walkthrough at your own pace.</Dialog.Description>
             <div className="mt-5 grid gap-2">
+              {dismissalError ? <p role="alert" className="text-sm text-[color:var(--px-text)]">We could not save your welcome preference. Please try again.</p> : null}
               <Button type="button" onClick={begin} disabled={pending}>Start visual tour</Button>
               <Button type="button" variant="ghost" onClick={dismiss}>Explore on my own</Button>
             </div>
