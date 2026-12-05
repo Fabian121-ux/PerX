@@ -26,14 +26,14 @@ vi.mock("@/lib/db/prisma", () => ({
   getPrisma: vi.fn(() => ({
     enforcementAction: { findMany: mocks.enforcementFindMany },
     session: {
-      delete: mocks.deleteSession,
+      deleteMany: mocks.deleteSession,
       findUnique: mocks.sessionFindUnique,
       updateMany: mocks.sessionUpdateMany,
     },
   })),
 }));
 
-import { getCurrentUser, touchCurrentSession } from "@/lib/auth/session";
+import { getCurrentUser, touchCurrentSession, validateCurrentSessionAccess } from "@/lib/auth/session";
 
 function sessionUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -66,7 +66,7 @@ describe("session account enforcement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.enforcementFindMany.mockResolvedValue([]);
-    mocks.deleteSession.mockResolvedValue({});
+    mocks.deleteSession.mockReset().mockResolvedValue({ count: 1 });
     mocks.sessionUpdateMany.mockResolvedValue({ count: 1 });
   });
 
@@ -84,6 +84,31 @@ describe("session account enforcement", () => {
     expect(mocks.deleteSession).toHaveBeenCalledWith({
       where: { id: "session-1" },
     });
+  });
+
+  it("denies an expired session even when another request already removed it", async () => {
+    mocks.sessionFindUnique.mockResolvedValue({
+      expiresAt: new Date(0),
+      id: "session-1",
+      user: sessionUser(),
+    });
+    mocks.deleteSession.mockResolvedValue({ count: 0 });
+    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(validateCurrentSessionAccess()).resolves.toBe(false);
+    expect(mocks.deleteSession).toHaveBeenCalledWith({ where: { id: "session-1" } });
+    expect(mocks.sessionUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when invalid-session cleanup encounters a database error", async () => {
+    mocks.sessionFindUnique.mockResolvedValue({
+      expiresAt: new Date("2099-01-01T00:00:00.000Z"),
+      id: "session-1",
+      user: sessionUser({ isActive: false }),
+    });
+    mocks.deleteSession.mockRejectedValue(new Error("cleanup unavailable"));
+    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(touchCurrentSession()).resolves.toBe(false);
+    expect(mocks.sessionUpdateMany).not.toHaveBeenCalled();
   });
 
   it("allows an expired suspension and touches the still-valid session", async () => {
