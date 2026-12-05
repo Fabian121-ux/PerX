@@ -56,9 +56,17 @@ describe("media performance", () => {
       );
 
       const image = view.container.querySelector("img");
-      // A 44px avatar must not download a multi-megabyte upload. Doubling
-      // covers 2x displays.
-      expect(image?.getAttribute("data-sizes")).toBe("88px");
+      // sizes describes CSS pixels; the browser applies device pixel ratio.
+      expect(image?.getAttribute("data-sizes")).toBe("44px");
+    });
+
+    it.each([24, 40, 64, 96])("uses the actual %ipx avatar slot", (size) => {
+      const view = render(<Avatar name="Test user" size={size} src="https://cdn.test/a.jpg" />);
+      const image = view.container.querySelector("img");
+      const wrapper = view.container.firstElementChild as HTMLElement;
+      expect(image?.getAttribute("data-sizes")).toBe(`${size}px`);
+      expect(wrapper.style.width).toBe(`${size}px`);
+      expect(wrapper.style.height).toBe(`${size}px`);
     });
 
     it("is lazy by default so a long list fetches nothing off-screen", () => {
