@@ -11,6 +11,7 @@ import {
   getAccountAccessPolicy,
 } from "@/lib/account/enforcement";
 import { getPrisma } from "@/lib/db/prisma";
+import { logServerDataError } from "@/lib/logging/runtime";
 import { getServerEnv, hasDatabaseUrl } from "@/lib/env";
 
 export type CurrentUser = {
@@ -138,6 +139,16 @@ export async function destroySession() {
   });
 }
 
+/** An invalid session is denied even if another request already revoked it. */
+async function discardInvalidSession(id: string) {
+  try {
+    await getPrisma().session.deleteMany({ where: { id } });
+  } catch (error) {
+    // Cleanup is best effort; the caller must still deny the invalid session.
+    logServerDataError({ error, operation: "auth.session.cleanup", route: "/app" });
+  }
+}
+
 /**
  * Request-scoped memoization of the session lookup.
  *
@@ -210,7 +221,7 @@ async function loadCurrentUser(): Promise<CurrentUser | null> {
   if (!session || session.expiresAt <= new Date() || !session.user.isActive) {
     if (session) {
       // Clear invalid session from DB
-      await getPrisma().session.delete({ where: { id: session.id } });
+      await discardInvalidSession(session.id);
     }
     return null;
   }
@@ -232,7 +243,7 @@ async function loadCurrentUser(): Promise<CurrentUser | null> {
     new Date(),
   );
   if (!access.canAccessApplication) {
-    await getPrisma().session.delete({ where: { id: session.id } }).catch(() => {});
+    await discardInvalidSession(session.id);
     return null;
   }
 
@@ -308,13 +319,13 @@ export async function validateCurrentSessionAccess() {
   });
 
   if (!session || session.expiresAt <= new Date()) {
-    if (session) await getPrisma().session.delete({ where: { id: session.id } }).catch(() => {});
+    if (session) await discardInvalidSession(session.id);
     return false;
   }
 
   const access = evaluateAccountAccess(session.user);
   if (!access.canAccessApplication) {
-    await getPrisma().session.delete({ where: { id: session.id } }).catch(() => {});
+    await discardInvalidSession(session.id);
     return false;
   }
 
