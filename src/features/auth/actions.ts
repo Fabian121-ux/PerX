@@ -583,12 +583,18 @@ export async function signInAction(
     };
   }
 
-  await writeAuditLog({
-    actorId: user.id,
-    action: "auth.sign_in",
-    entityId: user.id,
-    entityType: "user",
-  });
+  try {
+    await writeAuditLog({
+      actorId: user.id,
+      action: "auth.sign_in",
+      entityId: user.id,
+      entityType: "user",
+    });
+  } catch (error) {
+    // The session has already been committed. An unexpected audit failure
+    // must not strand the user on a sign-in form with a valid session.
+    logServerDataError({ error, operation: "auth.sign_in.audit", route: "/sign-in" });
+  }
   redirect(nextPath);
 }
 
@@ -1021,12 +1027,18 @@ export async function resetPasswordAction(
       status: "error",
     };
   }
-  await writeAuditLog({
-    action: "auth.password_reset_completed",
-    actorId: consumed.userId,
-    entityId: consumed.userId,
-    entityType: "user",
-  });
+  try {
+    await writeAuditLog({
+      action: "auth.password_reset_completed",
+      actorId: consumed.userId,
+      entityId: consumed.userId,
+      entityType: "user",
+    });
+  } catch (error) {
+    // The password change and session revocation already committed.
+    // Do not imply that a consumed recovery link can be retried.
+    logServerDataError({ error, operation: "auth.password_reset.audit", route: "/reset-password" });
+  }
 
   redirect("/sign-in?passwordReset=1");
 }

@@ -10,6 +10,8 @@ import { hashEmailVerificationCode } from "@/lib/auth/email-verification";
 import { getResolvedDataMode, getSignupConfig, hasDatabaseUrl } from "@/lib/env";
 import { getPrisma } from "@/lib/db/prisma";
 import * as session from "@/lib/auth/session";
+import { writeAuditLog } from "@/lib/logging/audit";
+import { logServerDataError } from "@/lib/logging/runtime";
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
@@ -53,6 +55,11 @@ vi.mock("@/lib/auth/password", () => ({
     (pass, hash) => pass === "validpass" && hash === "hashed_validpass",
   ),
   hashPassword: vi.fn(() => "hashed_password"),
+}));
+
+vi.mock("@/lib/logging/runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/logging/runtime")>()),
+  logServerDataError: vi.fn(),
 }));
 
 vi.mock("@/lib/logging/audit", () => ({
@@ -496,6 +503,30 @@ describe("Auth Actions", () => {
         "REDIRECT:/verify-email?email=newuser%40test.com&status=pending",
       );
       expect(session.createSession).not.toHaveBeenCalled();
+    });
+
+    it("redirects after a successful session even if the audit helper unexpectedly throws", async () => {
+      vi.mocked(getPrisma).mockReturnValue({
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: "user_1",
+            emailVerifiedAt: new Date(),
+            passwordHash: "hashed_validpass",
+            isActive: true,
+          }),
+        },
+      } as never);
+      vi.mocked(writeAuditLog).mockRejectedValueOnce(new Error("audit unavailable"));
+      const formData = new FormData();
+      formData.set("email", "test@test.com");
+      formData.set("password", "validpass");
+      await expect(signInAction(idleState, formData)).rejects.toThrow("REDIRECT:/app");
+      expect(session.createSession).toHaveBeenCalledTimes(1);
+      expect(writeAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: "auth.sign_in" }));
+      expect(logServerDataError).toHaveBeenCalledWith(expect.objectContaining({
+        operation: "auth.sign_in.audit",
+        route: "/sign-in",
+      }));
     });
 
     it("creates session and redirects to /app on success", async () => {
