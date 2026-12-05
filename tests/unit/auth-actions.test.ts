@@ -582,6 +582,42 @@ describe("Auth Actions", () => {
       expect(session.createSession).not.toHaveBeenCalled();
     });
 
+    it("rejects a code that expires while verification is waiting for the account lock", async () => {
+      const digest = await hashEmailVerificationCode("123456");
+      const initial = new Date("2026-12-05T12:00:00Z");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(initial);
+      try {
+        const tx = {
+          $queryRaw: vi.fn(async () => {
+            vi.setSystemTime(new Date(initial.getTime() + 2_000));
+            return [{ locked: 1 }];
+          }),
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ id: "user_1", emailVerifiedAt: null, isActive: true }),
+            update: vi.fn(),
+          },
+          auditLog: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue({}) },
+          emailVerificationToken: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: "code_1", tokenHash: digest, expiresAt: new Date(initial.getTime() + 1_000), consumedAt: null,
+            }),
+            updateMany: vi.fn(),
+          },
+        };
+        vi.mocked(getPrisma).mockReturnValue({ $transaction: vi.fn((callback) => callback(tx)) } as never);
+        const data = new FormData();
+        data.set("email", "newuser@test.com");
+        data.set("code", "123456");
+        await expect(verifyEmailAction(idleState, data)).resolves.toMatchObject({ status: "error" });
+        expect(tx.emailVerificationToken.updateMany).not.toHaveBeenCalled();
+        expect(tx.user.update).not.toHaveBeenCalled();
+        expect(session.createSession).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("caps code guesses at five per five minutes even across server instances", async () => {
       const tx = {
         $queryRaw: vi.fn().mockResolvedValue([{ locked: 1 }]),
