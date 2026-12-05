@@ -12,16 +12,20 @@ export function isEmailVerificationDeliveryConfigured() {
 
 /** Codes are emailed, never embedded in an access URL or logged. */
 export async function deliverEmailVerification({
+  grantId,
   email,
   expiresAt,
   code,
 }: {
+  grantId: string;
   email: string;
   expiresAt: Date;
   code: string;
 }): Promise<EmailVerificationDeliveryOutcome> {
   const message = buildEmailVerificationEmail({ expiresAt, code });
-  // Idempotency applies to this single generated code, not the email address.
-  const idempotencyKey = `email-code-${crypto.createHash("sha256").update(email).update(":").update(code).digest("hex").slice(0, 32)}`;
+  // Deduplicate only retries of the same persisted grant. Separate issuances
+  // remain distinct even if their numeric values coincide. The provider key
+  // contains neither the email address nor any code-derived material.
+  const idempotencyKey = `email-code-${crypto.createHash("sha256").update(grantId).digest("hex")}`;
   return getEmailProvider().send({ ...message, idempotencyKey, to: email });
 }
