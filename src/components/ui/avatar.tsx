@@ -62,10 +62,11 @@ export function Avatar({
         priority={priority}
         /*
           Avatars never scale with the viewport, so a fixed hint is correct and
-          lets the optimizer serve exactly one small derivative. Doubling covers
-          2x displays without requesting the full original.
+          lets the browser select an appropriately sized derivative from the
+          optimizer srcset. The browser applies its own device pixel ratio,
+          so doubling this CSS width would overstate the rendered slot.
         */
-        sizes={`${size * 2}px`}
+        sizes={`${size}px`}
         src={src}
       />
     </span>
