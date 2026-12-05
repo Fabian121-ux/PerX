@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Trash2, UploadCloud } from "lucide-react";
 
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 import { prepareBrowserPhoto } from "@/lib/uploads/prepare-browser-photo";
 import { Button } from "@/components/ui/button";
 
@@ -40,6 +41,7 @@ export function ProfileImageUploader({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const uploadsEnabled = storageEnabled && !areImageUploadsPaused();
   const activeImage = previewUrl || imageUrl;
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -48,8 +50,8 @@ export function ProfileImageUploader({
     if (busy) return;
     setError("");
 
-    if (!storageEnabled) {
-      setError("Profile image storage is not configured for this environment.");
+    if (!uploadsEnabled) {
+      setError(areImageUploadsPaused() ? IMAGE_UPLOADS_PAUSED_MESSAGE : "Profile image storage is not configured for this environment.");
       return;
     }
 
@@ -163,7 +165,7 @@ export function ProfileImageUploader({
             <input
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
-              disabled={busy || !storageEnabled}
+              disabled={busy || !uploadsEnabled}
               id="profile-image-file"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
@@ -173,7 +175,7 @@ export function ProfileImageUploader({
               type="file"
             />
             <Button
-              disabled={busy || !storageEnabled}
+              disabled={busy || !uploadsEnabled}
               onClick={() => inputRef.current?.click()}
               type="button"
               variant="secondary"
@@ -188,9 +190,9 @@ export function ProfileImageUploader({
               </Button>
             ) : null}
           </div>
-          {!storageEnabled ? (
+          {!uploadsEnabled ? (
             <p className="mt-2 text-xs font-semibold text-[color:var(--px-warning)]">
-              Avatar storage is not configured in this environment.
+              {areImageUploadsPaused() ? IMAGE_UPLOADS_PAUSED_MESSAGE : "Avatar storage is not configured in this environment."}
             </p>
           ) : null}
         </div>

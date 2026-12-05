@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, Star, Trash2 } from "lucide-react";
 
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 import { prepareBrowserPhoto } from "@/lib/uploads/prepare-browser-photo";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,7 @@ export function ListingImageManager({
   opportunityId: string;
   storageEnabled: boolean;
 }) {
+  const uploadsEnabled = storageEnabled && !areImageUploadsPaused();
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
@@ -45,7 +47,7 @@ export function ListingImageManager({
 
   const upload = async () => {
     const file = inputRef.current?.files?.[0];
-    if (!file || busy) return;
+    if (!uploadsEnabled || !file || busy) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > maxBytes) {
       setError(`Choose a JPEG, PNG or WebP image up to ${maxSizeLabel}.`);
       return;
@@ -140,7 +142,7 @@ export function ListingImageManager({
         </p>
       </div>
 
-      {storageEnabled ? (
+      {uploadsEnabled ? (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid gap-2 text-sm font-semibold text-[color:var(--px-text)]">
             <span>Image file</span>
@@ -163,7 +165,7 @@ export function ListingImageManager({
         </div>
       ) : (
         <p className="rounded-[var(--px-radius-sm)] bg-amber-50 p-3 text-sm font-semibold text-amber-800">
-          Listing image storage is not configured, so uploads are unavailable.
+          {areImageUploadsPaused() ? IMAGE_UPLOADS_PAUSED_MESSAGE : "Listing image storage is not configured, so uploads are unavailable."}
         </p>
       )}
 

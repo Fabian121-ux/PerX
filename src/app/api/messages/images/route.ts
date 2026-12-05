@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 import { z } from "zod";
 
 import { assertAccountAccessWithClient, assertCanMessage } from "@/lib/account/enforcement";
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   if (!sessionHash) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const restriction = await assertCanMessage(user.id);
   if (restriction) return NextResponse.json({ error: restriction }, { status: 403 });
+  if (areImageUploadsPaused()) {
+    return NextResponse.json({ error: IMAGE_UPLOADS_PAUSED_MESSAGE }, { status: 503 });
+  }
   if (getResolvedDataMode() === "mock" || !hasDatabaseUrl() || !isMessageImageStorageConfigured()) {
     return NextResponse.json({ error: "Private photo sharing is not configured yet." }, { status: 503 });
   }

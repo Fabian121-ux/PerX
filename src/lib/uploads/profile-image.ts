@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { getServerEnv } from "@/lib/env";
+import { assertImageUploadsAllowed } from "@/lib/uploads/image-upload-policy";
 
 const allowedTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -62,6 +63,7 @@ export async function uploadProfileImage({
   file: File;
   userId: string;
 }): Promise<StoredProfileImage> {
+  assertImageUploadsAllowed();
   const env = getServerEnv();
   if (!isProfileImageStorageConfigured()) {
     throw new Error("Profile image storage is not configured.");

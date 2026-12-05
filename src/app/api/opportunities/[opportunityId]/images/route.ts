@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { assertCanPublish } from "@/lib/account/enforcement";
@@ -41,6 +42,9 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: accountRestriction }, { status: 403 });
   }
 
+  if (areImageUploadsPaused()) {
+    return NextResponse.json({ error: IMAGE_UPLOADS_PAUSED_MESSAGE }, { status: 503 });
+  }
   if (!isListingImageStorageConfigured()) {
     return NextResponse.json(
       { error: "Listing image storage is unavailable." },
