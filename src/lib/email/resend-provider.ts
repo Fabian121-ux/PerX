@@ -6,6 +6,7 @@ import type {
 } from "@/lib/email/provider";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+export const EMAIL_DELIVERY_TIMEOUT_MS = 10_000;
 
 /**
  * Map an HTTP status to a coarse, non-identifying reason.
@@ -61,6 +62,7 @@ export class ResendEmailProvider implements EmailProvider {
           "Idempotency-Key": message.idempotencyKey,
         },
         method: "POST",
+        signal: AbortSignal.timeout(EMAIL_DELIVERY_TIMEOUT_MS),
       });
 
       if (!response.ok) {
