@@ -184,6 +184,33 @@ describe("resend provider", () => {
     expect(result.reason).toBe("unauthorized");
   });
 
+  it("uses a bounded abort signal and classifies timeouts as safe network failures", async () => {
+    const { EMAIL_DELIVERY_TIMEOUT_MS } = await import("@/lib/email/resend-provider");
+    const { getEmailProvider } = await import("@/lib/email/service");
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    try {
+      fetchMock.mockImplementationOnce((_url: string, options: RequestInit) => {
+        expect(options.signal).toBe(controller.signal);
+        return new Promise((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () => reject(new Error("provider timeout")), { once: true });
+        });
+      });
+      const pending = getEmailProvider().send(message());
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      expect(EMAIL_DELIVERY_TIMEOUT_MS).toBe(10_000);
+      controller.abort();
+      await expect(pending).resolves.toEqual({
+        provider: "resend",
+        reason: "network",
+        status: "failed",
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("contains a network rejection inside the provider boundary", async () => {
     fetchMock.mockRejectedValue(new Error("ECONNREFUSED 10.0.0.1:443"));
     const { getEmailProvider } = await import("@/lib/email/service");
