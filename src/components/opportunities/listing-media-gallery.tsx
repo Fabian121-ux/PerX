@@ -14,11 +14,14 @@ export function ListingMediaGallery({ photos }: { photos: ListingPhoto[] }) {
   const [active, setActive] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const count = photos.length;
-  const photo = photos[active];
+  // A refresh can remove the selected photo. Clamp before rendering so the
+  // remaining gallery stays available instead of disappearing.
+  const activeIndex = Math.min(active, Math.max(0, count - 1));
+  const photo = photos[activeIndex];
   if (!photo) return null;
 
-  const previous = () => setActive((index) => (index - 1 + count) % count);
-  const next = () => setActive((index) => (index + 1) % count);
+  const previous = () => setActive((index) => (Math.min(index, count - 1) - 1 + count) % count);
+  const next = () => setActive((index) => (Math.min(index, count - 1) + 1) % count);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (count < 2) return;
     if (event.key === "ArrowLeft") { event.preventDefault(); previous(); }
@@ -51,14 +54,14 @@ export function ListingMediaGallery({ photos }: { photos: ListingPhoto[] }) {
         alt={photo.alt}
         className="object-cover"
         fill
-        priority={active === 0}
+        priority={activeIndex === 0}
         sizes="(max-width: 1024px) 100vw, 820px"
         src={photo.src}
       />
       {count > 1 ? (
         <>
           <span aria-live="polite" className="absolute right-3 top-3 z-20 rounded-full bg-black/75 px-3 py-1 text-xs font-black text-white">
-            {active + 1} / {count}
+            {activeIndex + 1} / {count}
           </span>
           <button
             aria-label="Previous photo"
