@@ -98,6 +98,29 @@ describe("visual product tour", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("restores the welcome invitation and retries when saving the preference fails", async () => {
+    mocks.dismiss.mockRejectedValueOnce(new Error("write unavailable")).mockResolvedValueOnce(undefined);
+    render(<WelcomeGuide showWelcome />);
+    fireEvent.click(screen.getByRole("button", { name: "Explore on my own" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not save your welcome preference.");
+    expect(screen.getByRole("dialog", { name: "Welcome to PtahX" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Explore on my own" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocks.dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the active tour open after a failed preference save and offers retry on exit", async () => {
+    mocks.dismiss.mockRejectedValueOnce(new Error("write unavailable"));
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    render(<WelcomeGuide showWelcome />);
+    fireEvent.click(screen.getByRole("button", { name: "Start visual tour" }));
+    expect(await screen.findByRole("dialog", { name: "Your Home feed" })).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: "Welcome to PtahX" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close visual tour" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not save your welcome preference.");
+    expect(screen.getByRole("dialog", { name: "Welcome to PtahX" })).toBeVisible();
+  });
+
   it("does not automatically show the invitation after the saved dismissal", () => {
     render(<WelcomeGuide showWelcome={false} />);
     expect(screen.queryByRole("dialog", { name: "Welcome to PtahX" })).toBeNull();
