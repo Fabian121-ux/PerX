@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth/email-verification";
 import { buildEmailVerificationEmail } from "@/lib/email/templates/email-verification";
 
-describe("five-minute email verification codes", () => {
+describe("30-minute email verification codes", () => {
   it("generates six-digit codes (including leading zeros) and accepts only exact numeric input", () => {
     for (let i = 0; i < 40; i++) {
       const code = createEmailVerificationCode();
@@ -22,7 +22,7 @@ describe("five-minute email verification codes", () => {
     expect(isEmailVerificationCode("1234567")).toBe(false);
     expect(isEmailVerificationCode("12 456")).toBe(false);
     expect(isEmailVerificationCode("12345x")).toBe(false);
-    expect(EMAIL_VERIFICATION_CODE_TTL_MINUTES).toBe(5);
+    expect(EMAIL_VERIFICATION_CODE_TTL_MINUTES).toBe(30);
   });
 
   it("stores a slow hash and correctly checks the single-use credential", async () => {
@@ -35,16 +35,16 @@ describe("five-minute email verification codes", () => {
     expect(await verifyEmailVerificationCode(code, "bad hash")).toBe(false);
   });
 
-  it("sends a code, not an activation link, with the stated five-minute lifetime", () => {
+  it("sends a code, not an activation link, with the stated 30-minute lifetime", () => {
     const message = buildEmailVerificationEmail({
       code: "123456",
-      expiresAt: new Date(Date.now() + 5 * 60_000),
+      expiresAt: new Date(Date.now() + 30 * 60_000),
     });
     expect(message.subject).toBe("Your PtahX verification code");
     expect(message.text).toContain("123456");
     expect(message.html).toContain("123456");
-    expect(message.text).toContain("5 minutes");
-    expect(message.html).toContain("5 minutes");
+    expect(message.text).toContain("30 minutes");
+    expect(message.html).toContain("30 minutes");
     expect(message.html).toContain("https://www.ptahx.com/icons/favicon-48x48.png");
     expect(message.html).not.toContain("verify-email?token=");
     expect(message.text).not.toContain("https://www.ptahx.com/verify-email");

@@ -200,9 +200,13 @@ describe("Auth Actions", () => {
       formData.set("accountClassification", "INTERNAL_ADMIN");
       formData.set("roles", "ADMIN");
 
+      const issuedAfter = Date.now();
       await expect(signUpAction(idleState, formData)).rejects.toThrow(
         "REDIRECT:/verify-email?status=sent&email=test%40test.com",
       );
+      const expiresAt = tx.emailVerificationToken.create.mock.calls[0][0].data.expiresAt as Date;
+      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(issuedAfter + 30 * 60_000);
+      expect(expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 30 * 60_000);
       expect(tx.notification.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           title: "Welcome to PtahX",
@@ -531,7 +535,7 @@ describe("Auth Actions", () => {
         auditLog: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue({}) },
         emailVerificationToken: {
           findFirst: vi.fn().mockResolvedValue({
-            id: "code_1", tokenHash: digest, expiresAt: new Date(Date.now() + 5 * 60_000), consumedAt: null,
+            id: "code_1", tokenHash: digest, expiresAt: new Date(Date.now() + 20 * 60_000), consumedAt: null,
           }),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
@@ -580,6 +584,42 @@ describe("Auth Actions", () => {
       });
       expect(tx.user.update).not.toHaveBeenCalled();
       expect(session.createSession).not.toHaveBeenCalled();
+    });
+
+    it("rejects a code that expires while verification is waiting for the account lock", async () => {
+      const digest = await hashEmailVerificationCode("123456");
+      const initial = new Date("2026-12-05T12:00:00Z");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(initial);
+      try {
+        const tx = {
+          $queryRaw: vi.fn(async () => {
+            vi.setSystemTime(new Date(initial.getTime() + 2_000));
+            return [{ locked: 1 }];
+          }),
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ id: "user_1", emailVerifiedAt: null, isActive: true }),
+            update: vi.fn(),
+          },
+          auditLog: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue({}) },
+          emailVerificationToken: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: "code_1", tokenHash: digest, expiresAt: new Date(initial.getTime() + 1_000), consumedAt: null,
+            }),
+            updateMany: vi.fn(),
+          },
+        };
+        vi.mocked(getPrisma).mockReturnValue({ $transaction: vi.fn((callback) => callback(tx)) } as never);
+        const data = new FormData();
+        data.set("email", "newuser@test.com");
+        data.set("code", "123456");
+        await expect(verifyEmailAction(idleState, data)).resolves.toMatchObject({ status: "error" });
+        expect(tx.emailVerificationToken.updateMany).not.toHaveBeenCalled();
+        expect(tx.user.update).not.toHaveBeenCalled();
+        expect(session.createSession).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("caps code guesses at five per five minutes even across server instances", async () => {
@@ -685,6 +725,33 @@ describe("Auth Actions", () => {
         status: "error",
       });
       expect(tx.user.update).not.toHaveBeenCalled();
+    });
+
+    it("issues a fresh 30-minute code on resend without changing the request limit", async () => {
+      const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([{ locked: 1 }]),
+        user: { findUnique: vi.fn().mockResolvedValue({ id: "user_1", email: "newuser@test.com", emailVerifiedAt: null, isActive: true }) },
+        emailVerificationToken: {
+          count: vi.fn().mockResolvedValue(0),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          create: vi.fn().mockResolvedValue({ id: "new_code" }),
+        },
+      };
+      vi.mocked(getPrisma).mockReturnValue({ $transaction: vi.fn((callback) => callback(tx)) } as never);
+      const formData = new FormData();
+      formData.set("email", "newuser@test.com");
+      const issuedAfter = Date.now();
+      await expect(resendEmailVerificationAction(idleState, formData)).resolves.toMatchObject({ status: "success" });
+      const expiresAt = tx.emailVerificationToken.create.mock.calls[0][0].data.expiresAt as Date;
+      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(issuedAfter + 30 * 60_000);
+      expect(expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 30 * 60_000);
+      expect(tx.emailVerificationToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { userId: "user_1", consumedAt: null },
+      }));
+      tx.emailVerificationToken.count.mockResolvedValue(6);
+      tx.emailVerificationToken.create.mockClear();
+      await expect(resendEmailVerificationAction(idleState, formData)).resolves.toMatchObject({ status: "success" });
+      expect(tx.emailVerificationToken.create).not.toHaveBeenCalled();
     });
 
     it("does not reveal whether an address exists when a link is resent", async () => {

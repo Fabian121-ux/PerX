@@ -4,6 +4,7 @@ import { ResendEmailVerificationForm, VerifyEmailForm } from "@/components/auth/
 import { PublicPageShell } from "@/components/standard-page";
 import { Card } from "@/components/ui/card";
 import { FormNotice } from "@/components/ui/form-notice";
+import { EMAIL_VERIFICATION_CODE_TTL_MINUTES } from "@/lib/auth/email-verification";
 import { isEmailVerificationDeliveryConfigured } from "@/lib/auth/email-verification-delivery";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function VerifyEmailPage({
           <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">
             {legacyToken
               ? "Complete verification to continue."
-              : "Check your inbox. Copy the six-digit code and enter it below. It is valid for 5 minutes."}
+              : `Check your inbox. Copy the six-digit code and enter it below. It is valid for ${EMAIL_VERIFICATION_CODE_TTL_MINUTES} minutes.`}
           </p>
 
           {params.status === "sent" && (

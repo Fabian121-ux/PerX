@@ -1,3 +1,5 @@
+import { EMAIL_VERIFICATION_CODE_TTL_MINUTES } from "@/lib/auth/email-verification";
+
 const PTAHX_LOGO_URL = "https://www.ptahx.com/icons/favicon-48x48.png";
 
 export function buildEmailVerificationEmail({
@@ -12,7 +14,7 @@ export function buildEmailVerificationEmail({
     "",
     code,
     "",
-    "Enter this code on the verification page. It expires 5 minutes after it was issued and can only be used once.",
+    `Enter this code on the verification page. It expires ${EMAIL_VERIFICATION_CODE_TTL_MINUTES} minutes after it was issued and can only be used once.`,
     "If you did not request it, ignore this email.",
   ].join("\n");
 
@@ -24,7 +26,7 @@ export function buildEmailVerificationEmail({
     '<h1 style="font-size:26px;margin:24px 0 8px">Verify your email</h1>',
     '<p style="font-size:15px;line-height:1.6;color:#52637a">Copy this code into PtahX to activate your account.</p>',
     '<p style="margin:24px 0;padding:18px;border-radius:12px;background:#f0f4ff;color:#173477;font-size:32px;letter-spacing:9px;text-align:center;font-weight:800;font-family:Arial,Helvetica,sans-serif">' + code + '</p>',
-    '<p style="color:#52637a;font-size:13px">Expires in <strong>5 minutes</strong>. The code can only be used once.</p>',
+    '<p style="color:#52637a;font-size:13px">Expires in <strong>' + EMAIL_VERIFICATION_CODE_TTL_MINUTES + ' minutes</strong>. The code can only be used once.</p>',
     '<p style="color:#64748b;font-size:12px;margin-top:26px">If you did not request a PtahX account, you can ignore this email.</p>',
     '</td></tr></table></div>',
   ].join("");
