@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMocks = vi.hoisted(() => ({
+  lock: vi.fn(),
   count: vi.fn(),
   create: vi.fn(),
   findFirst: vi.fn(),
@@ -38,7 +39,17 @@ describe("password reset tokens", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMocks.updateMany.mockResolvedValue({ count: 1 });
-    prismaMocks.create.mockResolvedValue({});
+    prismaMocks.create.mockReset().mockResolvedValue({});
+    prismaMocks.count.mockResolvedValue(0);
+    prismaMocks.lock.mockResolvedValue([{ locked: 1 }]);
+    prismaMocks.transaction.mockImplementation((callback) => callback({
+      $queryRaw: prismaMocks.lock,
+      passwordResetToken: {
+        count: prismaMocks.count,
+        create: prismaMocks.create,
+        updateMany: prismaMocks.updateMany,
+      },
+    }));
   });
 
   it("stores only a hash of the emitted token", async () => {
@@ -59,6 +70,45 @@ describe("password reset tokens", () => {
         where: { consumedAt: null, userId: "user-1" },
       }),
     );
+  });
+
+  it("rechecks the public request limit after acquiring the account lock", async () => {
+    prismaMocks.count.mockResolvedValue(MAX_ACTIVE_RESET_TOKENS_PER_USER);
+    await expect(issuePasswordResetToken({ userId: "user-1" })).rejects.toThrow("request limit");
+    expect(prismaMocks.lock).toHaveBeenCalledTimes(1);
+    expect(prismaMocks.lock.mock.invocationCallOrder[0]).toBeLessThan(prismaMocks.count.mock.invocationCallOrder[0]);
+    expect(prismaMocks.updateMany).not.toHaveBeenCalled();
+    expect(prismaMocks.create).not.toHaveBeenCalled();
+  });
+
+  it("retains existing admin-authorized issuance behavior", async () => {
+    prismaMocks.count.mockResolvedValue(MAX_ACTIVE_RESET_TOKENS_PER_USER);
+    await issuePasswordResetToken({ userId: "user-1", requestedByAdminId: "admin-1" });
+    expect(prismaMocks.lock).toHaveBeenCalledTimes(1);
+    expect(prismaMocks.count).not.toHaveBeenCalled();
+    expect(prismaMocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ requestedByAdminId: "admin-1", userId: "user-1" }),
+    }));
+  });
+
+  it("rejects the replacement transaction if creating the new grant fails", async () => {
+    let committed = false;
+    prismaMocks.transaction.mockImplementation(async (callback) => {
+      const result = await callback({
+        $queryRaw: prismaMocks.lock,
+        passwordResetToken: {
+          count: prismaMocks.count,
+          create: prismaMocks.create,
+          updateMany: prismaMocks.updateMany,
+        },
+      });
+      committed = true;
+      return result;
+    });
+    prismaMocks.create.mockRejectedValueOnce(new Error("insert failed"));
+    await expect(issuePasswordResetToken({ userId: "user-1" })).rejects.toThrow("insert failed");
+    expect(prismaMocks.updateMany).toHaveBeenCalledTimes(1);
+    expect(committed).toBe(false);
   });
 
   it("expires grants within the configured window", async () => {
