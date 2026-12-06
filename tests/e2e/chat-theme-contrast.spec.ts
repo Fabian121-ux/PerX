@@ -99,6 +99,15 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(appearance.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/app/track");
+    const darkSummary = page.getByRole("region", { name: "Your product updates, one place" });
+    await expect(darkSummary).toBeVisible();
+    await expect(darkSummary).toHaveCSS("background-color", "rgb(25, 25, 25)");
+    await expect(darkSummary).toHaveCSS("background-image", "none");
+    await expect(darkSummary.getByText("PtahX deliveries", { exact: true })).toHaveCSS("color", "rgb(232, 199, 94)");
+    await expect(darkSummary.getByText("Product agreements on this page", { exact: true })).toHaveCSS("color", "rgb(199, 199, 199)");
+    expect(await darkSummary.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await expect(page.getByRole("heading", { name: "Shipment details", exact: true })).toBeVisible();
     await page.goto("/app/messages");
     const workspace = page.getByRole("region", { name: "Message workspace" });
     const list = page.getByRole("complementary", { name: "Conversation list" });
@@ -186,6 +195,15 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await page.reload();
     await expect(history.getByText(firstBody, { exact: true })).toHaveCount(1);
     await expect(history.getByText(secondBody, { exact: true })).toHaveCount(1);
+    await page.goto("/app/track");
+    const lightSummary = page.getByRole("region", { name: "Your product updates, one place" });
+    await expect(lightSummary).toBeVisible();
+    await expect(lightSummary).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(lightSummary).toHaveCSS("background-image", "none");
+    await expect(lightSummary.getByText("PtahX deliveries", { exact: true })).toHaveCSS("color", "rgb(118, 83, 0)");
+    await expect(lightSummary.getByText("Product agreements on this page", { exact: true })).toHaveCSS("color", "rgb(89, 89, 89)");
+    expect(await lightSummary.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await expect(page.getByRole("heading", { name: "Shipment details", exact: true })).toBeVisible();
   } finally {
     enforceTestDatabaseIsolation();
     try {
