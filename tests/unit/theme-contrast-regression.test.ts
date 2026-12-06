@@ -70,6 +70,18 @@ describe("site-wide readable text and button colour pairs", () => {
     expect(ratio("#141414", "#d4af37")).toBeGreaterThanOrEqual(7);
   });
 
+  it("keeps tracking summary text and shared metric accents in the current theme", () => {
+    const metrics = readFileSync(join(process.cwd(), "src/components/app-section.tsx"), "utf8");
+    expect(metrics).toContain("bg-[color:var(--px-primary-soft)]");
+    expect(metrics).not.toMatch(/rgba\(15,76,129|rgba\(124,58,237|linear-gradient/);
+    for (const mode of ["light", "dark"] as const) {
+      const surface = themeToken("px-surface-soft", mode);
+      expect(ratio(themeToken("px-text", mode), surface)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(themeToken("px-text-muted", mode), surface)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(themeToken("px-primary-ink", mode), surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("preserves green success status surfaces instead of recolouring to gold", () => {
     const aliases = css.slice(css.indexOf("  .bg-blue-50,"), css.indexOf("  .ring-blue-100,"));
     expect(aliases).not.toContain(".bg-emerald-50");
