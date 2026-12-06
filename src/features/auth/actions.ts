@@ -139,6 +139,7 @@ function duplicateTargetIncludes(
 }
 
 type PendingEmailVerification = {
+  grantId: string;
   email: string;
   expiresAt: Date;
   code: string;
@@ -212,10 +213,11 @@ async function issueVerificationCode(email: string, force = false): Promise<Pend
       where: { userId: user.id, consumedAt: null },
     });
     const expiresAt = new Date(now.getTime() + EMAIL_VERIFICATION_CODE_TTL_MINUTES * 60_000);
-    await tx.emailVerificationToken.create({
+    const grant = await tx.emailVerificationToken.create({
       data: { userId: user.id, tokenHash, expiresAt },
+      select: { id: true },
     });
-    return { email: user.email, expiresAt, code };
+    return { grantId: grant.id, email: user.email, expiresAt, code };
   });
 }
 
@@ -384,15 +386,17 @@ export async function signUpAction(
       const expiresAt = new Date(
         Date.now() + EMAIL_VERIFICATION_CODE_TTL_MINUTES * 60_000,
       );
-      await tx.emailVerificationToken.create({
+      const grant = await tx.emailVerificationToken.create({
         data: {
           expiresAt,
           tokenHash: verificationHash,
           userId: user.id,
         },
+        select: { id: true },
       });
 
       return {
+        grantId: grant.id,
         email: parsed.data.email,
         expiresAt,
         status: "created" as const,
@@ -423,6 +427,7 @@ export async function signUpAction(
 
     createdUserId = transactionResult.userId;
     pendingVerification = {
+      grantId: transactionResult.grantId,
       email: transactionResult.email,
       expiresAt: transactionResult.expiresAt,
       code: transactionResult.code,
