@@ -60,7 +60,7 @@ function AgreementCard({ agreement, selected = false, cursor, shipment }: { agre
     <Card className={`min-w-0 overflow-hidden ${selected ? "ring-2 ring-[color:var(--px-primary)]" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <span className="inline-flex rounded-full bg-[color:var(--px-primary-soft)] px-2.5 py-1 text-[11px] font-black text-[color:var(--px-primary)]">
+          <span className="inline-flex rounded-full bg-[color:var(--px-primary-soft)] px-2.5 py-1 text-[11px] font-black text-[color:var(--px-primary-ink)]">
             {product ? "Product agreement" : "Service or project agreement"}
           </span>
           {selected ? <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-black text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-100">Selected for tracking</span> : null}
@@ -115,7 +115,7 @@ function AgreementCard({ agreement, selected = false, cursor, shipment }: { agre
         {product && !selected ? (
           <Link
             aria-label={`Track ${agreement.proposal?.opportunity?.title ?? "this product"} on the map`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[color:var(--px-primary)] bg-[color:var(--px-primary-soft)] px-3 text-sm font-black text-[color:var(--px-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[color:var(--px-primary)] bg-[color:var(--px-primary-soft)] px-3 text-sm font-black text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
             href={`/app/track?deal=${encodeURIComponent(agreement.id)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`}
           >
             Track this item <ArrowRight aria-hidden size={16} />
@@ -205,35 +205,34 @@ export default async function TrackingPage({
       description="See the progress of your product agreements and recorded deliveries. Live parcel tracking starts only when a verified courier feed is connected."
       actions={<TrackingAutoRefresh />}
     >
-      <section className="overflow-hidden rounded-[24px] bg-[linear-gradient(130deg,#061936,#0d3370)] p-5 text-white shadow-lg sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-100">PtahX deliveries</p>
-            <h2 className="mt-2 text-xl font-black sm:text-2xl">Your product updates, one place</h2>
-            <p className="mt-2 text-sm leading-6 text-white/85">
+      <section aria-labelledby="tracking-summary-heading" className="min-w-0 rounded-[var(--px-radius)] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 text-[color:var(--px-text)] shadow-[var(--px-shadow)] sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-2xl">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-[color:var(--px-primary-ink)]">PtahX deliveries</p>
+            <h2 id="tracking-summary-heading" className="mt-2 text-xl font-black sm:text-2xl">Your product updates, one place</h2>
+            <p className="mt-2 text-sm leading-6 text-[color:var(--px-text-muted)]">
               Product agreements appear here automatically after a deal is created.
-              Agreement changes refresh every minute while you have this page open.
-              We will not say an item has shipped until a carrier confirms it.
+              Shipping status is shown only when confirmed by a carrier.
             </p>
           </div>
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white">
-            <ShieldCheck aria-hidden size={17} /> Your agreements only
+          <span className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-primary-soft)] px-3 py-2 text-xs font-bold text-[color:var(--px-primary-ink)]">
+            <ShieldCheck aria-hidden className="shrink-0" size={17} /> Your agreements only
           </span>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-3">
-            <p className="text-xs font-bold text-white/80">Product agreements on this page</p>
-            <p className="mt-1 text-2xl font-black text-white">{productAgreements.length}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
+          <div className="min-w-0 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3">
+            <p className="break-words text-xs font-bold text-[color:var(--px-text-muted)]">Product agreements on this page</p>
+            <p className="mt-1 text-2xl font-black text-[color:var(--px-text)]">{productAgreements.length}</p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-3">
-            <p className="text-xs font-bold text-white/80">Selected item: courier location</p>
-            <p className="mt-1 text-2xl font-black text-white">{shipment?.location ? "1" : "0"}</p>
-            <p className="text-[11px] text-white/80">{shipment?.location ? "Verified event received" : "No verified location yet"}</p>
+          <div className="min-w-0 rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3">
+            <p className="break-words text-xs font-bold text-[color:var(--px-text-muted)]">Selected item: courier location</p>
+            <p className="mt-1 text-2xl font-black text-[color:var(--px-text)]">{shipment?.location ? "1" : "0"}</p>
+            <p className="text-[11px] leading-4 text-[color:var(--px-text-muted)]">{shipment?.location ? "Verified event received" : "No verified location yet"}</p>
           </div>
         </div>
       </section>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
         <div className="order-2 min-w-0 space-y-5 lg:order-1">
           <section aria-labelledby="product-track-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">

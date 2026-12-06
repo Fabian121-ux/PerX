@@ -64,6 +64,19 @@ describe("connected tracking centre", () => {
     expect(html).not.toContain("<iframe");
   });
 
+  it("renders the tracking summary with current theme tokens instead of the legacy navy gradient", async () => {
+    const html = renderToStaticMarkup(await TrackingPage({ searchParams: Promise.resolve({}) }));
+    const summary = html.match(/<section aria-labelledby="tracking-summary-heading"[\s\S]*?<\/section>/)?.[0];
+    expect(summary).toBeDefined();
+    expect(summary).toContain("bg-[color:var(--px-surface)]");
+    expect(summary).toContain("bg-[color:var(--px-surface-soft)]");
+    expect(summary).toContain("text-[color:var(--px-primary-ink)]");
+    expect(summary).toContain("text-[color:var(--px-text-muted)]");
+    expect(summary).not.toMatch(/linear-gradient|#061936|#0d3370|text-white|text-blue-/i);
+    expect(summary).toContain("Shipping status is shown only when confirmed by a carrier.");
+    expect(html).toContain("Shipment details");
+  });
+
   it("only requests carrier data for participant-authorized product agreements", async () => {
     const html = renderToStaticMarkup(await TrackingPage({
       searchParams: Promise.resolve({ deal: "unrelated-secret-deal" }),

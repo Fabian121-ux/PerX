@@ -33,7 +33,7 @@ export function TrackingMapPanel({
     >
       <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]">
             <MapPin aria-hidden size={21} />
           </span>
           <div>
@@ -78,7 +78,7 @@ export function TrackingMapPanel({
         <div className="mx-4 mb-4 grid min-h-48 place-items-center rounded-2xl border border-dashed border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-5 text-center sm:mx-5 sm:mb-5">
           <div className="max-w-xs">
             {hasLocation ? (
-              <ShieldCheck aria-hidden className="mx-auto text-[color:var(--px-primary)]" size={32} />
+              <ShieldCheck aria-hidden className="mx-auto text-[color:var(--px-primary-ink)]" size={32} />
             ) : (
               <MapPinOff aria-hidden className="mx-auto text-[color:var(--px-text-muted)]" size={32} />
             )}
@@ -106,7 +106,7 @@ export function TrackingMapPanel({
           {open ? "Hide map" : "Open interactive map"}
         </button>
         <a
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[color:var(--px-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={getTrackingMapExternalUrl(location)}
           rel="noopener noreferrer"
           target="_blank"
