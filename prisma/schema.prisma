@@ -391,8 +391,26 @@ model Session {
   userAgent  String?
   ipAddress  String?
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushSubscription WebPushSubscription?
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+// One opt-in browser subscription per authenticated session. Session
+// revocation (including password reset) removes its subscription.
+model WebPushSubscription {
+  id           String   @id @default(cuid())
+  sessionId    String   @unique
+  endpointHash String   @unique
+  endpoint     String
+  p256dh       String
+  auth         String
+  expiresAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  session      Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
   @@index([expiresAt])
 }
 
