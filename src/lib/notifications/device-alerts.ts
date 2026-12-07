@@ -4,7 +4,9 @@ import { useSyncExternalStore } from "react";
 
 const preferenceKey = "ptahx-device-alerts";
 const preferenceEvent = "ptahx-device-alerts-changed";
+const audiblePreferenceKey = "ptahx-device-alerts-audible";
 let fallback = false;
+let audibleFallback = false;
 
 export function deviceAlertsSupported() {
   return typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator && window.isSecureContext;
@@ -36,6 +38,18 @@ export function useDeviceAlertsEnabled() {
 export function useDeviceAlertsSupported() {
   return useSyncExternalStore(subscribe, deviceAlertsSupported, () => false);
 }
+export function audibleDeviceAlertsEnabled() {
+  try { return localStorage.getItem(audiblePreferenceKey) === "true"; }
+  catch { return audibleFallback; }
+}
+export function setAudibleDeviceAlertsEnabled(value: boolean) {
+  audibleFallback = value;
+  try { localStorage.setItem(audiblePreferenceKey, String(value)); } catch { /* storage unavailable */ }
+  window.dispatchEvent(new Event(preferenceEvent));
+}
+export function useAudibleDeviceAlertsEnabled() {
+  return useSyncExternalStore(subscribe, audibleDeviceAlertsEnabled, () => false);
+}
 const tag = "ptahx-background-activity";
 
 export async function showDeviceActivity(test = false) {
@@ -49,7 +63,7 @@ export async function showDeviceActivity(test = false) {
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     tag,
-    silent: true,
+    silent: !audibleDeviceAlertsEnabled(),
     data: { type: "ptahx-activity" },
   });
   return true;
