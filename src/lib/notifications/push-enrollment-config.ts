@@ -1,8 +1,14 @@
 import "server-only";
+import type { PushVapidConfig } from "./push-transport";
 
-// Enrollment is deliberately unavailable until an audited sender, VAPID
-// configuration, dispatch lifecycle and coordinated DB rollout exist.
-// Do not replace this with a public/client-controlled feature flag.
-export function getPushEnrollmentConfig(): { publicKey: string } | null {
+// Keep production sending and enrollment disabled until migration, role,
+// scheduler and real-device checks are complete. Both paths will share this
+// server-only readiness boundary; no client-controlled activation.
+export function getPushDispatchConfig(): PushVapidConfig | null {
   return null;
+}
+
+export function getPushEnrollmentConfig(): { publicKey: string } | null {
+  const config = getPushDispatchConfig();
+  return config ? { publicKey: config.publicKey } : null;
 }
