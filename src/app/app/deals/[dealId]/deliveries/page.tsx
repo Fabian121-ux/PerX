@@ -19,6 +19,7 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
   const { error } = (await searchParams) ?? {};
   const deal = await getDealForUser(dealId, user.id);
   if (!deal) notFound();
+  const product = deal.proposal?.opportunity?.type === "PRODUCT";
   const participant = deal.participants.find(
     (entry: { userId: string }) => entry.userId === user.id,
   );
@@ -42,12 +43,22 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
     getDeliveryApprovalDecision(deal, user.id, submittedMilestone.id).allowed;
 
   return (
-    <AppSection description="Authorized providers submit milestone work and clients record review decisions. Payment is not active for provider-disabled Deals." title="Deliveries">
+    <AppSection description={product ? "Coordinate product fulfillment, record delivery details and review the agreed milestone. Courier booking is not handled by PtahX yet." : "Authorized providers submit milestone work and clients record review decisions. Payment is not active for provider-disabled Deals."} title={product ? "Manage product delivery" : "Deliveries"}>
       <div className="mb-4 flex flex-wrap gap-2"><ButtonLink variant="secondary" href={`/app/deals/${deal.id}`}>Back to agreement</ButtonLink></div>
+      {product ? <Card className="space-y-3">
+        <h2 className="font-black text-[color:var(--px-text)]">Arrange and track delivery</h2>
+        <p className="text-sm leading-6 text-[color:var(--px-text-muted)]">Agree delivery arrangements in your Deal discussion. A seller can record the completed fulfillment milestone below, and the buyer can review it. This does not book a courier, verify dispatch, or confirm payment.</p>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={`/app/track?deal=${encodeURIComponent(deal.id)}`}>Track this product</ButtonLink>
+          <ButtonLink href="/app/logistics" variant="secondary">Find logistics partners</ButtonLink>
+          <ButtonLink href={`/app/deals/${deal.id}`} variant="secondary">Open agreement and discussion</ButtonLink>
+        </div>
+        <p className="text-xs leading-5 text-[color:var(--px-text-muted)]">A tracking reference you enter in milestone notes is seller-reported, not carrier-verified. Do not enter private addresses or payment details in these records.</p>
+      </Card> : null}
       {error ? <FormNotice className="mb-4" tone="warning">{error === "check-delivery-fields" ? "Check the delivery fields and try again." : "That action is not available for the current agreement state. Review the latest details below."}</FormNotice> : null}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <h2 className="font-semibold text-[color:var(--px-text)]">Submit delivery</h2>
+          <h2 className="font-semibold text-[color:var(--px-text)]">{product ? "Record fulfillment for review" : "Submit delivery"}</h2>
           {canSubmit && deal.status === "IN_PROGRESS" && activeMilestones.length ? (
             <form action={submitDeliveryAction} className="mt-4 grid gap-4">
               <input name="dealId" type="hidden" value={deal.id} />
@@ -61,17 +72,17 @@ export default async function DeliveriesPage({ params, searchParams }: { params:
                 </Select>
               </Field>
               <Field label="Title">
-                <Input maxLength={140} name="title" required />
+                <Input maxLength={140} name="title" placeholder={product ? "e.g. Product handed over" : undefined} required />
               </Field>
               <Field label="Notes">
-                <Textarea maxLength={2000} name="notes" required />
+                <Textarea maxLength={2000} name="notes" placeholder={product ? "Record completed fulfillment details and any courier reference, if available." : undefined} required />
               </Field>
-              <DealSubmitButton label="Submit delivery" pendingLabel="Submitting…" />
+              <DealSubmitButton label={product ? "Submit fulfillment for review" : "Submit delivery"} pendingLabel="Submitting…" />
             </form>
           ) : (
             <p className="mt-4 rounded-xl bg-[color:var(--px-muted)] p-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
               {canSubmit
-                ? "No milestone is currently open for delivery."
+                ? product ? "No milestone is currently open for fulfillment. You can still use the agreement discussion to coordinate delivery." : "No milestone is currently open for delivery."
                 : "Only the assigned provider can submit milestone work."}
             </p>
           )}
