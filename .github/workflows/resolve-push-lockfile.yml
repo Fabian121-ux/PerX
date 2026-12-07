@@ -1,0 +1,27 @@
+name: Resolve pinned Web Push dependency
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/resolve-push-lockfile.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Generate lockfile from npm registry without executing package scripts
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact web-push@3.6.7
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact @types/web-push@3.6.4
+          git diff -- package.json package-lock.json
+      - name: Check dependency advisories
+        run: npm audit --omit=dev --audit-level=high
