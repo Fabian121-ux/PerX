@@ -34,6 +34,7 @@ test("chat bubbles follow the selected app theme even when the device theme disa
         [randomUUID(), id],
       );
     }
+    await db.query('INSERT INTO "Notification" (id, "userId", type, title, body) VALUES ($1, $2, \'SYSTEM\', $3, $4)', [randomUUID(), viewer, "Test announcement", "Isolated notification fixture"]);
     await db.query('INSERT INTO "Connection" (id, "requesterId", "receiverId", status, "updatedAt") VALUES ($1, $2, $3, \'ACCEPTED\', NOW())', [randomUUID(), viewer, other]);
     await db.query('INSERT INTO "Conversation" (id, "updatedAt") VALUES ($1, NOW())', [conversation]);
     for (const user of [viewer, other]) {
@@ -51,6 +52,18 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/app", { timeout: 60_000 });
+    const activity = page.getByText("PtahX announcement", { exact: true });
+    await expect(activity).toBeVisible({ timeout: 30_000 });
+    const banner = page.locator('[data-activity-banner]');
+    await expect(banner).toBeVisible();
+    await expect(banner.locator('img[src="/icons/icon-192.png"]')).toBeVisible();
+    expect(await banner.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(64);
+    await banner.getByRole("button", { name: "Dismiss activity alert" }).click();
+    await expect(banner).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Open the PtahX getting started guide" })).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
+
     await expect(page.getByRole("button", { name: "Open the PtahX getting started guide" })).toHaveCount(0);
     if (testInfo.project.name === "mobile-chrome") {
       await page.getByRole("button", { name: "Open secondary menu" }).click();
