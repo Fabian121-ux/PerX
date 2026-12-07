@@ -17,7 +17,7 @@ import { CursorPagination } from "@/components/cursor-pagination";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
-import { getUserDealsPage } from "@/lib/data/app";
+import { getDealForUser, getUserDealsPage } from "@/lib/data/app";
 import { getVerifiedShipmentForDeal, type VerifiedShipment } from "@/lib/tracking/shipment-provider";
 
 /**
@@ -131,7 +131,7 @@ function AgreementCard({ agreement, selected = false, cursor, shipment }: { agre
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={`/app/deals/${agreement.id}/deliveries`}
         >
-          <ClipboardCheck aria-hidden size={16} /> Delivery records
+          <ClipboardCheck aria-hidden size={16} /> {product ? "Manage delivery" : "Delivery records"}
         </Link>
       </div>
     </Card>
@@ -189,12 +189,22 @@ export default async function TrackingPage({
   const otherAgreements = agreements.filter(
     (deal) => deal.proposal?.opportunity?.type !== "PRODUCT",
   );
-  // The selection is restricted to the current authorized result page.
-  // Never let a URL parameter authorize fetching a different user's shipment.
-  const selectedProduct =
-    productAgreements.find((deal) => deal.id === selectedDealId) ??
-    productAgreements[0] ??
-    null;
+  // A direct link from an older Deal must select that exact product, even
+  // outside the current cursor page. Only the participant-scoped lookup may
+  // authorize a provider request; never trust the query parameter itself.
+  let selectedProduct = productAgreements.find((deal) => deal.id === selectedDealId) ?? null;
+  if (selectedDealId && selectedDealId.length <= 160 && !selectedProduct) {
+    const requested = await getDealForUser(selectedDealId, user.id) as TrackedAgreement | null;
+    if (requested?.proposal?.opportunity?.type === "PRODUCT" && requested.id === selectedDealId) {
+      selectedProduct = { ...requested, statusHistory: [...(requested.statusHistory ?? [])].sort((a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8) };
+    }
+  }
+  const requestedUnavailable = Boolean(selectedDealId && !selectedProduct);
+  selectedProduct ??= productAgreements[0] ?? null;
+  const visibleProducts = selectedProduct && !productAgreements.some((deal) => deal.id === selectedProduct?.id)
+    ? [selectedProduct, ...productAgreements]
+    : productAgreements;
   const shipment = selectedProduct
     ? await getVerifiedShipmentForDeal(selectedProduct.id)
     : null;
@@ -232,6 +242,7 @@ export default async function TrackingPage({
         </div>
       </section>
 
+      {requestedUnavailable ? <p role="status" className="rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 text-sm text-[color:var(--px-text-muted)]">The requested product agreement is unavailable. {selectedProduct ? "Showing your latest available product instead." : "Choose an available product agreement."}</p> : null}
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
         <div className="order-2 min-w-0 space-y-5 lg:order-1">
           <section aria-labelledby="product-track-heading" className="space-y-3">
@@ -241,8 +252,8 @@ export default async function TrackingPage({
               </h2>
               <Truck aria-hidden className="text-[color:var(--px-primary)]" size={20} />
             </div>
-            {productAgreements.length ? (
-              productAgreements.map((deal) => (
+            {visibleProducts.length ? (
+              visibleProducts.map((deal) => (
                 <AgreementCard
                   agreement={deal}
                   cursor={cursor}
@@ -277,9 +288,10 @@ export default async function TrackingPage({
                 ? selectedProduct.proposal?.opportunity?.title
                 : "Choose a product agreement once it is created."}
             </p>
+            {selectedProduct ? <ButtonLink href={`/app/deals/${selectedProduct.id}/deliveries`} variant="primary"><Truck aria-hidden size={16} className="mr-2" />Manage delivery</ButtonLink> : null}
             {shipment ? <CarrierShipmentDetails shipment={shipment} /> : (
               <p className="rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 text-sm leading-6 text-[color:var(--px-text-muted)]" role="status">
-                No verified shipment information is available right now. The parcel may not be booked yet, or the courier service may be offline.
+                No verified shipment information is available right now. Arrange delivery with the seller or a logistics partner. PtahX cannot confirm booking or dispatch without a carrier update.
               </p>
             )}
           </Card>
@@ -287,9 +299,9 @@ export default async function TrackingPage({
           <Card>
             <h2 className="font-black text-[color:var(--px-text)]">What happens next?</h2>
             <ol className="mt-3 space-y-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
-              <li><strong className="text-[color:var(--px-text)]">1. Agree:</strong> You and the seller complete a proper Deal.</li>
-              <li><strong className="text-[color:var(--px-text)]">2. Ship:</strong> A connected courier confirms collection and sends tracking updates.</li>
-              <li><strong className="text-[color:var(--px-text)]">3. Follow:</strong> PtahX can then display verified parcel status and an approximate location.</li>
+              <li><strong className="text-[color:var(--px-text)]">1. Agree:</strong> Accept the product proposal to create an agreement.</li>
+              <li><strong className="text-[color:var(--px-text)]">2. Arrange delivery:</strong> Use Manage delivery to record agreed fulfillment and coordinate with the seller. A courier booking must be arranged separately.</li>
+              <li><strong className="text-[color:var(--px-text)]">3. Follow:</strong> When a connected courier reports a shipment, PtahX displays its status and last reported area.</li>
             </ol>
             <p className="mt-3 rounded-xl bg-[color:var(--px-muted)] p-3 text-xs leading-5 text-[color:var(--px-text-muted)]">
               Step 2 needs a courier integration. Deal delivery records are not proof that a physical parcel was sent.

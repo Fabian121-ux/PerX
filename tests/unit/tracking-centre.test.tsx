@@ -7,12 +7,13 @@ import { getFeatureById, searchFeatures } from "@/lib/navigation/feature-registr
 const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   getUserDealsPage: vi.fn(),
+  getDealForUser: vi.fn(),
   getVerifiedShipmentForDeal: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ requireUser: mocks.requireUser }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/lib/data/app", () => ({ getUserDealsPage: mocks.getUserDealsPage }));
+vi.mock("@/lib/data/app", () => ({ getUserDealsPage: mocks.getUserDealsPage, getDealForUser: mocks.getDealForUser }));
 vi.mock("@/lib/tracking/shipment-provider", () => ({ getVerifiedShipmentForDeal: mocks.getVerifiedShipmentForDeal }));
 
 import TrackingPage from "@/app/app/track/page";
@@ -22,6 +23,7 @@ describe("connected tracking centre", () => {
     vi.clearAllMocks();
     mocks.requireUser.mockResolvedValue({ id: "user-alice" });
     mocks.getVerifiedShipmentForDeal.mockResolvedValue(null);
+    mocks.getDealForUser.mockResolvedValue(null);
     mocks.getUserDealsPage.mockResolvedValue({
       cursor: null,
       nextCursor: null,
@@ -84,6 +86,8 @@ describe("connected tracking centre", () => {
     expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledTimes(1);
     expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledWith("deal-visible");
     expect(html).not.toContain("unrelated-secret-deal");
+    expect(mocks.getDealForUser).toHaveBeenCalledWith("unrelated-secret-deal", "user-alice");
+    expect(html).toContain("The requested product agreement is unavailable.");
     expect(html).toContain("Selected for tracking");
   });
 
@@ -121,8 +125,37 @@ describe("connected tracking centre", () => {
     });
     const html = renderToStaticMarkup(await TrackingPage({ searchParams: Promise.resolve({ deal: "deal-second" }) }));
     expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledWith("deal-second");
+    expect(mocks.getDealForUser).not.toHaveBeenCalled();
     expect(html).toContain("/app/track?deal=deal-visible");
     expect(html).toContain("Second item");
+  });
+
+  it("selects an authorized older product directly instead of tracking the wrong agreement", async () => {
+    mocks.getDealForUser.mockResolvedValue({
+      id: "older-product", status: "IN_PROGRESS",
+      proposal: { opportunity: { title: "Older product agreement", type: "PRODUCT" } },
+      statusHistory: [],
+    });
+    const html = renderToStaticMarkup(await TrackingPage({ searchParams: Promise.resolve({ deal: "older-product" }) }));
+    expect(mocks.getDealForUser).toHaveBeenCalledWith("older-product", "user-alice");
+    expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledTimes(1);
+    expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledWith("older-product");
+    expect(html).toContain("Older product agreement");
+    expect(html).toContain("/app/deals/older-product/deliveries");
+    expect(html).toContain("Manage delivery");
+    expect(html).not.toContain("The requested product agreement is unavailable.");
+  });
+
+  it("does not request courier data for a service agreement selected by URL", async () => {
+    mocks.getDealForUser.mockResolvedValue({
+      id: "service-1", status: "IN_PROGRESS",
+      proposal: { opportunity: { title: "Service agreement", type: "SERVICE" } }, statusHistory: [],
+    });
+    const html = renderToStaticMarkup(await TrackingPage({ searchParams: Promise.resolve({ deal: "service-1" }) }));
+    expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledTimes(1);
+    expect(mocks.getVerifiedShipmentForDeal).toHaveBeenCalledWith("deal-visible");
+    expect(html).toContain("The requested product agreement is unavailable.");
+    expect(html).not.toContain("Service agreement");
   });
 
   it("does not claim a parcel exists when no agreement exists", async () => {

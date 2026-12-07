@@ -79,6 +79,26 @@ describe("participant-authorized Deal room", () => {
     expect(view.getByText(/not a wallet/i)).toBeInTheDocument();
   });
 
+  it("exposes product delivery coordination and tracking for both participants", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-provider", roles: ["FREELANCER"] });
+    mocks.getDealForUser.mockResolvedValue({ ...deal, proposal: { ...deal.proposal, opportunity: { title: "Product agreement", type: "PRODUCT" } } });
+    const room = render(await page());
+    expect(room.getByRole("link", { name: "Manage delivery" })).toHaveAttribute("href", "/app/deals/deal-real-1/deliveries");
+    expect(room.getByRole("link", { name: "Track this product" })).toHaveAttribute("href", "/app/track?deal=deal-real-1");
+    room.unmount();
+    const delivery = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(delivery.getByRole("heading", { name: "Manage product delivery" })).toBeInTheDocument();
+    expect(delivery.getByRole("link", { name: "Find logistics partners" })).toHaveAttribute("href", "/app/logistics");
+    expect(delivery.getByRole("link", { name: "Track this product" })).toHaveAttribute("href", "/app/track?deal=deal-real-1");
+    expect(delivery.getByText(/seller-reported, not carrier-verified/i)).toBeInTheDocument();
+    expect(delivery.getByRole("button", { name: "Submit fulfillment for review" })).toBeInTheDocument();
+    delivery.unmount();
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-buyer", roles: ["CLIENT"] });
+    const buyer = render(await DeliveriesPage({ params: Promise.resolve({ dealId: deal.id }) }));
+    expect(buyer.getByRole("link", { name: "Track this product" })).toBeInTheDocument();
+    expect(buyer.queryByRole("button", { name: "Submit fulfillment for review" })).not.toBeInTheDocument();
+  });
+
   it("does not link an inaccessible or removed chat", async () => {
     mocks.getConversationForUser.mockResolvedValue(null);
     const view = render(await page());

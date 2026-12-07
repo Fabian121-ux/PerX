@@ -46,6 +46,7 @@ export default async function DealWorkspacePage({
   const deal = await getDealForUser(dealId, user.id);
   if (!deal) notFound();
 
+  const product = deal.proposal?.opportunity?.type === "PRODUCT";
   const milestones = deal.milestones ?? [];
   const participants = deal.participants ?? [];
   const history = deal.statusHistory ?? [];
@@ -127,7 +128,7 @@ export default async function DealWorkspacePage({
 
       <nav aria-label="Deal workspace sections" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/milestones`}><ClipboardCheck aria-hidden size={17} /> Milestones</Link>
-        <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/deliveries`}><PackageCheck aria-hidden size={17} /> Deliveries</Link>
+        <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/deliveries`}><PackageCheck aria-hidden size={17} /> {product ? "Manage delivery" : "Deliveries"}</Link>
         <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-elevated)] px-3 text-sm font-bold text-[color:var(--px-text)] hover:bg-[color:var(--px-hover)]" href={`/app/deals/${deal.id}/escrow`}><LockKeyhole aria-hidden size={17} /> Agreement state</Link>
         {discussionHref ? (
           <Link className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[color:var(--px-primary)] px-3 text-sm font-black text-white hover:bg-[color:var(--px-primary-strong)]" href={discussionHref}><MessageSquareText aria-hidden size={17} /> Discussion</Link>
@@ -135,6 +136,12 @@ export default async function DealWorkspacePage({
           <span className="flex min-h-12 items-center justify-center rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] px-3 text-center text-xs font-semibold text-[color:var(--px-text-muted)]">No linked discussion</span>
         )}
       </nav>
+
+      {product ? <Card className="mt-4 space-y-3">
+        <h2 className="font-black text-[color:var(--px-text)]">Product delivery</h2>
+        <p className="text-sm leading-6 text-[color:var(--px-text-muted)]">Coordinate fulfillment in Manage delivery. Tracking shows verified carrier updates when available; an accepted agreement does not book a courier.</p>
+        <ButtonLink href={`/app/track?deal=${encodeURIComponent(deal.id)}`} variant="secondary"><Truck aria-hidden size={16} className="mr-2" />Track this product</ButtonLink>
+      </Card> : null}
 
       {completed ? (
         <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-4 text-[color:var(--px-text)]">
