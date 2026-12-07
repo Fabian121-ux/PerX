@@ -410,6 +410,7 @@ model WebPushSubscription {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   session      Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  dispatches   WebPushDispatch[]
 
   @@index([expiresAt])
 }
@@ -1224,6 +1225,7 @@ model Notification {
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   broadcast   AdminBroadcast?  @relation(fields: [broadcastId], references: [id], onDelete: SetNull)
+  pushDispatches WebPushDispatch[]
 
   @@unique([userId, broadcastId])
   @@index([userId, readAt, createdAt])
@@ -1450,4 +1452,29 @@ model EmailVerificationToken {
 
   @@index([userId, createdAt])
   @@index([expiresAt])
+}
+
+enum WebPushDispatchStatus {
+  PENDING
+  ACCEPTED
+  DISCARDED
+}
+
+model WebPushDispatch {
+  id             String @id @default(cuid())
+  subscriptionId String
+  notificationId String
+  status         WebPushDispatchStatus @default(PENDING)
+  attempts       Int @default(0)
+  nextAttemptAt  DateTime @default(now())
+  leaseToken     String?
+  leaseUntil     DateTime?
+  createdAt      DateTime @default(now())
+  subscription   WebPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, notificationId])
+  @@index([status, nextAttemptAt, leaseUntil])
+  @@index([notificationId])
+  @@index([createdAt])
 }
