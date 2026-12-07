@@ -138,6 +138,30 @@ self.addEventListener("fetch", (event) => {
 });
 
 
+// Web Push receive boundary. The future authenticated dispatcher sends only
+// a versioned activity signal. Never render sender-provided text, URLs,
+// account identity, sound settings, or icon paths on a shared lock screen.
+// This does not subscribe a browser or send messages from the server.
+self.addEventListener("push", (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    return;
+  }
+  if (!payload || payload.type !== "ptahx-activity" || payload.version !== 1) return;
+  // Match the existing privacy-safe device-alert tag and click destination.
+  event.waitUntil(self.registration.showNotification("PtahX", {
+    body: "You have new activity. Open PtahX to view it.",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: "ptahx-activity",
+    renotify: false,
+    silent: true,
+    data: { type: "ptahx-activity" },
+  }));
+});
+
 // Device alerts contain no account identity, message text or arbitrary URL.
 // A click opens the signed-in notification center; server auth is rechecked.
 self.addEventListener("notificationclick", (event) => {
