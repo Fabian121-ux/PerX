@@ -66,6 +66,26 @@ describe("authenticated activity banners endpoint", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("includes eligible system announcements and broadcasts with private generic copy", async () => {
+    mocks.notifications.mockResolvedValue([
+      { id: "system-1", type: "SYSTEM", body: "Private announcement" },
+      { id: "broadcast-1", type: "BROADCAST", body: "Broadcast body" },
+    ]);
+    const body = await (await GET(request())).json();
+    expect(body.notifications).toEqual([
+      { id: "notification:system-1", notificationId: "system-1", kind: "activity", title: "PtahX announcement", body: "Open News to view this announcement.", href: "/app/news" },
+      { id: "notification:broadcast-1", notificationId: "broadcast-1", kind: "activity", title: "PtahX announcement", body: "Open News to view this announcement.", href: "/app/news" },
+    ]);
+    const where = mocks.notifications.mock.calls[0][0].where;
+    expect(where.OR[1]).toEqual({
+      userId: "viewer",
+      OR: [
+        { broadcast: { is: { OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }], sentAt: { not: null } } }, broadcastId: { not: null }, type: "BROADCAST" },
+        { broadcastId: null, type: "SYSTEM" },
+      ],
+    });
+  });
+
   it("rejects a stale tab before reading a different account", async () => {
     const response = await GET(new Request("https://ptahx.test/api/activity-banners", { headers: { "x-ptahx-viewer": "other" } }));
     expect(response.status).toBe(409);
