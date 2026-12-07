@@ -217,6 +217,25 @@ test("chat bubbles follow the selected app theme even when the device theme disa
     await expect(lightSummary.getByText("Product agreements on this page", { exact: true })).toHaveCSS("color", "rgb(89, 89, 89)");
     expect(await lightSummary.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     await expect(page.getByRole("heading", { name: "Shipment details", exact: true })).toBeVisible();
+
+    // Exercise the real authenticated map controls, without depending on
+    // third-party tile servers or leaking any fixture coordinates externally.
+    const map = page.getByRole("region", { name: "Interactive tracking map" });
+    let mapRequests = 0;
+    await page.route("https://www.openstreetmap.org/export/embed.html**", async (route) => {
+      mapRequests += 1;
+      expect(new URL(route.request().url()).searchParams.has("marker")).toBe(false);
+      await route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>Map fixture loaded</body></html>" });
+    });
+    await expect(map.locator("iframe")).toHaveCount(0);
+    expect(mapRequests).toBe(0);
+    await map.getByRole("button", { name: "Open interactive map" }).click();
+    await expect(map.locator("iframe")).toBeVisible();
+    await expect(map.frameLocator("iframe").getByText("Map fixture loaded")).toBeVisible();
+    expect(mapRequests).toBe(1);
+    await map.getByRole("button", { name: "Hide map" }).click();
+    await expect(map.locator("iframe")).toHaveCount(0);
+    await page.unroute("https://www.openstreetmap.org/export/embed.html**");
   } finally {
     enforceTestDatabaseIsolation();
     try {
