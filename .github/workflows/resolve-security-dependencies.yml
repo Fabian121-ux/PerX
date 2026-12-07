@@ -1,0 +1,46 @@
+name: Resolve security dependency updates
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/resolve-security-dependencies.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Baseline audit and patched version discovery
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/audit-before.json" || test -s "$RUNNER_TEMP/audit-before.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/audit-before.json"));
+            if (!report.vulnerabilities) throw Error("Audit unavailable");
+            console.log("BASELINE",JSON.stringify(report.metadata.vulnerabilities));
+            for(const [name,v] of Object.entries(report.vulnerabilities)) console.log("FINDING",JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}));
+          '
+          npm view next@16 version --json
+          npm view zod@4 version --json
+      - name: Resolve compatible updates without package scripts
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          git diff -- package.json package-lock.json
+      - name: Assess remaining production vulnerabilities
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/audit-after.json" || test -s "$RUNNER_TEMP/audit-after.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/audit-after.json"));
+            if (!report.vulnerabilities) throw Error("Audit unavailable");
+            console.log("AFTER",JSON.stringify(report.metadata.vulnerabilities));
+            for(const [name,v] of Object.entries(report.vulnerabilities)) console.log("REMAINING",JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}));
+          '
