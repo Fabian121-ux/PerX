@@ -23,8 +23,10 @@ export function TrackingMapPanel({
   location?: VerifiedCarrierLocation | null;
 }) {
   const [open, setOpen] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const hasLocation = isVerifiedCarrierLocation(location);
+  const mapUrl = getTrackingMapUrl(location);
+  const loadFailed = failedUrl === mapUrl;
 
   return (
     <section
@@ -61,15 +63,16 @@ export function TrackingMapPanel({
         <div className="relative h-[290px] w-full border-y border-[color:var(--px-border)] bg-[color:var(--px-muted)] sm:h-[360px]">
           {loadFailed ? (
             <div role="alert" className="grid h-full place-items-center p-5 text-center text-sm font-semibold text-[color:var(--px-text)]">
-              Map could not load. Please check your network or open OpenStreetMap below.
+              Map could not load. Reopen the map to retry or use OpenStreetMap below.
             </div>
           ) : (
             <iframe
               className="h-full w-full border-0"
               loading="lazy"
-              onError={() => setLoadFailed(true)}
+              key={mapUrl}
+              onError={() => setFailedUrl(mapUrl)}
               referrerPolicy="strict-origin-when-cross-origin"
-              src={getTrackingMapUrl(location)}
+              src={mapUrl}
               title={hasLocation ? "Approximate verified courier area" : "General map of Nigeria — not your parcel location"}
             />
           )}
@@ -88,7 +91,7 @@ export function TrackingMapPanel({
             <p className="mt-1 text-xs leading-5 text-[color:var(--px-text-muted)]">
               {hasLocation
                 ? "Open the map to see the last reported area. It may not be the parcel's current position."
-                : "We have not received a courier location. Showing a fake moving pin will mislead you."}
+                : "No courier location has been received. You can explore the general map without a parcel marker."}
             </p>
           </div>
         </div>
@@ -99,7 +102,7 @@ export function TrackingMapPanel({
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white transition hover:bg-[color:var(--px-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           onClick={() => {
             setOpen((old) => !old);
-            setLoadFailed(false);
+            setFailedUrl(null);
           }}
           type="button"
         >
