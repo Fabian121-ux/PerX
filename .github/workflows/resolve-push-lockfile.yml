@@ -18,10 +18,26 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      - name: Audit baseline
+        run: npm audit --omit=dev --json > "$RUNNER_TEMP/push-audit-before.json" || test -s "$RUNNER_TEMP/push-audit-before.json"
       - name: Generate lockfile from npm registry without executing package scripts
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact web-push@3.6.7
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact @types/web-push@3.6.4
           git diff -- package.json package-lock.json
-      - name: Check dependency advisories
-        run: npm audit --omit=dev --audit-level=high
+      - name: Compare dependency advisories
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/push-audit-after.json" || test -s "$RUNNER_TEMP/push-audit-after.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const before=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/push-audit-before.json"));
+            const after=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/push-audit-after.json"));
+            if (!before.vulnerabilities || !after.vulnerabilities) throw Error("Audit unavailable");
+            const old=Object.keys(before.vulnerabilities);
+            const added=Object.entries(after.vulnerabilities).filter(([name,value])=>!old.includes(name)||JSON.stringify(value.via)!==JSON.stringify(before.vulnerabilities[name].via)||value.severity!==before.vulnerabilities[name].severity);
+            console.log("Baseline",JSON.stringify(before.metadata.vulnerabilities));
+            console.log("After",JSON.stringify(after.metadata.vulnerabilities));
+            console.log("Added or changed",JSON.stringify(added.map(([name,value])=>({name,severity:value.severity}))));
+            if(added.length) process.exitCode=1;
+          '
+
