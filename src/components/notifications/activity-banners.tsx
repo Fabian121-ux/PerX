@@ -4,12 +4,18 @@ import { X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NotificationActionLink } from "@/components/notifications/notification-action-link";
 import { useActivityBannersEnabled, useConnectionPostAlertsEnabled } from "@/components/notifications/activity-banner-preference";
 import { clearDeviceAlerts, showDeviceActivity, useDeviceAlertsEnabled } from "@/lib/notifications/device-alerts";
 import { ACTIVITY_VIEWER_HEADER, retryDelayMs } from "@/lib/notifications/polling";
 import { ACTIVITY_POLL_MS, collectNewActivity, isCurrentActivityDestination, loadSeenNotifications, mergeActivityQueue, saveSeenNotifications, type ActivityBanner, type ActivityBannerSnapshot } from "@/lib/notifications/activity-banners";
+
+function subscribeVisibility(callback: () => void) {
+  document.addEventListener("visibilitychange", callback);
+  return () => document.removeEventListener("visibilitychange", callback);
+}
+function pageVisible() { return document.visibilityState === "visible"; }
 
 export function ActivityBanners({ userId }: { userId: string }) {
   const enabled = useActivityBannersEnabled();
@@ -23,13 +29,7 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
   const pathRef = useRef(pathname);
   const [queue, setQueue] = useState<ActivityBanner[]>([]);
   const [pausedId, setPausedId] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const update = () => setVisible(document.visibilityState === "visible");
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, []);
+  const visible = useSyncExternalStore(subscribeVisibility, pageVisible, () => false);
 
   useEffect(() => { pathRef.current = pathname; }, [pathname]);
   useEffect(() => {
