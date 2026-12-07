@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, MapPin, MapPinOff, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, MapPin, MapPinOff, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -23,10 +23,9 @@ export function TrackingMapPanel({
   location?: VerifiedCarrierLocation | null;
 }) {
   const [open, setOpen] = useState(false);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const hasLocation = isVerifiedCarrierLocation(location);
   const mapUrl = getTrackingMapUrl(location);
-  const loadFailed = failedUrl === mapUrl;
 
   return (
     <section
@@ -61,21 +60,14 @@ export function TrackingMapPanel({
 
       {open ? (
         <div className="relative h-[290px] w-full border-y border-[color:var(--px-border)] bg-[color:var(--px-muted)] sm:h-[360px]">
-          {loadFailed ? (
-            <div role="alert" className="grid h-full place-items-center p-5 text-center text-sm font-semibold text-[color:var(--px-text)]">
-              Map could not load. Reopen the map to retry or use OpenStreetMap below.
-            </div>
-          ) : (
-            <iframe
-              className="h-full w-full border-0"
-              loading="lazy"
-              key={mapUrl}
-              onError={() => setFailedUrl(mapUrl)}
-              referrerPolicy="strict-origin-when-cross-origin"
-              src={mapUrl}
-              title={hasLocation ? "Approximate verified courier area" : "General map of Nigeria — not your parcel location"}
-            />
-          )}
+          <iframe
+            className="h-full w-full border-0"
+            loading="lazy"
+            key={`${mapUrl}:${reload}`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            src={mapUrl}
+            title={hasLocation ? "Approximate verified courier area" : "General map of Nigeria — not your parcel location"}
+          />
         </div>
       ) : (
         <div className="mx-4 mb-4 grid min-h-48 place-items-center rounded-2xl border border-dashed border-[color:var(--px-border-strong)] bg-[color:var(--px-surface-soft)] p-5 text-center sm:mx-5 sm:mb-5">
@@ -102,12 +94,12 @@ export function TrackingMapPanel({
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-black text-white transition hover:bg-[color:var(--px-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           onClick={() => {
             setOpen((old) => !old);
-            setFailedUrl(null);
           }}
           type="button"
         >
           {open ? "Hide map" : "Open interactive map"}
         </button>
+        {open ? <button type="button" onClick={() => setReload((value) => value + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[color:var(--px-border-strong)] px-3 text-xs font-bold text-[color:var(--px-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"><RefreshCw aria-hidden size={15} /> Reload map</button> : null}
         <a
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[color:var(--px-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           href={getTrackingMapExternalUrl(location)}
@@ -117,7 +109,7 @@ export function TrackingMapPanel({
           OpenStreetMap <ArrowUpRight aria-hidden size={15} />
         </a>
         <p className="w-full text-[11px] leading-5 text-[color:var(--px-text-muted)]">
-          © OpenStreetMap contributors. Opening the map contacts OpenStreetMap.
+          © OpenStreetMap contributors. Opening the map contacts OpenStreetMap. If the map is blank, reload it or open OpenStreetMap directly.
           {hasLocation
             ? ` Carrier: ${location.carrierName}. Reported ${new Date(location.observedAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}.`
             : " This is a general map, not a live delivery tracker."}
