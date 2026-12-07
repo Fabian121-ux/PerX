@@ -26,8 +26,8 @@ export function isVerifiedCarrierLocation(
     input.latitude <= 90 &&
     input.longitude >= -180 &&
     input.longitude <= 180 &&
-    input.carrierName.trim().length > 0 &&
-    Number.isFinite(Date.parse(input.observedAt)),
+    typeof input.carrierName === "string" && input.carrierName.trim().length > 0 &&
+    typeof input.observedAt === "string" && Number.isFinite(Date.parse(input.observedAt)),
   );
 }
 
