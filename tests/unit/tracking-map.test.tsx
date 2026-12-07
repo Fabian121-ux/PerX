@@ -56,6 +56,22 @@ describe("real map without fake parcel location", () => {
     expect(screen.queryByTitle("General map of Nigeria — not your parcel location")).toBeNull();
   });
 
+  it("rejects malformed carrier identity without throwing", () => {
+    expect(isVerifiedCarrierLocation({ ...reported, carrierName: null } as never)).toBe(false);
+    expect(isVerifiedCarrierLocation({ ...reported, observedAt: 12345 } as never)).toBe(false);
+    expect(getTrackingMapUrl({ ...reported, carrierName: null } as never)).not.toContain("marker=");
+  });
+
+  it("recovers a failed general map when a verified location arrives", () => {
+    const view = render(<TrackingMapPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "Open interactive map" }));
+    fireEvent.error(screen.getByTitle("General map of Nigeria — not your parcel location"));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    view.rerender(<TrackingMapPanel location={reported} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTitle("Approximate verified courier area").getAttribute("src")).toContain("marker=");
+  });
+
   it("accepts an actual verified courier area without claiming it is live", () => {
     render(<TrackingMapPanel location={reported} />);
     expect(screen.getByText("Verified courier location available")).toBeTruthy();
