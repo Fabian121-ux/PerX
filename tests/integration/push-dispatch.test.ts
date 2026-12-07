@@ -2,7 +2,7 @@ import { createECDH, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as databaseModule from "@/lib/db/prisma";
 import { registerSessionPushSubscription } from "@/lib/notifications/push-subscription-store";
-import { claimPushDispatches, discoverPushDispatches, finishPushClaim, getPushRetryAt, runPushDispatchBatch } from "@/lib/notifications/push-dispatch";
+import { claimPushDispatches, discoverPushDispatches, hasPushWork, finishPushClaim, getPushRetryAt, runPushDispatchBatch } from "@/lib/notifications/push-dispatch";
 import { getIsolatedTestDatabaseUrl } from "../e2e/utils/db-guard";
 import { authorizationFixtures, createAuthorizationDatabase, withAuthorizationTransaction } from "../utils/authorization-fixtures";
 
@@ -75,6 +75,34 @@ describe.runIf(enabled)("durable push dispatch on isolated PostgreSQL", () => {
         expect(await finishPushClaim(third, { status: "accepted" }, retryAt)).toBe("ACCEPTED");
         expect(await discoverPushDispatches(retryAt)).toBe(0);
         expect(await client.webPushDispatch.findMany({ where: { subscriptionId: subscription.id }, select: { notificationId: true, status: true, attempts: true } })).toEqual([{ notificationId: notice.id, status: "ACCEPTED", attempts: 3 }]);
+      } finally { spy.mockRestore(); }
+    });
+  });
+
+  it("wakes the scheduler only for eligible new notifications or due retries", async () => {
+    await withAuthorizationTransaction(database, async (client) => {
+      const spy = vi.spyOn(databaseModule, "getPrisma").mockReturnValue(client);
+      try {
+        const { owner, other, subscription, createNotification } = await setup(client);
+        expect(await hasPushWork()).toBe(false);
+        await createNotification(other.id);
+        await createNotification(owner.id, { readAt: new Date() });
+        await createNotification(owner.id, { createdAt: new Date(subscription.createdAt.getTime() - 1000) });
+        expect(await hasPushWork()).toBe(false);
+        await createNotification(owner.id);
+        const now = new Date();
+        expect(await hasPushWork(now)).toBe(true);
+        expect(await discoverPushDispatches(now)).toBe(1);
+        expect(await hasPushWork(now)).toBe(true);
+        const [claim] = await claimPushDispatches(now);
+        expect(await hasPushWork(now)).toBe(false);
+        expect(await finishPushClaim(claim, { status: "retry", retryAfter: "30" }, now)).toBe("PENDING");
+        expect(await hasPushWork(now)).toBe(false);
+        const due = new Date(now.getTime() + 30_000);
+        expect(await hasPushWork(due)).toBe(true);
+        const [retry] = await claimPushDispatches(due);
+        expect(await finishPushClaim(retry, { status: "accepted" }, due)).toBe("ACCEPTED");
+        expect(await hasPushWork(due)).toBe(false);
       } finally { spy.mockRestore(); }
     });
   });

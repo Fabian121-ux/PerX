@@ -47,6 +47,15 @@ export async function discoverPushDispatches(now = new Date()) {
   `;
 }
 
+// Same read-only predicate used by the database scheduler. This is a test
+// and operational diagnostic; do not add another query to every dispatch batch.
+export async function hasPushWork(now = new Date()) {
+  const rows = await getPrisma().$queryRaw<{ available: boolean }[]>`
+    SELECT ptahx_internal.has_push_work(${now}::timestamp without time zone) AS available
+  `;
+  return rows[0]?.available === true;
+}
+
 export type PushClaim = { id: string; leaseToken: string; attempts: number };
 
 // Claim in one atomic SQL statement. Concurrent workers skip locked rows;

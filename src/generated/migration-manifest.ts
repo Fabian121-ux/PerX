@@ -42,4 +42,5 @@ export const MIGRATION_MANIFEST: readonly string[] = [
   "20261202190000_social_comment_replies",
   "20261207140000_web_push_subscriptions",
   "20261207150000_web_push_dispatch",
+  "20261207160000_push_work_gate",
 ];
