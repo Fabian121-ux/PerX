@@ -8,9 +8,9 @@ import { parsePushSubscription } from "./push-subscription";
 export async function registerSessionPushSubscription(userId: string, tokenHash: string, input: unknown) {
   const data = parsePushSubscription(input);
   if (!data) return { status: "invalid" } as const;
-  const policy = await getAccountAccessPolicy(userId);
-  if (!policy.canAccessApplication) return { status: "denied" } as const;
   try {
+    const policy = await getAccountAccessPolicy(userId);
+    if (!policy?.canAccessApplication) return { status: "denied" } as const;
     return await getPrisma().$transaction(async (tx) => {
       const session = await tx.session.findFirst({
         where: { userId, tokenHash, expiresAt: { gt: new Date() } },
