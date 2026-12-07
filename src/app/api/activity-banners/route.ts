@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
 import { socialPostWhere, socialAuthorWhere } from "@/lib/data/social-posts";
 import { getResolvedDataMode } from "@/lib/env";
+import { getVisibleNewsWhere } from "@/lib/data/news";
 import { resolveNotificationActions } from "@/lib/notifications/action-url";
 import { socialPostPath } from "@/lib/social/contracts";
 import { ACTIVITY_LIMIT, ACTIVITY_WINDOW_MS, type ActivityBanner, type ActivityBannerSnapshot } from "@/lib/notifications/activity-banners";
@@ -15,7 +16,10 @@ async function recentNotifications(userId: string, since: Date): Promise<Activit
   const rows = await getPrisma().notification.findMany({
     where: {
       userId, readAt: null, createdAt: { gte: since },
-      type: { in: ["MESSAGE", "NEW_MESSAGE", "MESSAGE_REQUEST_RECEIVED", "CONNECTION_REQUEST_RECEIVED", "CONNECTION_REQUEST_ACCEPTED", "CONNECTION_REQUEST_DECLINED", "PROPOSAL", "PROPOSAL_UPDATE", "DEAL", "DEAL_UPDATE", "REVIEW", "SUPPORT_REPLY", "OPPORTUNITY_RESPONSE"] },
+      OR: [
+        { type: { in: ["MESSAGE", "NEW_MESSAGE", "MESSAGE_REQUEST_RECEIVED", "CONNECTION", "CONNECTION_REQUEST_RECEIVED", "CONNECTION_REQUEST_ACCEPTED", "CONNECTION_REQUEST_DECLINED", "PROPOSAL", "PROPOSAL_UPDATE", "DEAL", "DEAL_UPDATE", "REVIEW", "SUPPORT", "SUPPORT_REPLY", "OPPORTUNITY_RESPONSE", "MODERATION", "MODERATION_UPDATE"] } },
+        getVisibleNewsWhere(userId),
+      ],
     },
     select: { id: true, type: true, actionUrl: true, metadata: true, body: true },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -23,6 +27,9 @@ async function recentNotifications(userId: string, since: Date): Promise<Activit
   });
   const actions = await resolveNotificationActions(userId, rows);
   return rows.flatMap((row): ActivityBanner[] => {
+    if (row.type === "SYSTEM" || row.type === "BROADCAST") {
+      return [{ id: `notification:${row.id}`, notificationId: row.id, kind: "activity", title: "PtahX announcement", body: "Open News to view this announcement.", href: "/app/news" }];
+    }
     const action = actions.get(row.id);
     const message = ["MESSAGE", "NEW_MESSAGE", "MESSAGE_REQUEST_RECEIVED"].includes(row.type);
     // Recheck exact message authorization before revealing even the sender name.
@@ -35,7 +42,9 @@ async function recentNotifications(userId: string, since: Date): Promise<Activit
       row.type.startsWith("PROPOSAL") ? "Proposal update" :
       row.type.startsWith("DEAL") ? "Agreement update" :
       row.type === "REVIEW" ? "New review" :
-      row.type === "SUPPORT_REPLY" ? "Support reply" : "Opportunity update";
+      row.type === "SUPPORT_REPLY" ? "Support reply" :
+      row.type === "SUPPORT" ? "Support update" :
+      row.type.startsWith("MODERATION") ? "Moderation update" : "Opportunity update";
     // Generic copy avoids exposing historical content after a permission change.
     return [{ id: `notification:${row.id}`, notificationId: row.id, kind: "activity", title, body: "Open PtahX to view this update.", href: action?.available ? action.href : "/app/notifications" }];
   });
