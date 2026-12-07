@@ -115,7 +115,7 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[45] sm:inset-x-auto sm:right-5 sm:top-3 sm:w-96">
       <div aria-live="polite" aria-atomic="true" className="sr-only">{current ? `${current.title}. ${current.body}` : ""}</div>
-      {current ? <div key={current.id} onMouseEnter={() => setPausedId(current.id)} onMouseLeave={() => setPausedId(null)} onFocusCapture={() => setPausedId(current.id)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPausedId(null); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
+      {current ? <div data-activity-banner key={current.id} onMouseEnter={() => setPausedId(current.id)} onMouseLeave={() => setPausedId(null)} onFocusCapture={() => setPausedId(current.id)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPausedId(null); }} className="pointer-events-auto rounded-2xl border border-[color:var(--px-border-strong)] bg-[color:var(--px-surface)] p-3 text-[color:var(--px-text)] shadow-2xl">
         <div className="flex items-start gap-3">
           <Image alt="" aria-hidden="true" src="/icons/icon-192.png" width={40} height={40} unoptimized className="size-10 shrink-0 rounded-xl object-contain" />
           <div className="min-w-0 flex-1">
