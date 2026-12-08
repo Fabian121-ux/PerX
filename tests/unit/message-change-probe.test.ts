@@ -224,7 +224,7 @@ describe("message change probe", () => {
     const serialized = JSON.stringify([
       ...findFirstConversation.mock.calls,
       ...aggregateMessage.mock.calls,
-      ...aggregateParticipant.mock.calls,
+      ...groupMessages.mock.calls,
       ...findManyParticipants.mock.calls,
     ]);
     expect(serialized).not.toContain("body");
