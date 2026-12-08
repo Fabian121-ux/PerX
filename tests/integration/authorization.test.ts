@@ -8,6 +8,7 @@ import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
 import { updateOpportunityAction } from "@/features/opportunities/actions";
 import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
+import { markConversationReadForUser } from "@/lib/messages/read-state";
 import { getTrustRecordEvidence } from "@/lib/trust/records";
 import { resolveNotificationAction } from "@/lib/notifications/action-url";
 import { approveDeliveryAction, submitDeliveryAction, createReviewAction } from "@/features/deals/actions";
@@ -667,6 +668,33 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
     expect(notices).toEqual([expect.objectContaining({ userId: provider.id, actionUrl: "/app/reviews", metadata: { dealId: completed.id, recipientId: provider.id } })]);
     expect(await resolveNotificationAction(provider.id, notices[0])).toEqual({ available: true, href: "/app/reviews", label: "View feedback" });
     expect(await getTrustRecordEvidence(provider.id)).toMatchObject({ publicReviewCount: 1, averageRating: 5, completedAgreements: 1 });
+  });
+
+  dbTest("acknowledges exact rendered messages and delayed notification records without clearing a newer message", async (f) => {
+    const sender = await f.user();
+    const reader = await f.user();
+    const outsider = await f.user();
+    const conversation = await f.conversation([sender.id, reader.id]);
+    const start = new Date("2026-01-01T00:00:00Z");
+    const first = await f.prisma.message.create({ data: { conversationId: conversation.id, senderId: sender.id, body: "First", createdAt: start } });
+    const second = await f.prisma.message.create({ data: { conversationId: conversation.id, senderId: sender.id, body: "Second", createdAt: new Date(start.getTime() + 1000) } });
+    const notices = await Promise.all([first, second].map(message => f.prisma.notification.create({ data: {
+      userId: reader.id, type: "NEW_MESSAGE", title: "Message", body: "New message",
+      actionUrl: `/app/messages/${conversation.id}?message=${message.id}`,
+      createdAt: new Date(message.createdAt.getTime() + 5000),
+      metadata: { conversationId: conversation.id, messageId: message.id, recipientId: reader.id },
+    } })));
+    expect(await markConversationReadForUser(conversation.id, outsider.id, { id: first.id, kind: "message" })).toBe(false);
+    expect(await markConversationReadForUser(conversation.id, reader.id, { id: first.id, kind: "message" })).toBe(true);
+    expect(await f.prisma.messageReadReceipt.count({ where: { messageId: first.id, userId: reader.id } })).toBe(1);
+    expect(await f.prisma.messageReadReceipt.count({ where: { messageId: second.id, userId: reader.id } })).toBe(0);
+    expect((await f.prisma.notification.findUniqueOrThrow({ where: { id: notices[0].id } })).readAt).not.toBeNull();
+    expect((await f.prisma.notification.findUniqueOrThrow({ where: { id: notices[1].id } })).readAt).toBeNull();
+    expect(await markConversationReadForUser(conversation.id, reader.id, { id: second.id, kind: "message" })).toBe(true);
+    expect(await markConversationReadForUser(conversation.id, reader.id, { id: first.id, kind: "message" })).toBe(true);
+    expect(await f.prisma.conversationParticipant.findFirstOrThrow({ where: { conversationId: conversation.id, userId: reader.id } })).toMatchObject({ lastReadAt: second.createdAt });
+    expect(await f.prisma.messageReadReceipt.count({ where: { messageId: { in: [first.id, second.id] }, userId: reader.id } })).toBe(2);
+    expect(await f.prisma.notification.count({ where: { id: { in: notices.map(row => row.id) }, readAt: null } })).toBe(0);
   });
 
   dbTest(

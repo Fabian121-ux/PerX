@@ -39,12 +39,12 @@ describe("message read state", () => {
       participants: [{ id: "participant-1", lastReadAt: null }],
     });
     tx.conversationEvent.findFirst.mockResolvedValue(null);
-    prisma.message.findMany.mockResolvedValue([
+    tx.message.findMany.mockResolvedValue([
       { id: "message-1" },
       { id: "message-2" },
     ]);
-    prisma.messageReadReceipt.createMany.mockResolvedValue({ count: 2 });
-    prisma.notification.updateMany.mockResolvedValue({ count: 2 });
+    tx.messageReadReceipt.createMany.mockResolvedValue({ count: 2 });
+    tx.notification.updateMany.mockResolvedValue({ count: 2 });
     tx.conversationParticipant.updateMany.mockResolvedValue({ count: 1 });
     tx.$queryRaw.mockResolvedValue([{ id: "participant-1" }]);
   });
@@ -86,7 +86,7 @@ describe("message read state", () => {
         status: "ACTIVE",
       },
     });
-    expect(prisma.message.findMany).toHaveBeenCalledWith({
+    expect(tx.message.findMany).toHaveBeenCalledWith({
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { id: true },
       take: 100,
@@ -109,42 +109,26 @@ describe("message read state", () => {
         userId: "user-1",
       },
     });
-    expect(prisma.messageReadReceipt.createMany).toHaveBeenCalledWith({
+    expect(tx.messageReadReceipt.createMany).toHaveBeenCalledWith({
       data: [
         { messageId: "message-1", userId: "user-1" },
         { messageId: "message-2", userId: "user-1" },
       ],
       skipDuplicates: true,
     });
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+    expect(tx.notification.updateMany).toHaveBeenCalledWith({
       data: { readAt: expect.any(Date) },
-      where: {
-        OR: [
-          { actionUrl: "/app/messages/conversation-1" },
-          { actionUrl: { startsWith: "/app/messages/conversation-1?" } },
-          {
-            metadata: {
-              equals: "conversation-1",
-              path: ["conversationId"],
-            },
-          },
-        ],
-        createdAt: { lte: latestAt },
-        readAt: null,
-        type: {
-          in: [
-            "DEAL",
-            "DEAL_UPDATE",
-            "MESSAGE",
-            "MESSAGE_REQUEST_RECEIVED",
-            "NEW_MESSAGE",
-            "PROPOSAL",
-            "PROPOSAL_UPDATE",
-          ],
-        },
+      where: expect.objectContaining({
         userId: "user-1",
-      },
+        readAt: null,
+        OR: expect.arrayContaining([
+          { actionUrl: { in: ["/app/messages/conversation-1?message=message-1", "/app/messages/conversation-1?message=message-2"] } },
+          expect.objectContaining({ createdAt: { lte: latestAt } }),
+        ]),
+      }),
     });
+    expect(prisma.messageReadReceipt.createMany).not.toHaveBeenCalled();
+    expect(prisma.notification.updateMany).not.toHaveBeenCalled();
   });
 
   it("marks read through a newer immutable conversation event", async () => {
@@ -177,14 +161,14 @@ describe("message read state", () => {
       createdAt: renderedAt,
       id: "message-rendered",
     });
-    prisma.message.findMany.mockResolvedValue([{ id: "message-rendered" }]);
+    tx.message.findMany.mockResolvedValue([{ id: "message-rendered" }]);
 
     await markConversationReadForUser("conversation-1", "user-1", {
       id: "message-rendered",
       kind: "message",
     });
 
-    expect(prisma.message.findMany).toHaveBeenCalledWith(
+    expect(tx.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           OR: [
@@ -220,9 +204,25 @@ describe("message read state", () => {
     ).resolves.toBe(false);
 
     expect(tx.message.findFirst).not.toHaveBeenCalled();
-    expect(prisma.message.findMany).not.toHaveBeenCalled();
+    expect(tx.message.findMany).not.toHaveBeenCalled();
     expect(tx.conversationParticipant.updateMany).not.toHaveBeenCalled();
-    expect(prisma.notification.updateMany).not.toHaveBeenCalled();
+    expect(tx.notification.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not write read state if the participant is removed while acquiring the lock", async () => {
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(markConversationReadForUser("conversation-1", "user-1", { id: "message-2", kind: "message" })).resolves.toBe(false);
+    expect(tx.conversationParticipant.updateMany).not.toHaveBeenCalled();
+    expect(tx.notification.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("retries the entire transaction if writing receipts conflicts", async () => {
+    tx.message.findFirst.mockResolvedValue({ createdAt: new Date("2026-07-31T12:00:00.000Z"), id: "message-2" });
+    tx.messageReadReceipt.createMany.mockRejectedValueOnce({ code: "P2034" });
+    await expect(markConversationReadForUser("conversation-1", "user-1", { id: "message-2", kind: "message" })).resolves.toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(tx.conversationParticipant.updateMany).toHaveBeenCalledTimes(2);
+    expect(tx.notification.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("retries only transient P2034 transaction conflicts", async () => {
