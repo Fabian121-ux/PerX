@@ -29,8 +29,8 @@ vi.mock("@/features/notifications/actions", () => ({
   markNotificationAsUnreadAction: vi.fn(),
 }));
 vi.mock("@/features/network/actions", () => ({
-  acceptConnectionAction: vi.fn(),
-  rejectConnectionAction: vi.fn(),
+  acceptConnectionNotificationAction: vi.fn(),
+  rejectConnectionNotificationAction: vi.fn(),
 }));
 
 import NotificationsPage from "@/app/app/notifications/page";

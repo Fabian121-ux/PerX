@@ -83,6 +83,40 @@ function revalidateConnectionPaths(
   if (options.notifications) revalidatePath("/app/notifications");
 }
 
+// A connection row is reused across requests. Only unresolved incoming
+// notification records may be retired or resolved; historical decisions stay
+// immutable. The actor fallback supports legacy rows with actor-only metadata.
+function pendingConnectionNotificationWhere(connectionId: string, requesterId: string, receiverId: string): Prisma.NotificationWhereInput {
+  return {
+    userId: receiverId,
+    type: "CONNECTION_REQUEST_RECEIVED",
+    actionState: null,
+    OR: [
+      { metadata: { path: ["connectionId"], equals: connectionId } },
+      { metadata: { path: ["actorId"], equals: requesterId } },
+    ],
+  };
+}
+
+// Called after acquiring the pair lock and checking the current pending row.
+// A stale notification card must never accept or decline a subsequent request.
+async function assertCurrentConnectionNotification(
+  tx: Prisma.TransactionClient,
+  notificationId: string | undefined,
+  connectionId: string,
+  requesterId: string,
+  receiverId: string,
+) {
+  if (notificationId === undefined) return;
+  if (typeof notificationId !== "string" || !notificationId) throw new Error("Connection request is no longer available.");
+  const latest = await tx.notification.findFirst({
+    where: pendingConnectionNotificationWhere(connectionId, requesterId, receiverId),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true },
+  });
+  if (latest?.id !== notificationId) throw new Error("Connection request is no longer available.");
+}
+
 type DirectMessageAccount = {
   accountClassification: string;
   bannedAt: Date | null;
@@ -171,6 +205,18 @@ export async function requestConnectionAction(targetUserId: string) {
       throw new Error("Connection request is unavailable.");
     }
 
+    // Retire any unresolved legacy cards before starting a new request cycle,
+    // including requests that previously travelled in the opposite direction.
+    if (existing) {
+      await tx.notification.updateMany({
+        where: { OR: [
+          pendingConnectionNotificationWhere(existing.id, user.id, targetUserId),
+          pendingConnectionNotificationWhere(existing.id, targetUserId, user.id),
+        ] },
+        data: { actionState: "CANCELLED", readAt: new Date() },
+      });
+    }
+
     const connection = existing
       ? await tx.connection.update({
           data: {
@@ -213,6 +259,15 @@ export async function requestConnectionAction(targetUserId: string) {
 }
 
 export async function acceptConnectionAction(connectionId: string) {
+  return acceptConnection(connectionId);
+}
+
+export async function acceptConnectionNotificationAction(connectionId: string, notificationId: string) {
+  if (typeof notificationId !== "string" || !notificationId) throw new Error("Connection request is no longer available.");
+  return acceptConnection(connectionId, notificationId);
+}
+
+async function acceptConnection(connectionId: string, notificationId?: string) {
   const user = await requireUser();
 
   await getPrisma().$transaction(async (tx) => {
@@ -292,6 +347,7 @@ export async function acceptConnectionAction(connectionId: string) {
       throw new Error("Connection request is no longer available.");
     }
 
+    await assertCurrentConnectionNotification(tx, notificationId, connectionId, current.requesterId, user.id);
     await tx.connection.update({
       data: { status: "ACCEPTED" },
       where: { id: connectionId },
@@ -299,40 +355,21 @@ export async function acceptConnectionAction(connectionId: string) {
 
     await tx.notification.updateMany({
       data: { actionState: "ACCEPTED", readAt: new Date() },
-      where: {
-        OR: [
-          { metadata: { path: ["connectionId"], equals: connectionId } },
-          {
-            metadata: { path: ["actorId"], equals: candidate.requesterId },
-            type: "CONNECTION_REQUEST_RECEIVED",
-          },
-        ],
-        type: "CONNECTION_REQUEST_RECEIVED",
-        userId: user.id,
-      },
+      where: pendingConnectionNotificationWhere(connectionId, current.requesterId, user.id),
     });
 
-    const existingNotification = await tx.notification.findFirst({
-      select: { id: true },
-      where: {
-        metadata: { path: ["connectionId"], equals: connectionId },
+    // The locked PENDING -> ACCEPTED transition is the idempotency boundary.
+    // A fresh request cycle deserves a fresh notification even with the same ID.
+    await tx.notification.create({
+      data: {
+        actionUrl: "/app/connections?tab=connections",
+        body: `${user.name} accepted your connection request.`,
+        metadata: { actorId: user.id, connectionId },
+        title: "Connection accepted",
         type: "CONNECTION_REQUEST_ACCEPTED",
-        userId: candidate.requesterId,
+        userId: current.requesterId,
       },
     });
-
-    if (!existingNotification) {
-      await tx.notification.create({
-        data: {
-          actionUrl: "/app/connections?tab=connections",
-          body: `${user.name} accepted your connection request.`,
-          metadata: { actorId: user.id, connectionId },
-          title: "Connection accepted",
-          type: "CONNECTION_REQUEST_ACCEPTED",
-          userId: candidate.requesterId,
-        },
-      });
-    }
 
     return candidate;
   });
@@ -347,6 +384,15 @@ export async function acceptConnectionAction(connectionId: string) {
 }
 
 export async function rejectConnectionAction(connectionId: string) {
+  return rejectConnection(connectionId);
+}
+
+export async function rejectConnectionNotificationAction(connectionId: string, notificationId: string) {
+  if (typeof notificationId !== "string" || !notificationId) throw new Error("Connection request is no longer available.");
+  return rejectConnection(connectionId, notificationId);
+}
+
+async function rejectConnection(connectionId: string, notificationId?: string) {
   const user = await requireUser();
 
   await getPrisma().$transaction(async (tx) => {
@@ -425,6 +471,7 @@ export async function rejectConnectionAction(connectionId: string) {
       throw new Error("Connection request is no longer available.");
     }
 
+    await assertCurrentConnectionNotification(tx, notificationId, connectionId, current.requesterId, user.id);
     await tx.connection.update({
       data: { status: "DECLINED" },
       where: { id: connectionId },
@@ -432,40 +479,22 @@ export async function rejectConnectionAction(connectionId: string) {
 
     await tx.notification.updateMany({
       data: { actionState: "DECLINED", readAt: new Date() },
-      where: {
-        OR: [
-          { metadata: { path: ["connectionId"], equals: connectionId } },
-          {
-            metadata: { path: ["actorId"], equals: candidate.requesterId },
-            type: "CONNECTION_REQUEST_RECEIVED",
-          },
-        ],
-        type: "CONNECTION_REQUEST_RECEIVED",
-        userId: user.id,
-      },
+      where: pendingConnectionNotificationWhere(connectionId, current.requesterId, user.id),
     });
 
-    const existingNotification = await tx.notification.findFirst({
-      select: { id: true },
-      where: {
-        metadata: { path: ["connectionId"], equals: connectionId },
+    // The locked PENDING -> DECLINED transition is the idempotency boundary.
+    // A fresh request cycle deserves a fresh notification even with the same ID.
+    await tx.notification.create({
+      data: {
+        actionUrl: "/app/connections?tab=sent",
+        body: `${user.name} declined a connection request.`,
+        metadata: { actorId: user.id, connectionId },
+        title: "Connection request declined",
         type: "CONNECTION_REQUEST_DECLINED",
-        userId: candidate.requesterId,
+        userId: current.requesterId,
       },
     });
 
-    if (!existingNotification) {
-      await tx.notification.create({
-        data: {
-          actionUrl: "/app/connections?tab=sent",
-          body: `${user.name} declined a connection request.`,
-          metadata: { actorId: user.id, connectionId },
-          title: "Connection request declined",
-          type: "CONNECTION_REQUEST_DECLINED",
-          userId: candidate.requesterId,
-        },
-      });
-    }
   });
 
   await writeAuditLog({
@@ -561,11 +590,7 @@ export async function cancelConnectionRequestAction(connectionId: string) {
     });
     await tx.notification.updateMany({
       data: { actionState: "CANCELLED", readAt: new Date() },
-      where: {
-        metadata: { path: ["connectionId"], equals: connectionId },
-        type: "CONNECTION_REQUEST_RECEIVED",
-        userId: candidate.receiverId,
-      },
+      where: pendingConnectionNotificationWhere(connectionId, current.requesterId, current.receiverId),
     });
   });
 

@@ -21,8 +21,8 @@ import {
   markNotificationAsUnreadAction,
 } from "@/features/notifications/actions";
 import {
-  acceptConnectionAction,
-  rejectConnectionAction,
+  acceptConnectionNotificationAction,
+  rejectConnectionNotificationAction,
 } from "@/features/network/actions";
 import { requireUser } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/prisma";
@@ -398,7 +398,7 @@ function NotificationCard({
         {connectionRequest?.status === "PENDING" ? (
           <>
             <form
-              action={acceptConnectionAction.bind(null, connectionRequest.id)}
+              action={acceptConnectionNotificationAction.bind(null, connectionRequest.id, notification.id)}
             >
               <PendingSubmitButton
                 pendingLabel="Accepting..."
@@ -409,7 +409,7 @@ function NotificationCard({
               </PendingSubmitButton>
             </form>
             <form
-              action={rejectConnectionAction.bind(null, connectionRequest.id)}
+              action={rejectConnectionNotificationAction.bind(null, connectionRequest.id, notification.id)}
             >
               <PendingSubmitButton
                 pendingLabel="Declining..."
@@ -424,13 +424,16 @@ function NotificationCard({
         ) : null}
         {connectionRequest?.status === "ACCEPTED" ? (
           <span className="inline-flex min-h-9 items-center rounded-[var(--px-radius-sm)] bg-green-50 px-3 text-xs font-black text-green-800">
-            Connected
+            Accepted
           </span>
         ) : null}
         {connectionRequest?.status === "DECLINED" ? (
           <span className="inline-flex min-h-9 items-center rounded-[var(--px-radius-sm)] bg-[color:var(--px-muted)] px-3 text-xs font-black text-[color:var(--px-text-muted)]">
             Declined
           </span>
+        ) : null}
+        {connectionRequest?.status === "CANCELLED" ? (
+          <span className="inline-flex min-h-9 items-center rounded-[var(--px-radius-sm)] bg-[color:var(--px-muted)] px-3 text-xs font-black text-[color:var(--px-text-muted)]">Request closed</span>
         ) : null}
         {canOpen ? (
           <NotificationActionLink
@@ -578,7 +581,7 @@ async function getConnectionRequestStates(
                 profileHref: connection.requester.username
                   ? `/u/${connection.requester.username}`
                   : null,
-                status: connection.status,
+                status: notification.actionState ?? connection.status,
               },
             ] as const,
           ]
