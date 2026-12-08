@@ -29,6 +29,8 @@ jobs:
           npm run migrations:manifest
           git diff --exit-code -- src/generated/migration-manifest.ts \
             || { echo "::error::src/generated/migration-manifest.ts is stale. Run 'npm run migrations:manifest' and commit the result."; exit 1; }
+      - name: Verify production migration guards (no database credentials)
+        run: node --test scripts/production-push-migrations.test.mjs
       - run: npm run lint
       - run: npm run type-check
       - run: npm run test
@@ -132,7 +134,7 @@ jobs:
           node --import tsx --input-type=module -e 'import { enforceTestDatabaseIsolation } from "./tests/e2e/utils/db-guard.ts"; enforceTestDatabaseIsolation();'
           npm run db:local -- migrate deploy
       - name: Verify real reaction UI and persistence on desktop and mobile
-        run: npx playwright test tests/e2e/social-reactions.spec.ts tests/e2e/email-code.spec.ts tests/e2e/auth-forms.spec.ts tests/e2e/chat-theme-contrast.spec.ts tests/e2e/discover-responsive.spec.ts --project=chromium --project=mobile-chrome --workers=1 --retries=0
+        run: npx playwright test tests/e2e/social-reactions.spec.ts tests/e2e/email-code.spec.ts tests/e2e/auth-forms.spec.ts tests/e2e/chat-theme-contrast.spec.ts tests/e2e/discover-responsive.spec.ts tests/e2e/notification-inbox.spec.ts --project=chromium --project=mobile-chrome --workers=1 --retries=0
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
           PERX_DATA_MODE: database

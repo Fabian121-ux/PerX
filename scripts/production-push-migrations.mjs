@@ -111,10 +111,11 @@ async function main() {
   if (await probe(runtime,false) !== pending) throw new Error("Runtime and migration database state disagree.");
   console.log("Target and migration checksum preflight passed. Pending push migrations:",pending);
   if (mode !== "apply" || !pending) return;
-  direct.searchParams.set("sslmode","require");
+  const migrationUrl = new URL(direct);
+  migrationUrl.searchParams.set("sslmode","require");
   const result = spawnSync("npm", ["run","db:migrate"], {
     cwd:candidate,stdio:"ignore",timeout:180000,
-    env:{...process.env,DIRECT_URL:direct.toString(),DATABASE_URL:direct.toString(),PERX_ALLOW_REMOTE_DATABASE_COMMAND:"i-understand-this-targets-remote-data"},
+    env:{...process.env,DIRECT_URL:migrationUrl.toString(),DATABASE_URL:migrationUrl.toString(),PERX_ALLOW_REMOTE_DATABASE_COMMAND:"i-understand-this-targets-remote-data"},
   });
   if (result.status !== 0) throw new Error("Prisma migration failed; inspect database migration state before any retry.");
   await probe(direct,true);

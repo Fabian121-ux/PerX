@@ -13,6 +13,7 @@ import { AppSection } from "@/components/app-section";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { NotificationInboxRefresh } from "@/components/notifications/notification-inbox-refresh";
 import { NotificationActionLink } from "@/components/notifications/notification-action-link";
 import {
   markAllNotificationsAsReadAction,
@@ -164,6 +165,7 @@ export default async function NotificationsPage({
       description="Messages, connection requests, content activity, support updates, and trust events."
       title="Notifications"
     >
+      <NotificationInboxRefresh />
       <div className="mx-auto grid w-full max-w-5xl gap-5">
         {params.unavailable === "1" ? (
           <Card className="border-[color:var(--px-warning)]/40 bg-amber-50 text-sm font-semibold text-amber-900">
