@@ -640,10 +640,10 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
   });
 
   dbTest("records completed-agreement feedback once, notifies only the recipient and updates trust evidence", async (f) => {
-    const prefix = "c" + f.namespace.replaceAll("-", "").slice(0, 23);
-    const client = await f.user(["CLIENT"], prefix + "a");
-    const provider = await f.user(["FREELANCER"], prefix + "b");
-    const outsider = await f.user(["CLIENT"], prefix + "c");
+    const suffix = f.namespace.replaceAll("-", "").slice(0, 23);
+    const client = await f.user(["CLIENT"], "ca" + suffix);
+    const provider = await f.user(["FREELANCER"], "cb" + suffix);
+    const outsider = await f.user(["CLIENT"], "cc" + suffix);
     const open = await f.deal(client.id, provider.id, "IN_PROGRESS");
     const completed = await f.deal(client.id, provider.id, "APPROVED");
     const form = (dealId: string, subjectId: string, rating = "5") => {
