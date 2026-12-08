@@ -268,6 +268,11 @@ export function HomeFeed({
   /** Abort any in-flight request on unmount so it cannot set state afterwards. */
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Only confirmed mutations enter the feed snapshot and its navigation cache.
+  const onPostSaved = useCallback((id: string, saved: boolean) => {
+    setPosts(current => current.map(post => post.id === id && post.viewerHasSaved !== saved ? { ...post, viewerHasSaved: saved } : post));
+  }, []);
+
   const onPostVisible = useCallback(
     (post: HomeFeedPost, position: number) => {
       if (!markImpression(seenImpressionsRef.current, post.id)) return;
@@ -306,7 +311,9 @@ export function HomeFeed({
         <div className={`grid ${flat ? "gap-0" : "gap-4"}`} data-testid="home-feed-list">
           {posts.map((post, index) => (
             <FeedPostCard
-              key={post.id}
+              key={JSON.stringify([userId, post.id])}
+              viewerId={userId}
+              onSaved={onPostSaved}
               onVisible={onPostVisible}
               position={index}
               post={post}
