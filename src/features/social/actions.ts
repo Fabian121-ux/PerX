@@ -174,6 +174,9 @@ export async function setPostReactionAction(
   return perform(async () => {
     const postId = id(form, "postId"),
       user = await actor(postId);
+    const expectedViewer = form.get("expectedViewer");
+    if (expectedViewer !== null && expectedViewer !== user.id)
+      throw new SocialError("Your session changed. Refresh before reacting.");
     const parsed = z.enum([...reactionKinds, ""]).safeParse(form.get("kind"));
     if (!parsed.success) throw new SocialError("Choose a valid reaction.");
     return getPrisma().$transaction(async (tx) => {

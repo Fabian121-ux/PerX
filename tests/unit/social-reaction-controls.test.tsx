@@ -52,7 +52,7 @@ describe("mobile social reaction controls", () => {
     expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
   });
 
-  it("toggles one Like and plays a burst only after success", async () => {
+  it("toggles one Like and plays a burst immediately", async () => {
     const action = vi.mocked(setPostReactionAction);
     render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
     const like = screen.getByRole("button", { name: "Like" });
@@ -70,6 +70,69 @@ describe("mobile social reaction controls", () => {
     expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
     expect(like.querySelector(".ptahx-like-pop")).toBeNull();
   });
+  it("updates immediately while a delayed database save is still pending", async () => {
+    let finish!: (value: Awaited<ReturnType<typeof setPostReactionAction>>) => void;
+    vi.mocked(setPostReactionAction).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    fireEvent.click(like);
+    expect(like).toBeEnabled();
+    expect(like).toHaveAttribute("aria-pressed", "true");
+    expect(like.querySelector(".ptahx-like-pop")).not.toBeNull();
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 like");
+    expect(screen.queryByText("Saving…")).toBeNull();
+    expect(vi.mocked(setPostReactionAction).mock.calls[0][1].get("expectedViewer")).toBe("viewer-1");
+    await act(async () => { finish({ status: "success", id: "post-1" }); });
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 like");
+  });
+  it("serializes and coalesces rapid Like/unlike taps without count drift", async () => {
+    let finish!: (value: Awaited<ReturnType<typeof setPostReactionAction>>) => void;
+    const action = vi.mocked(setPostReactionAction);
+    action.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { rerender } = render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 5 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    fireEvent.click(like);
+    fireEvent.click(like);
+    fireEvent.click(like);
+    fireEvent.click(like);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(like).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("5 likes");
+    rerender(<SocialPostCard post={{ ...post, viewerReaction: "LIKE", reactionCount: 7 }} viewerId="viewer-1" />);
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("6 likes");
+    await act(async () => { finish({ status: "success", id: "post-1" }); });
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(action.mock.calls[1][1].get("kind")).toBe("");
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("6 likes");
+    rerender(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 6 }} viewerId="viewer-1" />);
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("6 likes");
+  });
+  it("rolls back rejected transport without leaking exception details", async () => {
+    let reject!: (reason: Error) => void;
+    vi.mocked(setPostReactionAction).mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    fireEvent.click(like);
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("1 like");
+    await act(async () => { reject(new Error("internal transport detail")); });
+    expect(like).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save your like");
+    expect(screen.queryByText("internal transport detail")).toBeNull();
+  });
+  it("does not send a queued toggle after the viewer changes", async () => {
+    let finish!: (value: Awaited<ReturnType<typeof setPostReactionAction>>) => void;
+    const action = vi.mocked(setPostReactionAction);
+    action.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { rerender } = render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
+    const like = screen.getByRole("button", { name: "Like" });
+    fireEvent.click(like);
+    fireEvent.click(like);
+    rerender(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-2" />);
+    await act(async () => { finish({ status: "success", id: "post-1" }); });
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
+  });
   it("retains legacy engagement as a selected Like", async () => {
     render(<SocialPostCard post={{ ...post, viewerReaction: "SUPPORT" }} viewerId="viewer-1" />);
     const like = screen.getByRole("button", { name: "Like" });
@@ -79,7 +142,7 @@ describe("mobile social reaction controls", () => {
     await act(async () => { fireEvent.click(like); });
     expect(screen.getByTestId("reaction-count")).toHaveTextContent("0 likes");
   });
-  it("does not animate or change counts on failed persistence", async () => {
+  it("rolls back a failed optimistic Like", async () => {
     vi.mocked(setPostReactionAction).mockResolvedValueOnce({ status: "error", message: "Temporarily unavailable." });
     render(<SocialPostCard post={{ ...post, viewerReaction: null, reactionCount: 0 }} viewerId="viewer-1" />);
     const like = screen.getByRole("button", { name: "Like" });
