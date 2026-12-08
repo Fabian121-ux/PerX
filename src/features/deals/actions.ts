@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -30,7 +31,7 @@ const approvalSchema = z.object({
 });
 
 async function requireDealParticipant(dealId: string, userId: string) {
-  const deal = await getPrisma().deal.findUniqueOrThrow({
+  const deal = await getPrisma().deal.findFirst({
     include: {
       approvals: true,
       deliveries: true,
@@ -44,12 +45,49 @@ async function requireDealParticipant(dealId: string, userId: string) {
       },
       releases: true,
     },
-    where: { id: dealId },
+    where: { id: dealId, participants: { some: { userId } } },
   });
-  if (!deal.participants.some((participant) => participant.userId === userId)) {
+  if (!deal) {
     redirect("/app?error=forbidden");
   }
   return deal;
+}
+
+type DeliveryNotice = {
+  dealId: string;
+  milestoneId: string;
+  deliveryId: string;
+  actorId: string;
+  participants: { userId: string }[];
+  title: string;
+  body: string;
+  conversation?: { id: string; eventId: string };
+};
+
+async function notifyDeliveryParticipants(tx: Prisma.TransactionClient, notice: DeliveryNotice) {
+  const recipients = notice.participants.filter(participant => participant.userId !== notice.actorId);
+  if (!recipients.length) return;
+  await tx.notification.createMany({
+    data: recipients.map(participant => ({
+      userId: participant.userId,
+      title: notice.title,
+      body: notice.body,
+      type: "DEAL_UPDATE" as const,
+      actionUrl: notice.conversation
+        ? `/app/messages/${notice.conversation.id}?event=${notice.conversation.eventId}`
+        : `/app/deals/${notice.dealId}/deliveries`,
+      metadata: {
+        dealId: notice.dealId,
+        milestoneId: notice.milestoneId,
+        deliveryId: notice.deliveryId,
+        recipientId: participant.userId,
+        ...(notice.conversation ? {
+          conversationId: notice.conversation.id,
+          conversationEventId: notice.conversation.eventId,
+        } : {}),
+      },
+    })),
+  });
 }
 
 export async function submitDeliveryAction(formData: FormData) {
@@ -124,6 +162,7 @@ export async function submitDeliveryAction(formData: FormData) {
         toStatus: next,
       },
     });
+    let conversation: DeliveryNotice["conversation"];
     if (deal.proposal.conversationId) {
       const event = await tx.conversationEvent.create({
         data: {
@@ -145,28 +184,19 @@ export async function submitDeliveryAction(formData: FormData) {
         data: { removedAt: null },
         where: { conversationId: deal.proposal.conversationId },
       });
-      await tx.notification.createMany({
-        data: deal.participants
-          .filter((participant) => participant.userId !== user.id)
-          .map((participant) => ({
-            actionUrl: `/app/messages/${deal.proposal.conversationId}?event=${event.id}`,
-            body: `${user.name} submitted a delivery for ${deal.proposal.opportunity.title}.`,
-            metadata: {
-              conversationEventId: event.id,
-              conversationId: deal.proposal.conversationId,
-              dealId,
-              recipientId: participant.userId,
-            },
-            title: "Delivery submitted",
-            type: "DEAL_UPDATE" as const,
-            userId: participant.userId,
-          })),
-      });
+      conversation = { id: deal.proposal.conversationId, eventId: event.id };
       await tx.conversation.update({
         data: { updatedAt: new Date() },
         where: { id: deal.proposal.conversationId },
       });
     }
+    await notifyDeliveryParticipants(tx, {
+      dealId, milestoneId: milestone.id, deliveryId: delivery.id, actorId: user.id,
+      participants: deal.participants,
+      title: "Delivery submitted",
+      body: `${user.name} submitted a delivery for ${deal.proposal.opportunity.title}.`,
+      conversation,
+    });
     await tx.auditLog.create({
       data: {
         action: "deal.delivery.submit",
@@ -341,6 +371,7 @@ export async function approveDeliveryAction(formData: FormData) {
           : []),
       ],
     });
+    let conversation: DeliveryNotice["conversation"];
     if (deal.proposal.conversationId) {
       const approvalEvent = await tx.conversationEvent.create({
         data: {
@@ -386,30 +417,21 @@ export async function approveDeliveryAction(formData: FormData) {
         data: { removedAt: null },
         where: { conversationId: deal.proposal.conversationId },
       });
-      await tx.notification.createMany({
-        data: deal.participants
-          .filter((participant) => participant.userId !== user.id)
-          .map((participant) => ({
-            actionUrl: `/app/messages/${deal.proposal.conversationId}?event=${approvalEvent.id}`,
-            body: simulatedSettlement
-              ? "Delivery approved and a simulated release state was recorded. No real funds were released."
-              : "Delivery approved. Online payment is not active, so no release was recorded.",
-            metadata: {
-              conversationEventId: approvalEvent.id,
-              conversationId: deal.proposal.conversationId,
-              dealId,
-              recipientId: participant.userId,
-            },
-            title: "Delivery approved",
-            type: "DEAL_UPDATE" as const,
-            userId: participant.userId,
-          })),
-      });
+      conversation = { id: deal.proposal.conversationId, eventId: approvalEvent.id };
       await tx.conversation.update({
         data: { updatedAt: new Date() },
         where: { id: deal.proposal.conversationId },
       });
     }
+    await notifyDeliveryParticipants(tx, {
+      dealId, milestoneId: milestone.id, deliveryId: delivery.id, actorId: user.id,
+      participants: deal.participants,
+      title: "Delivery approved",
+      body: simulatedSettlement
+        ? "Delivery approved and a simulated release state was recorded. No real funds were released."
+        : "Delivery approved. Online payment is not active, so no release was recorded.",
+      conversation,
+    });
     await tx.auditLog.create({
       data: {
         action: "deal.delivery.approve",
