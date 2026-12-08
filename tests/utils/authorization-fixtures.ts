@@ -76,7 +76,7 @@ export function authorizationFixtures(prisma: PrismaClient) {
   const namespace = randomUUID();
   const userIds: string[] = [];
 
-  async function user(roles: RoleName[] = ["MEMBER"], id = randomUUID()) {
+  async function user(roles: RoleName[] = ["MEMBER"], id: string = randomUUID()) {
     const roleIds: string[] = [];
     for (const name of roles) {
       const role = await prisma.role.upsert({
