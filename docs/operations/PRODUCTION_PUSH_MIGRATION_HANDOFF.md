@@ -1,0 +1,11 @@
+# Production push migration handoff
+
+The manual workflow is pinned to the reviewed, CI-green notification candidate 319aba7a27d182c5ec12b2a5a6bde940c7cb8d01. It does not schedule delivery or enable push. Do not use the older one-off migration script or mark Prisma history manually.
+
+Before running: confirm the production Vercel runtime actually points to the intended Supabase project (qtmvausduxiqcguckfql), create and verify a recoverable backup using the approved backup process, and configure the GitHub production-database environment with required reviewers and main-only deployment restriction. Add DIRECT_URL (direct or session-mode port 5432) and DATABASE_URL (actual production runtime role) as environment secrets in GitHub; do not paste them into chat, logs or source control. The environment is not configured by this PR.
+
+Open Actions > Production push migration (manual) > Run workflow from main. Select preflight first and provide the project ref. It verifies the exact reviewed candidate, checks all migration names and file checksums, rejects unexpected/partial history, and probes both connections with TLS. Apply only after a successful preflight and backup verification; provide a non-secret backup reference. This is an operator attestation, not automatic backup verification. It runs Prisma migrate deploy on the reviewed code, then checks exact history, protected tables and runtime grants. It must stop on error.
+
+Coordinate application release with the database change in a maintenance window: until the matching app build is deployed, the old application's health check can report unexpected applied migrations. Keep both push gates off until the matching PR is deployed, actual runtime/scheduler roles and extension/Vault grants have been verified, the scheduler secret has been provisioned and a controlled device pilot is approved. If migration fails, inspect migration history before retrying. No automated rollback or destructive SQL.
+
+After migration follow docs/operations/FREE_TIER_PUSH_DISPATCH.md in the candidate. The manual migration workflow is intentionally not a scheduler. No paid infrastructure is needed by this workflow; backup retention depends on project plan.

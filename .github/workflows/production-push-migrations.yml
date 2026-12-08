@@ -1,0 +1,53 @@
+name: Production push migration (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Preflight is read-only; apply changes the production schema"
+        type: choice
+        options: [preflight, apply]
+        default: preflight
+      confirm_project:
+        description: "Confirm the verified PtahX Supabase project ref"
+        required: true
+        type: string
+      backup_reference:
+        description: "For apply only: non-secret reference to verified recoverable backup"
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ptahx-production-push-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production-database
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 319aba7a27d182c5ec12b2a5a6bde940c7cb8d01
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test target and history guards
+        run: node --test scripts/production-push-migrations.test.mjs
+      - name: Install reviewed candidate without production credentials
+        working-directory: candidate
+        run: npm ci
+      - name: Verify target and optionally migrate
+        run: node scripts/production-push-migrations.mjs candidate
+        env:
+          PUSH_MIGRATION_MODE: ${{ inputs.operation }}
+          CONFIRM_PROJECT: ${{ inputs.confirm_project }}
+          BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
