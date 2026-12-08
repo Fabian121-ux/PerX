@@ -28,10 +28,13 @@ jobs:
             console.log("BASELINE",JSON.stringify(report.metadata.vulnerabilities));
             for(const [name,v] of Object.entries(report.vulnerabilities)) console.log("FINDING",JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}));
           '
-          npm view next@16 version --json
-          npm view zod@4 version --json
+          npm view next@16.5.1 version
+          npm view eslint-config-next@16.5.1 version
+          npm view prisma@7 version --json
       - name: Resolve compatible updates without package scripts
         run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact next@16.5.1
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact eslint-config-next@16.5.1
           npm audit fix --package-lock-only --ignore-scripts --no-fund || true
           git diff -- package.json package-lock.json
       - name: Assess remaining production vulnerabilities
