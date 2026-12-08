@@ -19,6 +19,12 @@ async function assertLayout(page: Page, width: number) {
       if (node.scrollWidth > node.clientWidth + 1) offenders.push(node.className + ": horizontal overflow");
     }
     if (bounds.left < parent.left - 1 || bounds.right > parent.right + 1) offenders.push("grid outside dashboard");
+    const expectedColumns = Math.max(1, Math.floor((bounds.width + 24) / (288 + 24)));
+    const actualColumns = getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length;
+    if (actualColumns !== expectedColumns) offenders.push("unexpected result column count: " + actualColumns + " vs " + expectedColumns);
+    for (const link of root.querySelectorAll<HTMLElement>('nav[aria-label="Workspaces"] a, nav[aria-label="Discovery categories"] a')) {
+      if (link.scrollWidth > link.clientWidth + 1 || link.getBoundingClientRect().height < 44) offenders.push("clipped or undersized navigation: " + link.textContent);
+    }
     for (const card of grid.querySelectorAll<HTMLElement>(":scope > article")) {
       const rect = card.getBoundingClientRect();
       if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) offenders.push("result clipped");

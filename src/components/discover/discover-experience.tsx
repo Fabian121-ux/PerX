@@ -100,11 +100,11 @@ export function DiscoverExperience({
   };
 
   return (
-    <div className="grid w-full min-w-0 max-w-full gap-5" data-testid="discover-layout">
+    <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-5" data-testid="discover-layout">
       {mode === "app" ? <WorkNavigation current="discover" flat /> : null}
-      <header className="grid min-w-0 gap-4 border-b border-[color:var(--px-border)] pb-4">
+      <header className="grid min-w-0 grid-cols-1 gap-4 border-b border-[color:var(--px-border)] pb-4">
         <div>
-          <h1 className="break-words text-2xl font-black tracking-tight text-[color:var(--px-text)] sm:text-3xl">
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-black tracking-tight text-[color:var(--px-text)] sm:text-3xl">
             Find people and opportunities
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[color:var(--px-text-muted)]">
@@ -162,7 +162,7 @@ export function DiscoverExperience({
             <h2 id="discover-results-heading" className="text-base font-bold text-[color:var(--px-text)]">
               {showPeople ? "People" : unavailableView ?? "Results"}
             </h2>
-            <p className="break-words text-xs text-[color:var(--px-text-muted)]">
+            <p className="[overflow-wrap:anywhere] text-xs text-[color:var(--px-text-muted)]">
               {dataUnavailable ? "Results unavailable" : `${resultCount} results on this page · Newest first`}
               {params.category ? ` · ${categories.find(category => category.slug === params.category)?.name ?? params.category}` : ""}
             </p>
@@ -256,10 +256,10 @@ function PersonDiscoveryCard({
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="break-words text-base font-bold text-[color:var(--px-text)]">
+            <h2 className="[overflow-wrap:anywhere] text-base font-bold text-[color:var(--px-text)]">
               {profile.name}
             </h2>
-            <p className="mt-1 line-clamp-2 break-words text-sm leading-6 text-[color:var(--px-text-muted)]">
+            <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere] text-sm leading-6 text-[color:var(--px-text-muted)]">
               {profile.headline}
             </p>
           </div>

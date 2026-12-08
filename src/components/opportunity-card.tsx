@@ -90,10 +90,10 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
         </form>
       ) : null}
       <Link
-        className="group grid min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)]"
+        className="group grid min-w-0 grid-cols-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)]"
         href={href ?? getCanonicalOpportunityPath(opportunity.slug)}
       >
-        <div className={flat ? "grid min-w-0 gap-3 py-2 pr-14" : "grid gap-4 p-5 pr-16"}>
+        <div className={flat ? "grid min-w-0 grid-cols-1 gap-3 py-2 pr-14" : "grid gap-4 p-5 pr-16"}>
           <div className="flex items-start gap-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[color:var(--px-primary)] text-sm font-black text-white">
               {ownerInitials}
@@ -119,7 +119,7 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
           />
         </div>
 
-        <div className={flat ? "grid min-w-0 gap-3 pt-3" : "grid gap-4 p-5"}>
+        <div className={flat ? "grid min-w-0 grid-cols-1 gap-3 pt-3" : "grid gap-4 p-5"}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="capitalize">
               {opportunity.type.replaceAll("_", " ").toLowerCase()}
@@ -133,20 +133,20 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
           </div>
 
           <div>
-            <h2 className="break-words text-lg font-black leading-snug text-[color:var(--px-text)] transition-colors group-hover:text-[color:var(--px-primary)]">
+            <h2 className="[overflow-wrap:anywhere] text-lg font-black leading-snug text-[color:var(--px-text)] transition-colors group-hover:text-[color:var(--px-primary)]">
               {opportunity.title}
             </h2>
-            <p className="mt-2 line-clamp-3 break-words text-sm leading-6 text-[color:var(--px-text-muted)]">
+            <p className="mt-2 line-clamp-3 [overflow-wrap:anywhere] text-sm leading-6 text-[color:var(--px-text-muted)]">
               {opportunity.summary}
             </p>
           </div>
 
-          <div className={flat ? "grid min-w-0 gap-2 text-sm" : "grid gap-2 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3 text-sm"}>
+          <div className={flat ? "grid min-w-0 grid-cols-1 gap-2 text-sm" : "grid gap-2 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3 text-sm"}>
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-[color:var(--px-text-muted)]">
                 Compensation
               </span>
-              <span className="min-w-0 break-words text-right font-black text-[color:var(--px-text)]">
+              <span className="min-w-0 [overflow-wrap:anywhere] text-right font-black text-[color:var(--px-text)]">
                 {formatBudgetRange(
                   opportunity.budgetMinMinor,
                   opportunity.budgetMaxMinor,
@@ -155,9 +155,9 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[color:var(--px-text-muted)]">
-              <span className="inline-flex min-w-0 items-center gap-1 break-words">
+              <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]">
                 <MapPin aria-hidden className="shrink-0" size={13} />
-                <span className="min-w-0 break-words">{opportunity.remote
+                <span className="min-w-0 [overflow-wrap:anywhere]">{opportunity.remote
                   ? "Remote"
                   : opportunity.location || "Location set by owner"}</span>
               </span>
@@ -171,7 +171,7 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
           <div className="flex flex-wrap gap-2">
             {(opportunity.skills ?? []).slice(0, 4).map((skill) => (
               <span
-                className="max-w-full break-words rounded-full bg-[color:var(--px-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--px-text-muted)]"
+                className="max-w-full [overflow-wrap:anywhere] rounded-full bg-[color:var(--px-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--px-text-muted)]"
                 key={skill}
               >
                 {skill}
