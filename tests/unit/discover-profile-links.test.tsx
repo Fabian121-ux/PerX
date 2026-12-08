@@ -20,7 +20,7 @@ import { DiscoverExperience } from "@/components/discover/discover-experience";
 import { calculateTrustSummary } from "@/lib/trust/engine";
 
 describe("discovery profile navigation", () => {
-  it("links both the people rail and the full profile identity to the member profile", () => {
+  it("links the profile identity and action without duplicating people results", () => {
     const profile = {
       headline: "Building a startup",
       name: "Ada Lovelace",
@@ -44,9 +44,11 @@ describe("discovery profile navigation", () => {
       />,
     );
 
-    expect(markup.match(/href="\/u\/ada-lovelace"/g)).toHaveLength(3);
+    expect(markup.match(/href="\/u\/ada-lovelace"/g)).toHaveLength(2);
     expect(markup).toContain('aria-label="View Ada Lovelace profile"');
     expect(markup).toContain("View profile");
+    expect(markup).not.toContain("People to connect");
+    expect(markup).toContain('data-testid="discover-layout"');
   });
   it("exposes founder and startup discovery and preserves filters on real next-page links", () => {
     const html = renderToStaticMarkup(<DiscoverExperience basePath="/app/discover" mode="app" categories={[]} opportunities={[]} params={{ type: "STARTUP", q: "software", category: "technology" }} pagination={{ nextCursor: "next-id" }} />);
