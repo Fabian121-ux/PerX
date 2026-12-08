@@ -30,12 +30,23 @@ jobs:
           '
           npm view next@16.5.1 version
           npm view eslint-config-next@16.5.1 version
-          npm view prisma@7 version --json
+          npm view prisma@7.10.1 version
+          npm view @prisma/client@7.10.1 version
+          npm view @prisma/adapter-pg@7.10.1 version
+          npm view @prisma/config@7.10.1 dependencies --json
+          npm view effect@3 version --json
       - name: Resolve compatible updates without package scripts
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact next@16.5.1
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact eslint-config-next@16.5.1
           npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact @prisma/client@7.10.1 @prisma/adapter-pg@7.10.1
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact prisma@7.10.1
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const lock=JSON.parse(fs.readFileSync("package-lock.json"));
+            for (const [name,v] of Object.entries(lock.packages)) if(name.endsWith("/effect")||name.endsWith("/@prisma/config")) console.log("PINNED",name,v.version,JSON.stringify(v.dependencies??{}));
+          '
           git diff -- package.json package-lock.json
       - name: Assess remaining production vulnerabilities
         run: |
