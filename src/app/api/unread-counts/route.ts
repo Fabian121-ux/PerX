@@ -2,7 +2,7 @@ import { ACTIVITY_VIEWER_HEADER, matchesActivityViewer } from "@/lib/notificatio
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/session";
-import { getUnreadCounts } from "@/lib/data/unread-counts";
+import { getUnreadCountSnapshot } from "@/lib/data/unread-counts";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,10 @@ export async function GET(request: Request) {
   }
 
   if (!matchesActivityViewer(request, user.id)) return NextResponse.json({ error: "Account changed." }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
-  return NextResponse.json(await getUnreadCounts(user.id), {
-    headers: { "Cache-Control": "private, no-store", [ACTIVITY_VIEWER_HEADER]: user.id },
+  const headers = { "Cache-Control": "private, no-store", [ACTIVITY_VIEWER_HEADER]: user.id };
+  const counts = await getUnreadCountSnapshot(user.id);
+  if (!counts) return NextResponse.json({ error: "Unread counts temporarily unavailable." }, {
+    status: 503, headers: { ...headers, "Retry-After": "30" },
   });
+  return NextResponse.json(counts, { headers });
 }
