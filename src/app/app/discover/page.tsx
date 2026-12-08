@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getCategoriesResult, getOpportunityFeedResult } from "@/lib/data/opportunities";
 import { getPublicOpportunityPage } from "@/lib/data/public-opportunities";
 import { getPeopleDirectory } from "@/lib/data/people";
+import { getSavedOpportunityIds } from "@/lib/data/home-feed-view";
+import { getPrisma } from "@/lib/db/prisma";
 import { getResolvedDataMode } from "@/lib/env";
 
 export default async function AppDiscoverPage({ searchParams }: {
@@ -38,9 +40,13 @@ export default async function AppDiscoverPage({ searchParams }: {
     headline: person.headline, imageUrl: person.imageUrl, name: person.name,
     role: person.roles[0] ?? "PtahX member", trust: person.trust, username: person.username,
   }));
+  const ids = (opportunityPage?.items ?? []).flatMap(item => item.id ? [item.id] : []);
+  // Batch only the currently visible listing IDs, scoped to the authenticated viewer.
+  const savedIds = mock ? null : await getSavedOpportunityIds(getPrisma().opportunityBookmark, user.id, ids).catch(() => null);
   return (
     <DiscoverExperience basePath="/app/discover" mode="app"
       categories={categoriesResult.status === "fulfilled" ? categoriesResult.value.categories : []}
+      bookmarkState={savedIds ? { viewerId: user.id, savedIds } : null}
       opportunities={opportunityPage?.items ?? []} profiles={profiles} params={params}
       dataUnavailable={peopleView ? !peoplePage : !opportunityPage || opportunityPage.unavailable}
       pagination={{ cursor: params.cursor, nextCursor: peopleView ? peoplePage?.nextCursor : opportunityPage?.nextCursor }}

@@ -1044,6 +1044,7 @@ export async function setOpportunityBookmarkAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/discover");
   revalidatePath("/app/saved");
   return { success: true };
 }

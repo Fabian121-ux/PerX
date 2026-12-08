@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { FeedSaveButton } from "@/components/dashboard/feed-save-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getTemporaryOpportunityImage } from "@/lib/data/temporary-images";
@@ -19,6 +20,8 @@ import { getCanonicalOpportunityPath } from "@/lib/data/opportunity-path";
 
 type OpportunityCardProps = {
   flat?: boolean;
+  bookmark?: { viewerId: string; saved: boolean };
+  hideBookmark?: boolean;
   href?: string;
   opportunity: {
     id?: string;
@@ -52,7 +55,7 @@ type OpportunityCardProps = {
   };
 };
 
-export function OpportunityCard({ flat = false, href, opportunity }: OpportunityCardProps) {
+export function OpportunityCard({ flat = false, href, opportunity, bookmark, hideBookmark = false }: OpportunityCardProps) {
   const trust = calculateTrustSummary({
     averageRating: opportunity.owner?.trustRecordEvidence?.averageRating ?? 0,
     completedDeals:
@@ -77,7 +80,11 @@ export function OpportunityCard({ flat = false, href, opportunity }: Opportunity
   const Surface = flat ? "article" : Card;
   return (
     <Surface className={flat ? "relative min-w-0 border-b border-[color:var(--px-border)] pb-3" : "relative overflow-hidden p-0 transition hover:border-[color:var(--px-border-strong)] hover:shadow-[var(--px-shadow-strong)]"}>
-      {opportunity.id ? (
+      {opportunity.id && bookmark ? (
+        <div className={flat ? "absolute right-1 top-2 z-20" : "absolute right-4 top-4 z-20"}>
+          <FeedSaveButton iconOnly initialSaved={bookmark.saved} itemLabel={opportunity.title} opportunityId={opportunity.id} viewerId={bookmark.viewerId} />
+        </div>
+      ) : opportunity.id && !hideBookmark ? (
         <form action={bookmarkOpportunityAction} className={flat ? "absolute right-1 top-2 z-20" : "absolute right-4 top-4 z-20"}>
           <input name="opportunityId" type="hidden" value={opportunity.id} />
           <button

@@ -71,4 +71,13 @@ describe("feed save button", () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(view.getByRole("button", { name: "Save opportunity" }).getAttribute("aria-pressed")).toBe("false");
   });
+  it("renders a single labelled saved icon control for listing cards", async () => {
+    mocks.setBookmark.mockResolvedValue({ success: true });
+    const view = render(<FeedbackProvider><FeedSaveButton initialSaved iconOnly itemLabel="A service" opportunityId="opportunity-1" viewerId="viewer-1" /></FeedbackProvider>);
+    const button = view.getByRole("button", { name: "Remove A service from saved items" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(view.getByRole("button", { name: "Save A service" }).getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(mocks.setBookmark).toHaveBeenCalledWith("opportunity-1", false, "viewer-1"));
+  });
 });

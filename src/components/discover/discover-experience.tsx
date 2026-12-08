@@ -48,6 +48,7 @@ export function DiscoverExperience({
   params = {},
   profiles = [],
   pagination,
+  bookmarkState,
 }: {
   basePath: "/discover" | "/app/discover" | "/market" | "/preview/discover";
   categories: DiscoverCategory[];
@@ -57,6 +58,7 @@ export function DiscoverExperience({
   params?: { category?: string; q?: string; sort?: string; type?: string };
   profiles?: DiscoverProfile[];
   pagination?: { cursor?: string | null; nextCursor?: string | null };
+  bookmarkState?: { viewerId: string; savedIds: ReadonlySet<string> } | null;
 }) {
   const typeTabs = [
     { icon: Grid2X2, label: "All", value: "" },
@@ -174,6 +176,7 @@ export function DiscoverExperience({
             <MobileFilterDrawer basePath={basePath} categories={categories} params={params} />
           </div>
         </div>
+        {bookmarkState === null && !showPeople && opportunities.length ? <p role="status" className="mb-3 text-sm text-[color:var(--px-text-muted)]">Saved status is temporarily unavailable. Refresh to try again.</p> : null}
         {showPeople ? (
           profiles.length ? (
             <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-6 gap-y-2" data-testid="discover-result-grid">
@@ -189,7 +192,7 @@ export function DiscoverExperience({
         ) : opportunities.length ? (
           <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-6 gap-y-4" data-testid="discover-result-grid">
             {opportunities.map((opportunity) => (
-              <OpportunityCard flat href={shellHref(opportunity.slug)} key={opportunity.slug} opportunity={opportunity} />
+              <OpportunityCard flat href={shellHref(opportunity.slug)} key={opportunity.slug} opportunity={opportunity} hideBookmark={bookmarkState === null} bookmark={bookmarkState && opportunity.id ? { viewerId: bookmarkState.viewerId, saved: bookmarkState.savedIds.has(opportunity.id) } : undefined} />
             ))}
           </div>
         ) : (

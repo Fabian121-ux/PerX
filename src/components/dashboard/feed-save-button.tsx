@@ -11,13 +11,15 @@ type Props = {
   opportunityId: string;
   viewerId: string;
   onSaved?: (saved: boolean) => void;
+  iconOnly?: boolean;
+  itemLabel?: string;
 };
 
 export function FeedSaveButton(props: Props) {
   return <BookmarkControl key={JSON.stringify([props.viewerId, props.opportunityId])} {...props} />;
 }
 
-function BookmarkControl({ initialSaved, opportunityId, viewerId, onSaved }: Props) {
+function BookmarkControl({ initialSaved, opportunityId, viewerId, onSaved, iconOnly = false, itemLabel }: Props) {
   const [overlay, setOverlay] = useState<{ saved: boolean; base: boolean; pending: boolean } | null>(null);
   const latest = useRef(initialSaved);
   useEffect(() => { latest.current = initialSaved; }, [initialSaved]);
@@ -74,14 +76,14 @@ function BookmarkControl({ initialSaved, opportunityId, viewerId, onSaved }: Pro
 
   return (
     <button
-      aria-label={saved ? "Remove from saved items" : "Save opportunity"}
+      aria-label={itemLabel ? (saved ? `Remove ${itemLabel} from saved items` : `Save ${itemLabel}`) : saved ? "Remove from saved items" : "Save opportunity"}
       aria-pressed={saved}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${saved ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] hover:text-[color:var(--px-text)]"}`}
+      className={`inline-flex min-h-11 items-center justify-center text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${iconOnly ? "h-11 w-11 shrink-0 rounded-full border border-[color:var(--px-border)] shadow-sm bg-[color:var(--px-surface)]" : "gap-2 rounded-xl px-3"} ${saved ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)] hover:text-[color:var(--px-text)]"}`}
       onClick={toggle}
       type="button"
     >
       <Bookmark aria-hidden fill={saved ? "currentColor" : "none"} size={18} />
-      {saved ? "Saved" : "Save"}
+      {!iconOnly ? (saved ? "Saved" : "Save") : null}
     </button>
   );
 }
