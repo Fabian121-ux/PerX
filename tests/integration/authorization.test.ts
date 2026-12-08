@@ -8,6 +8,7 @@ import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
 import { updateOpportunityAction } from "@/features/opportunities/actions";
 import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
+import { getMessageChangeMarker } from "@/lib/messages/change-probe";
 import { markConversationReadForUser } from "@/lib/messages/read-state";
 import { getTrustRecordEvidence } from "@/lib/trust/records";
 import { resolveNotificationAction } from "@/lib/notifications/action-url";
@@ -695,6 +696,26 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
     expect(await f.prisma.conversationParticipant.findFirstOrThrow({ where: { conversationId: conversation.id, userId: reader.id } })).toMatchObject({ lastReadAt: second.createdAt });
     expect(await f.prisma.messageReadReceipt.count({ where: { messageId: { in: [first.id, second.id] }, userId: reader.id } })).toBe(2);
     expect(await f.prisma.notification.count({ where: { id: { in: notices.map(row => row.id) }, readAt: null } })).toBe(0);
+  });
+
+  dbTest("detects independent conversation list read markers and membership changes", async (f) => {
+    const reader = await f.user();
+    const sender = await f.user();
+    const other = await f.user();
+    const recent = await f.conversation([sender.id, reader.id]);
+    const older = await f.conversation([other.id, reader.id]);
+    await f.prisma.conversationParticipant.updateMany({ where: { conversationId: recent.id, userId: reader.id }, data: { lastReadAt: new Date("2026-02-01T00:00:00Z") } });
+    const args = { conversationId: null, userId: reader.id };
+    const before = await getMessageChangeMarker(args);
+    await f.prisma.conversationParticipant.updateMany({ where: { conversationId: older.id, userId: reader.id }, data: { lastReadAt: new Date("2026-01-01T00:00:00Z") } });
+    const after = await getMessageChangeMarker(args);
+    expect(after.version).not.toBe(before.version);
+    expect((await getMessageChangeMarker(args)).version).toBe(after.version);
+    await f.prisma.conversationParticipant.updateMany({ where: { conversationId: older.id, userId: reader.id }, data: { removedAt: new Date() } });
+    const removed = await getMessageChangeMarker(args);
+    expect(removed.version).not.toBe(after.version);
+    await f.prisma.message.create({ data: { conversationId: older.id, senderId: other.id, body: "Private after removal" } });
+    expect((await getMessageChangeMarker(args)).version).toBe(removed.version);
   });
 
   dbTest(
