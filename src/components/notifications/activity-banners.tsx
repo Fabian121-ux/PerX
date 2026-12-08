@@ -74,8 +74,8 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
           if (device && document.visibilityState !== "visible") {
             void showDeviceActivity().catch(() => {});
           }
-          window.dispatchEvent(new Event("ptahx-unread-refresh"));
         }
+        if (hasNewPersonalActivity || fresh.length) window.dispatchEvent(new Event("ptahx-unread-refresh"));
       } catch {
         if (!stopped) retryAt = Date.now() + retryDelayMs(++failures);
         // Quietly recover after network errors, keeping the app usable.

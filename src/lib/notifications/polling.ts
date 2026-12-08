@@ -15,3 +15,12 @@ export function retryDelayMs(failures: number, retryAfter: string | null = null,
 export function unreadChannelName(userId: string) {
   return `ptahx-unread-counts:${userId}`;
 }
+
+import type { UnreadCounts } from "@/lib/data/unread-counts";
+
+const countKeys = ["generalActivity", "pendingConnectionRequests", "unreadConversations", "unreadNews"] as const;
+export function isUnreadCounts(value: unknown): value is UnreadCounts {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return countKeys.every(key => typeof record[key] === "number" && Number.isSafeInteger(record[key]) && record[key] >= 0);
+}

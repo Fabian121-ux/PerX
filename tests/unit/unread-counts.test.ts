@@ -17,6 +17,7 @@ vi.mock("@/lib/db/prisma", () => ({
 import {
   GENERAL_ACTIVITY_EXCLUDED_NOTIFICATION_TYPES,
   getUnreadCounts,
+  getUnreadCountSnapshot,
 } from "@/lib/data/unread-counts";
 
 describe("unread count query contract", () => {
@@ -44,6 +45,15 @@ describe("unread count query contract", () => {
       unreadConversations: 3,
       unreadNews: 2,
     });
+  });
+
+  it("distinguishes a failed poll from a successful zero and keeps initial rendering safe", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mocks.queryRaw.mockRejectedValue(new Error("database temporarily unavailable"));
+      await expect(getUnreadCountSnapshot("user-1")).resolves.toBeNull();
+      await expect(getUnreadCounts("user-1")).resolves.toEqual({ generalActivity: 0, pendingConnectionRequests: 0, unreadConversations: 0, unreadNews: 0 });
+    } finally { log.mockRestore(); }
   });
 
   it("counts conversations, pending incoming requests, active News, and isolated activity", async () => {

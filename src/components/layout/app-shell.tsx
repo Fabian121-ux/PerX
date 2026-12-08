@@ -23,7 +23,7 @@ import { ActivityBanners } from "@/components/notifications/activity-banners";
 import { WelcomeGuide } from "@/components/onboarding/welcome-guide";
 import { isImmersiveRoute } from "@/lib/navigation/immersive-routes";
 import type { UnreadCounts } from "@/lib/data/unread-counts";
-import { ACTIVITY_VIEWER_HEADER, retryDelayMs, unreadChannelName } from "@/lib/notifications/polling";
+import { ACTIVITY_VIEWER_HEADER, isUnreadCounts, retryDelayMs, unreadChannelName } from "@/lib/notifications/polling";
 
 export function AppShell({
   children,
@@ -102,9 +102,13 @@ export function AppShell({
         }
         if (!response.ok) { nextAttempt = Date.now() + retryDelayMs(++failures, response.headers.get("Retry-After")); return; }
         if (response.headers.get(ACTIVITY_VIEWER_HEADER) !== user.id) { nextAttempt = Date.now() + retryDelayMs(++failures); return; }
-        failures = 0;
-        const nextCounts = (await response.json()) as UnreadCounts;
+        const nextCounts: unknown = await response.json();
         if (stopped || sequence !== refreshSequence) return;
+        if (!isUnreadCounts(nextCounts)) {
+          nextAttempt = Date.now() + retryDelayMs(++failures);
+          return;
+        }
+        failures = 0;
         setLiveUnreadState({ counts: nextCounts, serverKey: serverUnreadKey, viewerId: user.id });
         channel?.postMessage(nextCounts);
       } catch {
@@ -118,7 +122,7 @@ export function AppShell({
     channel?.addEventListener(
       "message",
       (event: MessageEvent<UnreadCounts>) => {
-        if (!stopped && event.data && ["generalActivity", "pendingConnectionRequests", "unreadConversations", "unreadNews"].every((key) => Number.isSafeInteger(event.data[key as keyof UnreadCounts]) && event.data[key as keyof UnreadCounts] >= 0)) {
+        if (!stopped && isUnreadCounts(event.data)) {
           refreshSequence += 1;
           setLiveUnreadState({
             counts: event.data,

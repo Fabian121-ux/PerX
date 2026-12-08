@@ -114,7 +114,7 @@ const EMPTY_UNREAD_COUNTS: UnreadCounts = {
  * zeroed counts keeps navigation and the feed usable; the badge is simply
  * absent until the next request succeeds.
  */
-async function loadUnreadCountsSafely(userId: string): Promise<UnreadCounts> {
+async function loadUnreadCountSnapshot(userId: string): Promise<UnreadCounts | null> {
   try {
     // Inside the guard: the injected fault must stand in for the dependency
     // failing, so it has to travel the same path a real query error would.
@@ -126,10 +126,13 @@ async function loadUnreadCountsSafely(userId: string): Promise<UnreadCounts> {
       timestamp: new Date().toISOString(),
     });
     void error;
-    return EMPTY_UNREAD_COUNTS;
+    return null;
   }
 }
 
-export const getUnreadCounts: (userId: string) => Promise<UnreadCounts> = cache(
-  loadUnreadCountsSafely,
+// A failed snapshot is not a successful zero. Polling callers retain their
+// last confirmed counts; initial server renders still degrade gracefully.
+export const getUnreadCountSnapshot = cache(loadUnreadCountSnapshot);
+export const getUnreadCounts = cache(async (userId: string): Promise<UnreadCounts> =>
+  (await getUnreadCountSnapshot(userId)) ?? EMPTY_UNREAD_COUNTS,
 );
