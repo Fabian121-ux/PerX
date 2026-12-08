@@ -35,7 +35,7 @@ export function MobileFilterDrawer({
     <Dialog.Root>
       <Dialog.Trigger asChild>
         <button
-          className="inline-flex min-h-10 items-center gap-2 rounded-[var(--px-radius-sm)] border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] px-3 text-sm font-semibold text-[color:var(--px-text)] transition hover:border-[color:var(--px-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] xl:hidden"
+          className="inline-flex min-h-11 items-center gap-2 rounded-[var(--px-radius-sm)] border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] px-3 text-sm font-semibold text-[color:var(--px-text)] transition hover:border-[color:var(--px-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
           type="button"
         >
           <ListFilter aria-hidden size={16} />
@@ -43,8 +43,8 @@ export function MobileFilterDrawer({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[color:var(--px-overlay)] xl:hidden" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[var(--px-radius)] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 shadow-[var(--px-shadow-strong)] focus:outline-none xl:hidden">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[color:var(--px-overlay)]" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[var(--px-radius)] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(28rem,calc(100%_-_2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--px-radius)] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--px-shadow-strong)] focus:outline-none">
           <div className="flex items-center justify-between gap-3">
             <div>
               <Dialog.Title className="text-lg font-black text-[color:var(--px-text)]">
@@ -65,7 +65,8 @@ export function MobileFilterDrawer({
             </Dialog.Close>
           </div>
 
-          <form action={basePath} className="mt-5 grid gap-4">
+          <form action={basePath} className="mt-5 grid min-w-0 gap-4">
+            {params.sort ? <input name="sort" type="hidden" value={params.sort} /> : null}
             <Field label="Search">
               <Input
                 defaultValue={params.q}
