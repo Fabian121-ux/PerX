@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as databaseModule from "@/lib/db/prisma";
+import { acceptConnectionAction, acceptConnectionNotificationAction, cancelConnectionRequestAction, disconnectAction, rejectConnectionNotificationAction, requestConnectionAction } from "@/features/network/actions";
 import { signUpAction } from "@/features/auth/actions";
 import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
@@ -146,6 +147,63 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       20_000,
     );
   }
+
+  dbTest("delivers each connection decision once and rejects obsolete notification actions", async (f) => {
+    const alice = await f.user();
+    const bob = await f.user();
+    const outsider = await f.user();
+    const incoming = () => f.prisma.notification.findMany({
+      where: { userId: bob.id, type: "CONNECTION_REQUEST_RECEIVED" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    const decisions = (type: "CONNECTION_REQUEST_ACCEPTED" | "CONNECTION_REQUEST_DECLINED") =>
+      f.prisma.notification.count({ where: { userId: alice.id, type } });
+    await createSession(alice.id);
+    await requestConnectionAction(bob.id);
+    await requestConnectionAction(bob.id);
+    const connection = await f.prisma.connection.findUniqueOrThrow({ where: { requesterId_receiverId: { requesterId: alice.id, receiverId: bob.id } } });
+    const first = (await incoming())[0];
+    expect(await incoming()).toHaveLength(1);
+    await createSession(outsider.id);
+    await expect(acceptConnectionNotificationAction(connection.id, first.id)).rejects.toThrow();
+    await createSession(bob.id);
+    await acceptConnectionNotificationAction(connection.id, first.id);
+    expect(await decisions("CONNECTION_REQUEST_ACCEPTED")).toBe(1);
+    await expect(acceptConnectionAction(connection.id)).rejects.toThrow();
+    expect(await decisions("CONNECTION_REQUEST_ACCEPTED")).toBe(1);
+    await disconnectAction(connection.id);
+    await createSession(alice.id);
+    await requestConnectionAction(bob.id);
+    const second = (await incoming()).find(row => row.id !== first.id)!;
+    await createSession(bob.id);
+    await expect(acceptConnectionNotificationAction(connection.id, first.id)).rejects.toThrow();
+    await expect(rejectConnectionNotificationAction(connection.id, first.id)).rejects.toThrow();
+    expect((await f.prisma.connection.findUniqueOrThrow({ where: { id: connection.id } })).status).toBe("PENDING");
+    await rejectConnectionNotificationAction(connection.id, second.id);
+    expect(await decisions("CONNECTION_REQUEST_DECLINED")).toBe(1);
+    await createSession(alice.id);
+    await requestConnectionAction(bob.id);
+    const third = (await incoming()).find(row => row.actionState === null)!;
+    await createSession(bob.id);
+    await acceptConnectionNotificationAction(connection.id, third.id);
+    expect(await decisions("CONNECTION_REQUEST_ACCEPTED")).toBe(2);
+    const resolved = new Map((await incoming()).map(row => [row.id, row.actionState]));
+    expect(resolved.get(first.id)).toBe("ACCEPTED");
+    expect(resolved.get(second.id)).toBe("DECLINED");
+    expect(resolved.get(third.id)).toBe("ACCEPTED");
+    await disconnectAction(connection.id);
+    await createSession(alice.id);
+    await requestConnectionAction(bob.id);
+    const fourth = (await incoming()).find(row => row.actionState === null)!;
+    await cancelConnectionRequestAction(connection.id);
+    expect((await incoming()).find(row => row.id === fourth.id)?.actionState).toBe("CANCELLED");
+    await requestConnectionAction(bob.id);
+    const fifth = (await incoming()).find(row => row.actionState === null)!;
+    await createSession(bob.id);
+    await expect(rejectConnectionNotificationAction(connection.id, fourth.id)).rejects.toThrow();
+    await rejectConnectionNotificationAction(connection.id, fifth.id);
+    expect(await decisions("CONNECTION_REQUEST_DECLINED")).toBe(2);
+  });
 
   dbTest(
     "anonymous landing feed uses public visibility without private viewer state",
