@@ -4,6 +4,7 @@ import { resolve, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { isReviewedPlaceholder, verifyLegacyEvidence, readBaseline } from "./legacy-migration-evidence.mjs";
 
 export const PROJECT = "qtmvausduxiqcguckfql";
 export const CANDIDATE = "319aba7a27d182c5ec12b2a5a6bde940c7cb8d01";
@@ -40,11 +41,13 @@ export function validateTarget(value, direct = false) {
   return url;
 }
 
-export function validateHistory(expected, rows, complete = false) {
+export function validateHistory(expected, rows, complete = false, legacyVerified = false) {
   const finished = new Set();
   for (const row of rows) {
     if (!row.finished_at || row.rolled_back_at || finished.has(row.migration_name) ||
-        expected.get(row.migration_name) !== row.checksum) throw new Error("Migration history is not a clean checksum match.");
+        !expected.has(row.migration_name) ||
+        (expected.get(row.migration_name) !== row.checksum &&
+          !(legacyVerified && isReviewedPlaceholder(row.migration_name,row.checksum)))) throw new Error("Migration history is not a clean checksum match.");
     finished.add(row.migration_name);
   }
   const pending = [...expected.keys()].filter(name => !finished.has(name));
@@ -56,9 +59,15 @@ export function validateHistory(expected, rows, complete = false) {
   return pending.length;
 }
 
-async function inspect(client, expected, complete = false) {
+async function inspect(client, expected, complete = false, baseline = null, mode = "preflight") {
   const { rows } = await client.query('SELECT migration_name, checksum, finished_at, rolled_back_at FROM public."_prisma_migrations"');
-  const pending = validateHistory(expected, rows, complete);
+  const placeholders = rows.filter(row => expected.has(row.migration_name) && expected.get(row.migration_name) !== row.checksum && isReviewedPlaceholder(row.migration_name,row.checksum));
+  if (placeholders.length) {
+    await verifyLegacyEvidence(client,baseline);
+    if (mode === "apply" && !(process.env.LEGACY_REVIEW_REFERENCE ?? "").trim()) throw new Error("Known legacy placeholders require explicit operator review reference.");
+    console.log("Known legacy placeholders match clean schema and data checks; original SQL provenance remains unverified.");
+  }
+  const pending = validateHistory(expected, rows, complete, placeholders.length > 0);
   const schema = (await client.query(`SELECT to_regclass('public."WebPushSubscription"') IS NOT NULL AS subscriptions,
     to_regclass('public."WebPushDispatch"') IS NOT NULL AS dispatch,
     to_regprocedure('ptahx_internal.has_push_work(timestamp without time zone)') IS NOT NULL AS work_gate`)).rows[0];
@@ -99,12 +108,13 @@ async function main() {
   if (expected.size !== 29 || PUSH_MIGRATIONS.some(name => !expected.has(name))) throw new Error("Unexpected candidate migration manifest.");
   const require = createRequire(join(candidate,"package.json"));
   const { Client } = require("pg");
+  const baseline = readBaseline(process.env.LEGACY_BASELINE_FILE);
   const probe = async (url, complete) => {
     const client = new Client({connectionString:url.toString(),ssl:{rejectUnauthorized:true},connectionTimeoutMillis:10000,query_timeout:15000});
     try {
       await client.connect();
       await client.query("BEGIN READ ONLY");
-      return await inspect(client,expected,complete);
+      return await inspect(client,expected,complete,baseline,mode);
     } finally { await client.end().catch(()=>{}); }
   };
   const pending = await probe(direct,false);
@@ -126,7 +136,7 @@ async function main() {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   main().catch(() => {
     // Do not emit database driver errors or credentials into workflow logs.
-    console.error("Production push migration stopped. Check target, backup confirmation, migration checksums, TLS and role grants; do not retry blindly.");
+    console.error("Production push migration stopped. Check target, backup confirmation, legacy schema evidence/review, migration checksums, TLS and role grants; do not retry blindly.");
     process.exitCode = 1;
   });
 }

@@ -15,6 +15,10 @@ on:
         description: "For apply only: non-secret reference to verified recoverable backup"
         required: false
         type: string
+      legacy_review_reference:
+        description: "For apply with known legacy placeholders: reference to reviewed schema evidence"
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -26,6 +30,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     environment: production-database
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: perx_test_legacy_baseline
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d perx_test_legacy_baseline"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -43,11 +60,22 @@ jobs:
       - name: Install reviewed candidate without production credentials
         working-directory: candidate
         run: npm ci
+      - name: Generate clean legacy schema evidence (no production credentials)
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/perx_test_legacy_baseline
+          TEST_DIRECT_URL: postgresql://postgres@127.0.0.1:5432/perx_test_legacy_baseline
+        run: |
+          cd candidate
+          npm run db:local -- migrate deploy
+          cd ..
+          node scripts/legacy-migration-evidence.mjs candidate "$RUNNER_TEMP/ptahx-legacy-schema.sha256"
       - name: Verify target and optionally migrate
         run: node scripts/production-push-migrations.mjs candidate
         env:
           PUSH_MIGRATION_MODE: ${{ inputs.operation }}
           CONFIRM_PROJECT: ${{ inputs.confirm_project }}
           BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+          LEGACY_REVIEW_REFERENCE: ${{ inputs.legacy_review_reference }}
+          LEGACY_BASELINE_FILE: ${{ runner.temp }}/ptahx-legacy-schema.sha256
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
