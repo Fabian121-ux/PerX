@@ -1,0 +1,40 @@
+name: Resolve push lockfile on secured main
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/resolve-secure-push-lock.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Resolve exact Web Push packages without executing scripts
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/before.json" || test -s "$RUNNER_TEMP/before.json"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact web-push@3.6.7
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact @types/web-push@3.6.4
+          git diff -- package.json package-lock.json
+      - name: Compare security findings
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/after.json" || test -s "$RUNNER_TEMP/after.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const read=name=>JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/"+name+".json"));
+            const before=read("before"),after=read("after");
+            if(!before.vulnerabilities||!after.vulnerabilities)throw Error("Audit unavailable");
+            const changed=Object.entries(after.vulnerabilities).filter(([name,v])=>JSON.stringify(v)!==JSON.stringify(before.vulnerabilities[name])).map(([name,v])=>({name,severity:v.severity}));
+            console.log("BEFORE",JSON.stringify(before.metadata.vulnerabilities));
+            console.log("AFTER",JSON.stringify(after.metadata.vulnerabilities));
+            console.log("ADDED_OR_CHANGED",JSON.stringify(changed));
+            if(changed.length) process.exitCode=1;
+          '
