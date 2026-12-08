@@ -7,7 +7,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  SlidersHorizontal,
   UserRound,
   Users,
 } from "lucide-react";
@@ -17,8 +16,8 @@ import { MobileFilterDrawer } from "@/components/discover/filter-drawer";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, EmptyState } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/form";
+import { EmptyState } from "@/components/ui/card";
+import { Input } from "@/components/ui/form";
 import {
   trustBadgeClassName,
   type PublicTrustSummary,
@@ -49,6 +48,7 @@ export function DiscoverExperience({
   params = {},
   profiles = [],
   pagination,
+  bookmarkState,
 }: {
   basePath: "/discover" | "/app/discover" | "/market" | "/preview/discover";
   categories: DiscoverCategory[];
@@ -58,6 +58,7 @@ export function DiscoverExperience({
   params?: { category?: string; q?: string; sort?: string; type?: string };
   profiles?: DiscoverProfile[];
   pagination?: { cursor?: string | null; nextCursor?: string | null };
+  bookmarkState?: { viewerId: string; savedIds: ReadonlySet<string> } | null;
 }) {
   const typeTabs = [
     { icon: Grid2X2, label: "All", value: "" },
@@ -101,327 +102,120 @@ export function DiscoverExperience({
   };
 
   return (
-    <div className="grid gap-5">
-      {mode === "app" ? <WorkNavigation current="discover" /> : null}
-      <section className="overflow-hidden rounded-[24px] border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-5 shadow-[var(--px-shadow)] sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-[color:var(--px-primary)]">
-              Discovery
-            </p>
-            <h1 className="mt-2 text-3xl font-black text-[color:var(--px-text)] sm:text-4xl">
-              Find people and opportunities
-            </h1>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[color:var(--px-text-muted)]">
-              Search for founders, collaborators, projects, products and services. Review the listing and profile before connecting.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[
-              ["People", "Profiles"],
-              ["Work", "Listings"],
-              ["Trust", "Signals"],
-            ].map(([value, label]) => (
-              <div
-                className="rounded-2xl bg-[color:var(--px-surface-soft)] px-3 py-3 ring-1 ring-[color:var(--px-border)]"
-                key={label}
-              >
-                <p className="text-sm font-black text-[color:var(--px-text)]">
-                  {value}
-                </p>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--px-text-muted)]">
-                  {label}
-                </p>
-              </div>
-            ))}
-          </div>
+    <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-5" data-testid="discover-layout">
+      {mode === "app" ? <WorkNavigation current="discover" flat /> : null}
+      <header className="grid min-w-0 grid-cols-1 gap-4 border-b border-[color:var(--px-border)] pb-4">
+        <div>
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-black tracking-tight text-[color:var(--px-text)] sm:text-3xl">
+            Find people and opportunities
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[color:var(--px-text-muted)]">
+            Discover founders, collaborators, projects, products and services.
+          </p>
         </div>
-
-        <form
-          action={basePath}
-          className="mt-5 grid gap-3 rounded-[18px] border border-[color:var(--px-border)] bg-[color:var(--px-surface-soft)] p-3 md:grid-cols-[minmax(0,1fr)_180px_180px_auto]"
-        >
-          <Field label="Search">
-            <Input
-              data-tour="discover-search"
-              defaultValue={params.q}
-              name="q"
-              placeholder="Role, skill, company or keyword"
-            />
-          </Field>
-          <Field label="Type">
-            <Select defaultValue={params.type ?? ""} name="type">
-              {typeTabs.map((tab) => (
-                <option key={tab.value || "all"} value={tab.value}>
-                  {tab.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Category">
-            <Select defaultValue={params.category ?? ""} name="category">
-              <option value="">All categories</option>
-              {categories.map((category) => (
-                <option key={category.slug} value={category.slug}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button className="self-end" type="submit">
-            <Search aria-hidden className="mr-2" size={16} />
+        <form action={basePath} aria-label="Search discovery" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2" data-testid="discover-search">
+          <Input
+            aria-label="Search people or listings"
+            className="min-h-12"
+            data-tour="discover-search"
+            defaultValue={params.q}
+            name="q"
+            placeholder="Search people or listings"
+          />
+          {params.type ? <input name="type" type="hidden" value={params.type} /> : null}
+          {params.category ? <input name="category" type="hidden" value={params.category} /> : null}
+          {params.sort ? <input name="sort" type="hidden" value={params.sort} /> : null}
+          <Button className="min-h-12 shrink-0 gap-2 px-3 sm:px-5" type="submit">
+            <Search aria-hidden className="shrink-0" size={18} />
             Search
           </Button>
         </form>
-      </section>
-
-      <div className="dashboard-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-        {typeTabs.map((tab) => {
-          const active = activeType === tab.value;
-          const Icon = tab.icon;
-          return (
-            <a
-              className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ring-1 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${
-                active
-                  ? "bg-[color:var(--px-primary)] text-white ring-[color:var(--px-primary)]"
-                  : "bg-[color:var(--px-surface)] text-[color:var(--px-text-muted)] ring-[color:var(--px-border)] hover:text-[color:var(--px-primary)]"
-              }`}
-              href={tabHref(tab.value)}
-              key={tab.label}
-            >
-              <Icon aria-hidden size={15} />
-              {tab.label}
-            </a>
-          );
-        })}
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
-        <aside className="hidden self-start rounded-[24px] bg-[color:var(--px-surface)] p-5 shadow-sm ring-1 ring-[color:var(--px-border)] xl:block">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-[color:var(--px-text)]">Refine</h2>
-            <SlidersHorizontal
-              size={18}
-              className="text-[color:var(--px-text-muted)]"
-            />
-          </div>
-          <form action={basePath} className="mt-5 grid gap-4">
-            <Field label="Search">
-              <Input
-                defaultValue={params.q}
-                name="q"
-                placeholder="Skill, role or company"
-              />
-            </Field>
-            <Field label="Type">
-              <Select defaultValue={params.type ?? ""} name="type">
-                {typeTabs.map((tab) => (
-                  <option key={tab.value || "all"} value={tab.value}>
-                    {tab.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Category">
-              <Select defaultValue={params.category ?? ""} name="category">
-                <option value="">All categories</option>
-                {categories.map((category) => (
-                  <option key={category.slug} value={category.slug}>
-                    {category.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Button type="submit" variant="secondary">
-              Apply filters
-            </Button>
-          </form>
-        </aside>
-
-        <section className="min-w-0">
-          {dataUnavailable ? (
-            <Card className="mb-4 border-amber-200 bg-amber-50 text-amber-950">
-              <h2 className="text-sm font-bold">
-                Discovery is temporarily unavailable
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-amber-900">
-                Discovery could not reach the database. Please try
-                again shortly.
-              </p>
-            </Card>
-          ) : null}
-
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--px-radius)] bg-[color:var(--px-surface)] px-4 py-3 shadow-sm ring-1 ring-[color:var(--px-border)]">
-            <div>
-              <p className="text-sm font-bold text-[color:var(--px-text)]">
-                {resultCount} results on this page
-              </p>
-                <p className="text-xs text-[color:var(--px-text-muted)]">
-                Newest first
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <MobileFilterDrawer
-                basePath={basePath}
-                categories={categories}
-                params={params}
-              />
-              <span
-                className="grid h-10 w-10 place-items-center rounded-[var(--px-radius-sm)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]"
-                aria-label="Grid view"
-                role="img"
+        <nav aria-label="Discovery categories" className="dashboard-scroll flex min-w-0 max-w-full gap-2 overflow-x-auto px-1 pb-2 pt-1 sm:flex-wrap" data-testid="discover-categories">
+          {typeTabs.map((tab) => {
+            const active = activeType === tab.value;
+            const Icon = tab.icon;
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${active ? "border-[color:var(--px-primary)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "border-[color:var(--px-border)] text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-surface-soft)] hover:text-[color:var(--px-text)]"}`}
+                href={tabHref(tab.value)}
+                key={tab.label}
+                prefetch={false}
               >
-                <Grid2X2 size={17} />
-              </span>
-            </div>
-          </div>
+                <Icon aria-hidden className="shrink-0" size={16} />
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </header>
 
-          {showPeople ? (
-            profiles.length ? (
-              <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-                {profiles.map((profile) => (
-                  <PersonDiscoveryCard
-                    key={profile.username}
-                    mode={mode}
-                    profile={profile}
-                  />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                body={dataUnavailable ? "Member discovery is temporarily unavailable. Please try again." : "No matching member profiles were found. Members can hide their profiles at any time in Profile settings. Your own profile and blocked accounts are not shown here."}
-                title={dataUnavailable ? "People unavailable" : "No matching people"}
-              />
-            )
-          ) : unavailableView ? (
-            <UnavailableDiscoveryState view={unavailableView} />
-          ) : opportunities.length ? (
-            <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-              {opportunities.map((opportunity) => (
-                <OpportunityCard
-                  href={shellHref(opportunity.slug)}
-                  key={opportunity.slug}
-                  opportunity={opportunity}
-                />
+      <section aria-labelledby="discover-results-heading" className="min-w-0" data-testid="discover-results">
+        {dataUnavailable ? (
+          <div role="status" className="mb-4 border-l-2 border-[color:var(--px-border-strong)] px-3 py-2 text-[color:var(--px-text)]">
+            <h2 className="text-sm font-bold">Discovery is temporarily unavailable</h2>
+            <p className="mt-1 text-sm leading-6 text-[color:var(--px-text-muted)]">
+              Discovery could not reach the database. Please try again shortly.
+            </p>
+          </div>
+        ) : null}
+        <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="discover-results-heading" className="text-base font-bold text-[color:var(--px-text)]">
+              {showPeople ? "People" : unavailableView ?? "Results"}
+            </h2>
+            <p className="[overflow-wrap:anywhere] text-xs text-[color:var(--px-text-muted)]">
+              {dataUnavailable ? "Results unavailable" : `${resultCount} results on this page · Newest first`}
+              {params.category ? ` · ${categories.find(category => category.slug === params.category)?.name ?? params.category}` : ""}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {params.q || params.category || activeType ? (
+              <Link href={basePath} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[color:var(--px-primary-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-[color:var(--px-focus)]">Clear filters</Link>
+            ) : null}
+            <MobileFilterDrawer basePath={basePath} categories={categories} params={params} />
+          </div>
+        </div>
+        {bookmarkState === null && !showPeople && opportunities.length ? <p role="status" className="mb-3 text-sm text-[color:var(--px-text-muted)]">Saved status is temporarily unavailable. Refresh to try again.</p> : null}
+        {showPeople ? (
+          profiles.length ? (
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-6 gap-y-2" data-testid="discover-result-grid">
+              {profiles.map((profile) => (
+                <PersonDiscoveryCard key={profile.username} mode={mode} profile={profile} />
               ))}
             </div>
           ) : (
-            <EmptyState
-              body={
-                dataUnavailable
-                  ? "The database-backed discovery feed is unavailable. No mock results were substituted."
-                  : "Try a broader search or clear one filter to see more ecosystem opportunities."
-              }
-              title={
-                dataUnavailable
-                  ? "Discovery unavailable"
-                  : "No matching opportunities"
-              }
-            />
-          )}
-
-          {pagination && !dataUnavailable && (pagination.cursor || pagination.nextCursor) ? (
-            <nav aria-label="Discovery pages" className="mt-6 flex flex-wrap justify-between gap-2">
-              {pagination.cursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={tabHref(activeType)}>First page</Link> : <span />}
-              {pagination.nextCursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={`${tabHref(activeType)}${tabHref(activeType).includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pagination.nextCursor)}`}>Next page</Link> : null}
-            </nav>
-          ) : null}
+            <EmptyState body={dataUnavailable ? "Member discovery is temporarily unavailable. Please try again." : "No matching member profiles were found. Members can hide their profiles at any time in Profile settings. Your own profile and blocked accounts are not shown here."} title={dataUnavailable ? "People unavailable" : "No matching people"} />
+          )
+        ) : unavailableView ? (
+          <UnavailableDiscoveryState view={unavailableView} />
+        ) : opportunities.length ? (
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-6 gap-y-4" data-testid="discover-result-grid">
+            {opportunities.map((opportunity) => (
+              <OpportunityCard flat href={shellHref(opportunity.slug)} key={opportunity.slug} opportunity={opportunity} hideBookmark={bookmarkState === null} bookmark={bookmarkState && opportunity.id ? { viewerId: bookmarkState.viewerId, saved: bookmarkState.savedIds.has(opportunity.id) } : undefined} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState body={dataUnavailable ? "The database-backed discovery feed is unavailable. No mock results were substituted." : "Try a broader search or clear one filter to see more ecosystem opportunities."} title={dataUnavailable ? "Discovery unavailable" : "No matching opportunities"} />
+        )}
+        {pagination && !dataUnavailable && (pagination.cursor || pagination.nextCursor) ? (
+          <nav aria-label="Discovery pages" className="mt-6 flex min-w-0 flex-wrap justify-between gap-2">
+            {pagination.cursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={tabHref(activeType)}>First page</Link> : <span />}
+            {pagination.nextCursor ? <Link className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--px-border)] px-4 text-sm font-bold" href={`${tabHref(activeType)}${tabHref(activeType).includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pagination.nextCursor)}`}>Next page</Link> : null}
+          </nav>
+        ) : null}
+      </section>
+      {!showPeople && profiles.length ? (
+        <section aria-labelledby="discover-people-heading" className="min-w-0 border-t border-[color:var(--px-border)] pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="discover-people-heading" className="text-lg font-bold text-[color:var(--px-text)]">People to connect</h2>
+            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--px-primary-ink)] hover:underline" href={tabHref("PEOPLE")} prefetch={false}>View all people</Link>
+          </div>
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-x-6 gap-y-2">
+            {profiles.slice(0, 4).map(profile => <PersonDiscoveryCard key={profile.username} mode={mode} profile={profile} />)}
+          </div>
         </section>
-
-        <aside className="grid gap-5 self-start">
-          <Card>
-            <h2 className="font-bold text-[color:var(--px-text)]">
-              Trust signals
-            </h2>
-            <div className="mt-4 grid gap-3">
-              {[
-                "Verified profiles first",
-                "Proposal-ready opportunities",
-                "Agreement-state supported",
-                "Moderation reviewed",
-              ].map((item) => (
-                <div
-                  className="flex items-center gap-3 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3"
-                  key={item}
-                >
-                  <ShieldCheck
-                    className="text-[color:var(--px-success)]"
-                    size={17}
-                  />
-                  <span className="text-sm font-semibold text-[color:var(--px-text-muted)]">
-                    {item}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {profiles.length ? (
-            <Card>
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-[color:var(--px-text)]">
-                  People to connect
-                </h2>
-                <Users size={18} className="text-[color:var(--px-primary)]" />
-              </div>
-              <div className="mt-4 grid gap-3">
-                {profiles.slice(0, 4).map((profile) => (
-                  <Link
-                    className="flex items-center gap-3 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3 transition hover:bg-[color:var(--px-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
-                    href={mode === "preview" ? "/preview/profile" : `/u/${encodeURIComponent(profile.username)}`}
-                    key={profile.username}
-                    aria-label={`View ${profile.name} profile`}
-                  >
-                    <div className="grid h-10 w-10 place-items-center rounded-full bg-[color:var(--px-primary)] text-xs font-black text-white">
-                      {profile.name
-                        .split(" ")
-                        .map((part) => part[0])
-                        .join("")
-                        .slice(0, 2)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[color:var(--px-text)]">
-                        {profile.name}
-                      </p>
-                      <p className="truncate text-xs text-[color:var(--px-text-muted)]">
-                        {profile.role}
-                      </p>
-                    </div>
-                    <Badge className={trustBadgeClassName(profile.trust.level)}>
-                      {profile.trust.shortLabel}
-                    </Badge>
-                  </Link>
-                ))}
-              </div>
-            </Card>
-          ) : null}
-
-          <Card>
-            <h2 className="font-bold text-[color:var(--px-text)]">
-              Discovery guide
-            </h2>
-            <div className="mt-4 grid gap-3">
-              {[
-                ["Startups", "Profiles and collaboration"],
-                ["Services", "Worker-led offers"],
-                ["Marketplace", "Enquiry only in beta"],
-              ].map(([label, value]) => (
-                <div
-                  className="flex items-center justify-between rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3"
-                  key={label}
-                >
-                  <span className="text-sm font-semibold text-[color:var(--px-text-muted)]">
-                    {label}
-                  </span>
-                  <span className="text-right text-xs font-black uppercase tracking-wide text-[color:var(--px-primary)]">
-                    {value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </aside>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -445,7 +239,7 @@ function PersonDiscoveryCard({
       : `/u/${encodeURIComponent(profile.username)}`;
 
   return (
-    <Card className="flex min-h-[230px] flex-col justify-between gap-5">
+    <article data-testid="discover-person" className="flex min-w-0 flex-col justify-between gap-3 border-b border-[color:var(--px-border)] py-4">
       <div>
         <Link
           className="flex items-start gap-3 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
@@ -465,15 +259,15 @@ function PersonDiscoveryCard({
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="text-lg font-black text-[color:var(--px-text)]">
+            <h2 className="[overflow-wrap:anywhere] text-base font-bold text-[color:var(--px-text)]">
               {profile.name}
             </h2>
-            <p className="mt-1 line-clamp-2 text-sm leading-6 text-[color:var(--px-text-muted)]">
+            <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere] text-sm leading-6 text-[color:var(--px-text-muted)]">
               {profile.headline}
             </p>
           </div>
         </Link>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex min-w-0 flex-wrap gap-2">
           <Badge>{profile.role}</Badge>
           <Badge className={trustBadgeClassName(profile.trust.level)}>
             <ShieldCheck aria-hidden className="mr-1" size={13} />
@@ -487,7 +281,7 @@ function PersonDiscoveryCard({
       >
         View profile
       </Link>
-    </Card>
+    </article>
   );
 }
 
@@ -495,7 +289,7 @@ function UnavailableDiscoveryState({ view }: { view: string }) {
   const marketplace = view === "Marketplace";
 
   return (
-    <Card className="grid gap-4 border-dashed text-center">
+    <section className="grid min-w-0 gap-4 border-b border-[color:var(--px-border)] py-8 text-center">
       <div className="mx-auto grid h-12 w-12 place-items-center rounded-[var(--px-radius-sm)] bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary)]">
         {marketplace ? (
           <ShoppingBag aria-hidden size={22} />
@@ -513,6 +307,6 @@ function UnavailableDiscoveryState({ view }: { view: string }) {
             : "Business discovery is being prepared as a dedicated beta surface. No fixture businesses were substituted for live data."}
         </p>
       </div>
-    </Card>
+    </section>
   );
 }

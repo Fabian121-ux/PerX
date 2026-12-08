@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
@@ -26,8 +26,8 @@ vi.mock("next/navigation", () => ({
 
 import { HomeFeed } from "@/components/feed/home-feed";
 
-function renderEmptyFeed() {
-  return render(
+async function renderEmptyFeed() {
+  const view = render(
     <HomeFeed
       initialNextCursor={null}
       initialNextSegment={null}
@@ -35,19 +35,21 @@ function renderEmptyFeed() {
       userId="viewer-1"
     />,
   );
+  await waitFor(() => expect(view.getByTestId("feed-empty")).toBeTruthy());
+  return view;
 }
 
 describe("empty feed copy", () => {
-  it("does not claim connections are required", () => {
-    const text = renderEmptyFeed().container.textContent ?? "";
+  it("does not claim connections are required", async () => {
+    const text = (await renderEmptyFeed()).container.textContent ?? "";
 
     expect(text).not.toMatch(/connect with founders/i);
     // Any phrasing that makes posts conditional on building a network.
     expect(text).not.toMatch(/connect .{0,30}and posts will/i);
   });
 
-  it("still offers a way forward", () => {
-    const view = renderEmptyFeed();
+  it("still offers a way forward", async () => {
+    const view = await renderEmptyFeed();
 
     // Honest copy is not the same as a dead end: the actions stay.
     expect(view.getByText("Discover people")).toBeTruthy();
@@ -55,8 +57,8 @@ describe("empty feed copy", () => {
     expect(view.getByText("Create a post")).toBeTruthy();
   });
 
-  it("renders the empty state at all", () => {
-    expect(renderEmptyFeed().getByTestId("feed-empty")).toBeTruthy();
+  it("renders the empty state at all", async () => {
+    expect((await renderEmptyFeed()).getByTestId("feed-empty")).toBeTruthy();
   });
 });
 

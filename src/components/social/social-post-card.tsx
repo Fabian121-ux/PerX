@@ -1,17 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/feed/share-button";
 import { SocialCommentSheet } from "@/components/social/social-comment-sheet";
 import { SocialAuthorActions } from "@/components/social/social-author-actions";
-import { Loader2, MessageCircle, ThumbsUp } from "lucide-react";
+import { MessageCircle, ThumbsUp } from "lucide-react";
 import { setPostReactionAction } from "@/features/social/actions";
 import {
   socialPostPath,
   socialSignInPath,
   type ReactionKind,
-  type SocialFormState,
   type SocialPostView,
 } from "@/lib/social/contracts";
 
@@ -19,19 +18,25 @@ function ReactionIcon({ active = false }: { active?: boolean }) {
   return <ThumbsUp aria-hidden="true" size={17} strokeWidth={active ? 2.75 : 2} fill={active ? "currentColor" : "none"} />;
 }
 
-export function SocialPostCard({
-  post,
-  viewerId,
-  onBlocked,
-  fullBody = false,
-  flat = false,
-}: {
+type SocialPostCardProps = {
   post: SocialPostView;
   viewerId?: string;
   onBlocked?: (authorId: string) => void;
   fullBody?: boolean;
   flat?: boolean;
-}) {
+};
+
+export function SocialPostCard(props: SocialPostCardProps) {
+  return <SocialPostCardBody key={JSON.stringify([props.post.id, props.viewerId, "viewerReaction" in props.post])} {...props} />;
+}
+
+function SocialPostCardBody({
+  post,
+  viewerId,
+  onBlocked,
+  fullBody = false,
+  flat = false,
+}: SocialPostCardProps) {
   const [hidden, setHidden] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const commentTrigger = useRef<HTMLButtonElement | null>(null);
@@ -55,39 +60,7 @@ export function SocialPostCard({
   const shortened = Array.from(preview).slice(0, 420).join("").trimEnd();
   const canExpand = !fullBody && shortened !== post.body.trimEnd();
   const showPreview = canExpand && !expandedBody;
-  // Server props are authoritative. A confirmed local mutation overlays only
-  // the server snapshot that produced it; a refreshed snapshot wins naturally
-  // without syncing props into state in an effect.
-  const [confirmed, setConfirmed] = useState<{
-    postId: string;
-    baseReaction: ReactionKind | null;
-    baseCount: number;
-    reaction: ReactionKind | null;
-    count: number;
-  } | null>(null);
-  const serverReaction = post.viewerReaction ?? null;
-  const currentSnapshot = confirmed?.postId === post.id &&
-    confirmed.baseReaction === serverReaction &&
-    confirmed.baseCount === post.reactionCount;
-  const engagement = currentSnapshot
-    ? { reaction: confirmed.reaction, count: confirmed.count }
-    : { reaction: serverReaction, count: post.reactionCount };
-  const onReactionCommitted = useCallback((next: ReactionKind | null) => {
-    setConfirmed((previous) => {
-      const matches = previous?.postId === post.id &&
-        previous.baseReaction === serverReaction &&
-        previous.baseCount === post.reactionCount;
-      const previousReaction = matches ? previous.reaction : serverReaction;
-      const previousCount = matches ? previous.count : post.reactionCount;
-      return {
-        postId: post.id,
-        baseReaction: serverReaction,
-        baseCount: post.reactionCount,
-        reaction: next,
-        count: Math.max(0, previousCount + Number(next !== null) - Number(previousReaction !== null)),
-      };
-    });
-  }, [post.id, post.reactionCount, serverReaction]);
+  const { reaction, count, burst, error, toggle } = useOptimisticReaction(post, viewerId);
   const authenticated = "viewerReaction" in post;
   if (hidden) return null;
   const path = socialPostPath(post.id);
@@ -146,12 +119,12 @@ export function SocialPostCard({
         </button>
       ) : null}
       <div className="mt-1 flex min-h-8 flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--px-text-muted)]">
-        <span data-testid="reaction-count" aria-live="polite">{engagement.count} {engagement.count === 1 ? "like" : "likes"}</span>
+        <span data-testid="reaction-count" aria-live="polite">{count} {count === 1 ? "like" : "likes"}</span>
         <button type="button" aria-haspopup="dialog" onClick={(event) => { commentTrigger.current = event.currentTarget; setCommentsOpen(true); }} data-testid="comment-count" className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]">{commentCount} comments</button>
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-1 border-t border-[color:var(--px-border)]">
         {authenticated ? (
-          <ReactionControls post={post} currentReaction={engagement.reaction} onCommitted={onReactionCommitted} />
+          <ReactionControls liked={reaction !== null} burst={burst} error={error} onToggle={toggle} />
         ) : (
           <Link
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
@@ -171,35 +144,104 @@ export function SocialPostCard({
     </article>
   );
 }
-function ReactionControls({
-  post,
-  currentReaction,
-  onCommitted,
-}: {
-  post: SocialPostView;
-  currentReaction: ReactionKind | null;
-  onCommitted: (next: ReactionKind | null) => void;
-}) {
-  // Existing reaction kinds count as a Like. No migration or loss of engagement.
-  const liked = currentReaction !== null;
+// Keep urgent interaction state separate from the server mutation. Only one
+// request is in flight per card; rapid taps coalesce to the latest desired state.
+function useOptimisticReaction(post: SocialPostView, viewerId?: string) {
+  const serverReaction = post.viewerReaction ?? null;
+  const serverCount = post.reactionCount;
+  const [overlay, setOverlay] = useState<{
+    baseReaction: ReactionKind | null;
+    baseCount: number;
+    reaction: ReactionKind | null;
+    pending: boolean;
+  } | null>(null);
   const [burst, setBurst] = useState(0);
-  const [state, submit, pending] = useActionState(async (previous: SocialFormState, form: FormData) => {
-    const result = await setPostReactionAction(previous, form);
-    if (result.status === "success") {
-      const next = form.get("kind") === "" ? null : "LIKE";
-      onCommitted(next);
-      if (next) setBurst(value => value + 1);
-      else setBurst(0);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef({ reaction: serverReaction, count: serverCount });
+  useEffect(() => { latest.current = { reaction: serverReaction, count: serverCount }; }, [serverReaction, serverCount]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const flight = useRef<{ desired: ReactionKind | null; saved: ReactionKind | null } | null>(null);
+  const valid = overlay && (overlay.pending ||
+    (overlay.baseReaction === serverReaction && overlay.baseCount === serverCount));
+  const reaction = valid ? overlay.reaction : serverReaction;
+  const count = Math.max(0, serverCount + Number(reaction !== null) - Number(serverReaction !== null));
+
+  function toggle() {
+    const active = flight.current;
+    const current = active ? active.desired : reaction;
+    const desired = current === null ? "LIKE" : null;
+    setError(null);
+    if (desired) setBurst(value => value + 1);
+    else setBurst(0);
+    setOverlay({ baseReaction: serverReaction, baseCount: serverCount, reaction: desired, pending: true });
+    if (active) {
+      active.desired = desired;
+      return;
     }
-    return result;
-  }, { status: "idle" });
+    const task: { desired: ReactionKind | null; saved: ReactionKind | null } = { desired, saved: current };
+    flight.current = task;
+    void sync(task);
+  }
+
+  async function sync(task: { desired: ReactionKind | null; saved: ReactionKind | null }) {
+    try {
+      while (mounted.current && task.desired !== task.saved) {
+        const target = task.desired;
+        const form = new FormData();
+        form.set("postId", post.id);
+        form.set("kind", target ?? "");
+        if (viewerId) form.set("expectedViewer", viewerId);
+        const result = await setPostReactionAction({ status: "idle" }, form);
+        if (!mounted.current) return;
+        if (result.status !== "success") {
+          const base = latest.current;
+          setOverlay({ baseReaction: base.reaction, baseCount: base.count, reaction: task.saved, pending: false });
+          setBurst(0);
+          setError(result.message || "Couldn't save your like. Try again.");
+          return;
+        }
+        task.saved = target;
+      }
+      if (mounted.current) {
+        const base = latest.current;
+        setOverlay({ baseReaction: base.reaction, baseCount: base.count, reaction: task.saved, pending: false });
+      }
+    } catch {
+      if (mounted.current) {
+        const base = latest.current;
+        setOverlay({ baseReaction: base.reaction, baseCount: base.count, reaction: task.saved, pending: false });
+        setBurst(0);
+        setError("Couldn't save your like. Try again.");
+      }
+    } finally {
+      flight.current = null;
+    }
+  }
+
+  return { reaction, count, burst, error, toggle };
+}
+
+function ReactionControls({
+  liked,
+  burst,
+  error,
+  onToggle,
+}: {
+  liked: boolean;
+  burst: number;
+  error: string | null;
+  onToggle: () => void;
+}) {
   return (
-    <form action={submit} aria-busy={pending} className="min-w-0">
-      <input type="hidden" name="postId" value={post.id} />
+    <div className="min-w-0">
       <button
-        className={`relative inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] disabled:opacity-60 ${liked ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"}`}
-        name="kind" value={liked ? "" : "LIKE"} type="submit" aria-pressed={liked}
-        aria-label="Like" title={liked ? "Remove like" : "Like"} disabled={pending}
+        className={`relative inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)] ${liked ? "bg-[color:var(--px-primary-soft)] text-[color:var(--px-primary-ink)]" : "text-[color:var(--px-text-muted)] hover:bg-[color:var(--px-muted)]"}`}
+        type="button" aria-pressed={liked}
+        aria-label="Like" title={liked ? "Remove like" : "Like"} onClick={onToggle}
       >
         <span key={burst} className={liked && burst ? "relative inline-flex ptahx-like-pop" : "relative inline-flex"}>
           <ReactionIcon active={liked} />
@@ -207,8 +249,7 @@ function ReactionControls({
         </span>
         Like
       </button>
-      {pending ? <span role="status" className="inline-flex px-1 text-[color:var(--px-text-muted)]"><Loader2 aria-hidden size={15} className="animate-spin motion-reduce:animate-none" /><span className="sr-only">Saving…</span></span> : null}
-      {state.status === "error" ? <p role="alert" className="mt-1 text-xs text-[color:var(--px-error)]">{state.message}</p> : null}
-    </form>
+      {error ? <p role="alert" className="mt-1 text-xs text-[color:var(--px-error)]">{error}</p> : null}
+    </div>
   );
 }

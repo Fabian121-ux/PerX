@@ -1006,8 +1006,13 @@ export async function bookmarkOpportunityAction(formData: FormData) {
 export async function setOpportunityBookmarkAction(
   opportunityId: string,
   saved: boolean,
+  expectedViewer: string,
 ) {
   const user = await requireUser();
+  if (expectedViewer !== user.id) return { error: "Your session changed. Refresh and try again." };
+  if (typeof saved !== "boolean" || typeof opportunityId !== "string" || !opportunityId || opportunityId.length > 128) {
+    return { error: "Invalid saved item." };
+  }
   if (getResolvedDataMode() === "mock" || !hasDatabaseUrl()) {
     return { error: "Saving is temporarily unavailable." };
   }
@@ -1039,6 +1044,7 @@ export async function setOpportunityBookmarkAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/discover");
   revalidatePath("/app/saved");
   return { success: true };
 }

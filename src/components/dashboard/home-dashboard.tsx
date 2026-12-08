@@ -213,6 +213,7 @@ export function HomeDashboard({
           nextHref={opportunityFeed?.nextHref}
           opportunities={data.recommendedOpportunities}
           unavailable={opportunityFeed?.unavailable}
+          viewerId={env === "preview" ? undefined : data.user.id}
         />
 
         <RecommendedProfiles profiles={data.recommendedProfiles} />

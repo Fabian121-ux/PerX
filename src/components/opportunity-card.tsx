@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { FeedSaveButton } from "@/components/dashboard/feed-save-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getTemporaryOpportunityImage } from "@/lib/data/temporary-images";
@@ -18,6 +19,9 @@ import type { TrustRecordEvidence } from "@/lib/trust/records";
 import { getCanonicalOpportunityPath } from "@/lib/data/opportunity-path";
 
 type OpportunityCardProps = {
+  flat?: boolean;
+  bookmark?: { viewerId: string; saved: boolean };
+  hideBookmark?: boolean;
   href?: string;
   opportunity: {
     id?: string;
@@ -51,7 +55,7 @@ type OpportunityCardProps = {
   };
 };
 
-export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
+export function OpportunityCard({ flat = false, href, opportunity, bookmark, hideBookmark = false }: OpportunityCardProps) {
   const trust = calculateTrustSummary({
     averageRating: opportunity.owner?.trustRecordEvidence?.averageRating ?? 0,
     completedDeals:
@@ -73,14 +77,19 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
     .slice(0, 2)
     .toUpperCase();
 
+  const Surface = flat ? "article" : Card;
   return (
-    <Card className="relative overflow-hidden p-0 transition hover:border-[color:var(--px-border-strong)] hover:shadow-[var(--px-shadow-strong)]">
-      {opportunity.id ? (
-        <form action={bookmarkOpportunityAction} className="absolute right-4 top-4 z-20">
+    <Surface className={flat ? "relative min-w-0 border-b border-[color:var(--px-border)] pb-3" : "relative overflow-hidden p-0 transition hover:border-[color:var(--px-border-strong)] hover:shadow-[var(--px-shadow-strong)]"}>
+      {opportunity.id && bookmark ? (
+        <div className={flat ? "absolute right-1 top-2 z-20" : "absolute right-4 top-4 z-20"}>
+          <FeedSaveButton iconOnly initialSaved={bookmark.saved} itemLabel={opportunity.title} opportunityId={opportunity.id} viewerId={bookmark.viewerId} />
+        </div>
+      ) : opportunity.id && !hideBookmark ? (
+        <form action={bookmarkOpportunityAction} className={flat ? "absolute right-1 top-2 z-20" : "absolute right-4 top-4 z-20"}>
           <input name="opportunityId" type="hidden" value={opportunity.id} />
           <button
             aria-label={`Save ${opportunity.title}`}
-            className="grid h-10 w-10 place-items-center rounded-full border border-[color:var(--px-border)] bg-[color:var(--px-surface)] text-[color:var(--px-text-muted)] shadow-sm transition hover:bg-[color:var(--px-surface-soft)] hover:text-[color:var(--px-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[color:var(--px-border)] bg-[color:var(--px-surface)] text-[color:var(--px-text-muted)] shadow-sm transition hover:bg-[color:var(--px-surface-soft)] hover:text-[color:var(--px-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
             type="submit"
           >
             <Bookmark aria-hidden size={17} />
@@ -88,10 +97,10 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
         </form>
       ) : null}
       <Link
-        className="group grid focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)]"
+        className="group grid min-w-0 grid-cols-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--px-focus)]"
         href={href ?? getCanonicalOpportunityPath(opportunity.slug)}
       >
-        <div className="grid gap-4 p-5 pr-16">
+        <div className={flat ? "grid min-w-0 grid-cols-1 gap-3 py-2 pr-14" : "grid gap-4 p-5 pr-16"}>
           <div className="flex items-start gap-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[color:var(--px-primary)] text-sm font-black text-white">
               {ownerInitials}
@@ -107,7 +116,7 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
           </div>
         </div>
 
-        <div className="relative mx-5 h-32 overflow-hidden rounded-[14px] bg-[color:var(--px-muted)]">
+        <div className={flat ? "relative aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-[color:var(--px-muted)]" : "relative mx-5 h-32 overflow-hidden rounded-[14px] bg-[color:var(--px-muted)]"}>
           <Image
             src={imageSrc}
             alt={imageAlt}
@@ -117,7 +126,7 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
           />
         </div>
 
-        <div className="grid gap-4 p-5">
+        <div className={flat ? "grid min-w-0 grid-cols-1 gap-3 pt-3" : "grid gap-4 p-5"}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="capitalize">
               {opportunity.type.replaceAll("_", " ").toLowerCase()}
@@ -131,20 +140,20 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
           </div>
 
           <div>
-            <h2 className="text-lg font-black leading-snug text-[color:var(--px-text)] transition-colors group-hover:text-[color:var(--px-primary)]">
+            <h2 className="[overflow-wrap:anywhere] text-lg font-black leading-snug text-[color:var(--px-text)] transition-colors group-hover:text-[color:var(--px-primary)]">
               {opportunity.title}
             </h2>
-            <p className="mt-2 line-clamp-3 text-sm leading-6 text-[color:var(--px-text-muted)]">
+            <p className="mt-2 line-clamp-3 [overflow-wrap:anywhere] text-sm leading-6 text-[color:var(--px-text-muted)]">
               {opportunity.summary}
             </p>
           </div>
 
-          <div className="grid gap-2 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
+          <div className={flat ? "grid min-w-0 grid-cols-1 gap-2 text-sm" : "grid gap-2 rounded-[var(--px-radius-sm)] bg-[color:var(--px-surface-soft)] p-3 text-sm"}>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-[color:var(--px-text-muted)]">
                 Compensation
               </span>
-              <span className="text-right font-black text-[color:var(--px-text)]">
+              <span className="min-w-0 [overflow-wrap:anywhere] text-right font-black text-[color:var(--px-text)]">
                 {formatBudgetRange(
                   opportunity.budgetMinMinor,
                   opportunity.budgetMaxMinor,
@@ -153,11 +162,11 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[color:var(--px-text-muted)]">
-              <span className="inline-flex items-center gap-1">
-                <MapPin aria-hidden size={13} />
-                {opportunity.remote
+              <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]">
+                <MapPin aria-hidden className="shrink-0" size={13} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{opportunity.remote
                   ? "Remote"
-                  : opportunity.location || "Location set by owner"}
+                  : opportunity.location || "Location set by owner"}</span>
               </span>
               <span className="inline-flex items-center gap-1">
                 <CalendarDays aria-hidden size={13} />
@@ -169,7 +178,7 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
           <div className="flex flex-wrap gap-2">
             {(opportunity.skills ?? []).slice(0, 4).map((skill) => (
               <span
-                className="rounded-full bg-[color:var(--px-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--px-text-muted)]"
+                className="max-w-full [overflow-wrap:anywhere] rounded-full bg-[color:var(--px-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--px-text-muted)]"
                 key={skill}
               >
                 {skill}
@@ -177,7 +186,7 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
             ))}
           </div>
 
-          <div className="flex items-center justify-between border-t border-[color:var(--px-border)] pt-4 text-sm">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[color:var(--px-border)] pt-4 text-sm">
             <span className="font-semibold text-[color:var(--px-text-muted)]">
               Enquiry first
             </span>
@@ -188,7 +197,7 @@ export function OpportunityCard({ href, opportunity }: OpportunityCardProps) {
           </div>
         </div>
       </Link>
-    </Card>
+    </Surface>
   );
 }
 

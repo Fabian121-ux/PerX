@@ -3,7 +3,6 @@ import { OpportunityCard } from "@/components/opportunity-card";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import {
-  removeOpportunityBookmarkAction,
   removeProfileBookmarkAction,
 } from "@/features/saved/actions";
 import { getDiscoverableNetworkTargetWhere } from "@/features/network/eligibility";
@@ -20,7 +19,7 @@ export default async function SavedItemsPage({ searchParams }: { searchParams: P
   if (!user) return null;
 
   const resolvedSearchParams = await searchParams;
-  const currentTab = resolvedSearchParams.tab || "listings";
+  const currentTab = resolvedSearchParams.tab === "profiles" ? "profiles" : "listings";
 
   const [savedListings, savedProfiles] = await Promise.all([
     getPrisma().opportunityBookmark.findMany({
@@ -94,27 +93,30 @@ export default async function SavedItemsPage({ searchParams }: { searchParams: P
       title="Saved Items"
       description="Access your bookmarked opportunities and profiles."
     >
-      <div className="mb-6 flex gap-4 border-b border-[color:var(--px-border)]">
+      <div className="mb-6 flex min-w-0 flex-wrap gap-4 border-b border-[color:var(--px-border)]">
         <Link
           href="?tab=listings"
-          className={`border-b-2 pb-2 text-sm font-semibold transition-colors ${currentTab === "listings" ? "border-[color:var(--px-primary)] text-[color:var(--px-primary)]" : "border-transparent text-[color:var(--px-text-muted)] hover:text-[color:var(--px-text)]"}`}
+          aria-current={currentTab === "listings" ? "page" : undefined}
+          className={`inline-flex min-h-11 items-center border-b-2 pb-2 text-sm font-semibold transition-colors ${currentTab === "listings" ? "border-[color:var(--px-primary)] text-[color:var(--px-primary)]" : "border-transparent text-[color:var(--px-text-muted)] hover:text-[color:var(--px-text)]"}`}
         >
           Saved Listings ({savedListings.length})
         </Link>
         <Link
           href="?tab=profiles"
-          className={`border-b-2 pb-2 text-sm font-semibold transition-colors ${currentTab === "profiles" ? "border-[color:var(--px-primary)] text-[color:var(--px-primary)]" : "border-transparent text-[color:var(--px-text-muted)] hover:text-[color:var(--px-text)]"}`}
+          aria-current={currentTab === "profiles" ? "page" : undefined}
+          className={`inline-flex min-h-11 items-center border-b-2 pb-2 text-sm font-semibold transition-colors ${currentTab === "profiles" ? "border-[color:var(--px-primary)] text-[color:var(--px-primary)]" : "border-transparent text-[color:var(--px-text-muted)] hover:text-[color:var(--px-text)]"}`}
         >
           Saved Profiles ({savedProfiles.length})
         </Link>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
         {currentTab === "listings" && (
           savedListings.length > 0 ? (
             savedListings.map((bookmark) => (
-              <div key={bookmark.id} className="relative group">
+              <div key={bookmark.id} className="min-w-0">
                 <OpportunityCard
+                  bookmark={{ viewerId: user.id, saved: true }}
                   opportunity={{
                     ...bookmark.opportunity,
                     owner: {
@@ -125,13 +127,6 @@ export default async function SavedItemsPage({ searchParams }: { searchParams: P
                     },
                   }}
                 />
-                <div className="absolute top-4 right-4 z-10 opacity-0 transition-opacity group-hover:opacity-100">
-                  <form action={async () => { "use server"; await removeOpportunityBookmarkAction(bookmark.opportunityId); }}>
-                    <Button type="submit" variant="secondary" size="sm" className="h-8 gap-2 bg-white hover:bg-rose-50 hover:text-rose-600 shadow-sm border-[color:var(--px-border)]">
-                      <BookmarkMinus size={14} /> Unsave
-                    </Button>
-                  </form>
-                </div>
               </div>
             ))
           ) : (
@@ -159,7 +154,7 @@ export default async function SavedItemsPage({ searchParams }: { searchParams: P
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[color:var(--px-primary-soft)] font-bold text-[color:var(--px-primary)] text-lg">
                     {bookmark.profile.user.name[0]}
                   </div>
-                  <div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <h3 className="font-semibold text-[color:var(--px-text)]">{bookmark.profile.user.name}</h3>
                     <p className="text-sm text-[color:var(--px-text-muted)]">{bookmark.profile.headline || "PtahX Member"}</p>
                     <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${trustBadgeClassName(trust.level)}`}>{trust.shortLabel}</span>

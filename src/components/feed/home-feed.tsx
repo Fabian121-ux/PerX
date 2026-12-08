@@ -188,6 +188,11 @@ export function HomeFeed({
             ? payload.nextSegment
             : null;
 
+        // An unchanged continuation is not progress. Stop automatic retries
+        // and let the user retry explicitly instead of polling the same page.
+        if ((nextCursor || nextSegment) && nextCursor === requestedCursor && nextSegment === requestedSegment) {
+          throw new Error("Feed continuation did not advance.");
+        }
         setPosts((current) => mergePosts(current, incoming));
         setCursor(nextCursor);
         setSegment(nextSegment);
@@ -214,16 +219,17 @@ export function HomeFeed({
    * viewport root the sentinel would never intersect.
    */
   useEffect(() => {
-    if (unavailable || status === "end" || status === "error") return;
+    if (unavailable || !restored || status !== "idle") return;
     if (!cursor && !segment) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === "undefined") return;
 
     const root = document.querySelector<HTMLElement>(".dashboard-main");
+    let active = true;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (active && entries.some((entry) => entry.isIntersecting)) {
           void loadMore(cursor, segment);
         }
       },
@@ -247,19 +253,25 @@ export function HomeFeed({
       const container = root ?? document.documentElement;
       const sentinelTop = sentinel.getBoundingClientRect().top;
       const containerBottom = container.getBoundingClientRect().bottom;
-      if (sentinelTop <= containerBottom + PREFETCH_MARGIN_PX) {
+      if (active && sentinelTop <= containerBottom + PREFETCH_MARGIN_PX) {
         void loadMore(cursor, segment);
       }
     });
 
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [cursor, loadMore, segment, status, unavailable]);
+  }, [cursor, loadMore, restored, segment, status, unavailable]);
 
   /** Abort any in-flight request on unmount so it cannot set state afterwards. */
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Only confirmed mutations enter the feed snapshot and its navigation cache.
+  const onPostSaved = useCallback((id: string, saved: boolean) => {
+    setPosts(current => current.map(post => post.id === id && post.viewerHasSaved !== saved ? { ...post, viewerHasSaved: saved } : post));
+  }, []);
 
   const onPostVisible = useCallback(
     (post: HomeFeedPost, position: number) => {
@@ -299,7 +311,9 @@ export function HomeFeed({
         <div className={`grid ${flat ? "gap-0" : "gap-4"}`} data-testid="home-feed-list">
           {posts.map((post, index) => (
             <FeedPostCard
-              key={post.id}
+              key={JSON.stringify([userId, post.id])}
+              viewerId={userId}
+              onSaved={onPostSaved}
               onVisible={onPostVisible}
               position={index}
               post={post}
@@ -307,16 +321,12 @@ export function HomeFeed({
             />
           ))}
         </div>
-      ) : (
+      ) : status === "end" && restored ? (
         <FeedEmptyState />
-      )}
+      ) : null}
 
-      {/*
-        The sentinel is rendered whenever a continuation exists, including while
-        a request is in flight, so the observer stays attached and does not need
-        to be torn down and rebuilt between pages.
-      */}
-      {posts.length && (cursor || segment) && status !== "end" ? (
+      {/* A continuation remains loadable even when a page contains no posts. */}
+      {(cursor || segment) && status !== "end" ? (
         <div aria-hidden data-testid="feed-sentinel" ref={sentinelRef} />
       ) : null}
 
@@ -324,7 +334,6 @@ export function HomeFeed({
         onRetry={() => {
           // Retry re-requests the same cursor. Because merging is id-keyed, a
           // page that partially succeeded cannot produce duplicates.
-          inFlightRef.current = false;
           void loadMore(cursor, segment);
         }}
         restored={restored}

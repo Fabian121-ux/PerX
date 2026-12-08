@@ -17,6 +17,7 @@ interface RecommendedOpportunitiesProps {
   nextHref?: string | null;
   opportunities: DashboardOpportunity[];
   unavailable?: boolean;
+  viewerId?: string;
 }
 
 export function RecommendedOpportunities({
@@ -24,6 +25,7 @@ export function RecommendedOpportunities({
   nextHref,
   opportunities,
   unavailable = false,
+  viewerId,
 }: RecommendedOpportunitiesProps) {
   const pathname = usePathname();
   const env = getEnvironment(pathname);
@@ -66,6 +68,7 @@ export function RecommendedOpportunities({
             <OpportunityFeedCard
               key={opportunity.id}
               opportunity={opportunity}
+              viewerId={viewerId}
             />
           ))}
         </div>
@@ -110,8 +113,10 @@ export function RecommendedOpportunities({
 
 function OpportunityFeedCard({
   opportunity,
+  viewerId,
 }: {
   opportunity: DashboardOpportunity;
+  viewerId?: string;
 }) {
   const detailHref = getCanonicalOpportunityPath(opportunity.slug);
   const authorHref = opportunity.authorUsername
@@ -218,10 +223,7 @@ function OpportunityFeedCard({
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-[color:var(--px-border)] pt-3">
-          <FeedSaveButton
-            initialSaved={opportunity.viewerHasSaved}
-            opportunityId={opportunity.id}
-          />
+          {viewerId ? <FeedSaveButton initialSaved={opportunity.viewerHasSaved} opportunityId={opportunity.id} viewerId={viewerId} /> : <Link href="/sign-in" className="inline-flex min-h-11 items-center text-sm font-bold text-[color:var(--px-primary-ink)]">Sign in to save</Link>}
           <Link
             className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--px-primary)] px-4 text-sm font-bold text-white transition hover:bg-[color:var(--px-primary-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--px-focus)]"
             href={detailHref}

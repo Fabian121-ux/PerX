@@ -14,6 +14,7 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
   });
   const userId = randomUUID();
   const postId = randomUUID();
+  const opportunityId = randomUUID();
   const password = randomBytes(24).toString("base64url");
   const email = `reaction-${userId}@ptahx.test`;
   const body = `Real reaction pipeline ${postId}`;
@@ -50,6 +51,12 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
       [postId, userId, body],
     );
 
+    await db.query(
+      `INSERT INTO "Opportunity" (id,"ownerId",type,status,"moderationStatus",title,slug,summary,description,"publishedAt","updatedAt")
+       VALUES ($1,$2,'SERVICE','PUBLISHED','APPROVED','Bookmark fixture',$3,'Browser test listing','Browser test listing',NOW(),NOW())`,
+      [opportunityId, userId, "bookmark-" + opportunityId],
+    );
+
     if (testInfo.project.name === "mobile-chrome") {
       await page.setViewportSize({ width: 320, height: 740 });
     }
@@ -64,7 +71,30 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
     await expect(card.getByText(body, { exact: true })).toBeVisible();
     await expect(card.getByTestId("reaction-count")).toHaveText("0 likes");
 
-    await card.getByRole("button", { name: "Like", exact: true }).click();
+    let releaseRequest!: () => void;
+    const delayed = new Promise<void>(resolve => { releaseRequest = resolve; });
+    let intercepted = false;
+    const delayAction = async (route: import("@playwright/test").Route) => {
+      if (!intercepted && route.request().method() === "POST" && route.request().headers()["next-action"]) {
+        intercepted = true;
+        await delayed;
+      }
+      await route.continue();
+    };
+    await page.route("**/app", delayAction);
+    try {
+      await card.getByRole("button", { name: "Like", exact: true }).click();
+      await expect.poll(() => intercepted).toBe(true);
+      await expect(card.getByRole("button", { name: "Like", exact: true })).toBeEnabled();
+      await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
+      expect(await savedReactions()).toEqual([]);
+      await expect(card.locator(".ptahx-like-pop")).toHaveCount(1);
+    } finally {
+      releaseRequest();
+      // Leave the handler registered until the page fixture closes; unroute
+      // can race a still-resuming intercepted request.
+    }
     await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
     await expect.poll(savedReactions).toEqual([{ userId, kind: "LIKE" }]);
@@ -82,6 +112,36 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
     await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
     await expect(card.locator(".ptahx-like-pop")).toHaveCount(0);
 
+    const listing = page.locator(`[data-post-id="${opportunityId}"]`);
+    await expect(listing).toBeVisible();
+    const readSaved = async () => (await db.query('SELECT id FROM "OpportunityBookmark" WHERE "opportunityId" = $1 AND "userId" = $2', [opportunityId, userId])).rowCount;
+    let unblock!: () => void;
+    const gate = new Promise<void>(resolve => { unblock = resolve; });
+    let held = false;
+    await page.route("**/app", async route => {
+      if (!held && route.request().method() === "POST" && route.request().headers()["next-action"]) {
+        held = true;
+        await gate;
+      }
+      await route.fallback();
+    });
+    try {
+      await listing.getByRole("button", { name: "Save opportunity" }).click();
+      await expect.poll(() => held).toBe(true);
+      const savedButton = listing.getByRole("button", { name: "Remove from saved items" });
+      await expect(savedButton).toBeEnabled();
+      await expect(savedButton).toHaveAttribute("aria-pressed", "true");
+      expect(await readSaved()).toBe(0);
+    } finally {
+      unblock();
+    }
+    await expect.poll(readSaved).toBe(1);
+    await expect(page.getByText("Saved for later", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(listing.getByRole("button", { name: "Remove from saved items" })).toHaveAttribute("aria-pressed", "true");
+    await listing.getByRole("button", { name: "Remove from saved items" }).click();
+    await expect(listing.getByRole("button", { name: "Save opportunity" })).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(readSaved).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     enforceTestDatabaseIsolation();

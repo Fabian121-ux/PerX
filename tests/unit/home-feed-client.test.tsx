@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -99,6 +99,8 @@ function renderFeed(props: Partial<Parameters<typeof HomeFeed>[0]> = {}) {
 
 /** Simulate the sentinel scrolling into view. */
 async function triggerSentinel() {
+  // Cache restoration must settle before the pagination observer subscribes.
+  await act(async () => {});
   await act(async () => {
     observers.forEach((observer) => {
       observer.callback(
@@ -197,6 +199,17 @@ describe("home feed client", () => {
     expect(view.getAllByText(/35,000/).length).toBeGreaterThan(0);
     expect(view.getByRole("link", { name: "Enquire" }).getAttribute("href")).toContain("#respond-to-listing");
     expect(view.queryByRole("button", { name: /Buy now/i })).toBeNull();
+  });
+
+  it("stores the confirmed bookmark state in the feed navigation cache", async () => {
+    const view = renderFeed({ initialNextCursor: null, initialNextSegment: null, initialPosts: [post("p1")] });
+    await act(async () => {});
+    const card = view.container.querySelector<HTMLElement>('[data-post-id="p1"]')!;
+    fireEvent.click(within(card).getByRole("button", { name: "Save opportunity" }));
+    await waitFor(() => expect(view.getByText("Saved for later")).toBeTruthy());
+    view.unmount();
+    const cached = JSON.parse(window.sessionStorage.getItem("ptahx:home-feed:v1")!);
+    expect(cached.posts[0].viewerHasSaved).toBe(true);
   });
 
   it("loads the next page when the sentinel enters the viewport", async () => {
@@ -364,6 +377,36 @@ describe("home feed client", () => {
     expect(url).not.toContain("cursor=");
   });
 
+  it("loads a valid continuation even when the current page contains no posts", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      items: [post("discovered")], nextCursor: null, nextSegment: null,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderFeed({ initialPosts: [], initialNextCursor: null, initialNextSegment: "discovery" });
+    await act(async () => {});
+    expect(view.queryByTestId("feed-empty")).toBeNull();
+    await triggerSentinel();
+    await waitFor(() => expect(view.getByText("Post discovered")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("segment=discovery");
+  });
+
+  it("stops automatic requests for a non-advancing continuation and permits retry", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ items: [], nextCursor: "cursor-1", nextSegment: "network" }))
+      .mockResolvedValueOnce(jsonResponse({ items: [post("p3")], nextCursor: null, nextSegment: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderFeed();
+    await triggerSentinel();
+    await waitFor(() => expect(view.getByTestId("feed-error")).toBeTruthy());
+    await triggerSentinel();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(view.getByText("Post p1")).toBeTruthy();
+    await act(async () => { fireEvent.click(view.getByRole("button", { name: "Retry" })); });
+    await waitFor(() => expect(view.getByText("Post p3")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("shows an actionable empty state rather than a blank screen", async () => {
     const view = renderFeed({
       initialNextCursor: null,
@@ -406,6 +449,24 @@ describe("home feed client", () => {
       await waitFor(() => expect(view.getByText("Post cached-3")).toBeTruthy());
       // Restoration extends the server page; it must not duplicate it.
       expect(view.container.querySelectorAll("[data-post-id]")).toHaveLength(3);
+    });
+
+    it("does not request the stale first-page cursor when a restored feed is complete", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+        nextCursor: null,
+        nextSegment: null,
+        posts: [post("p1"), post("p2"), post("cached-3")],
+        savedAt: Date.now(),
+        scrollTop: 0,
+        userId: "viewer-1",
+      }));
+      const view = renderFeed();
+      await triggerSentinel();
+      await waitFor(() => expect(view.getByText("Post cached-3")).toBeTruthy());
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(view.queryByTestId("feed-sentinel")).toBeNull();
     });
 
     it("ignores a cache belonging to a different account", async () => {
