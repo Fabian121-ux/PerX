@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const aggregateMessage = vi.fn();
-const aggregateParticipant = vi.fn();
+const groupMessages = vi.fn();
 const findManyParticipants = vi.fn();
 const findFirstConversation = vi.fn();
 const findManyConversation = vi.fn();
@@ -12,8 +12,8 @@ vi.mock("@/lib/db/prisma", () => ({
       findFirst: findFirstConversation,
       findMany: findManyConversation,
     },
-    conversationParticipant: { aggregate: aggregateParticipant, findMany: findManyParticipants },
-    message: { aggregate: aggregateMessage },
+    conversationParticipant: { findMany: findManyParticipants },
+    message: { aggregate: aggregateMessage, groupBy: groupMessages },
   }),
 }));
 
@@ -40,7 +40,7 @@ function setConversationState({
     _count: { _all: count },
     _max: { createdAt, deletedAt, editedAt },
   });
-  aggregateParticipant.mockResolvedValue({ _max: { lastReadAt } });
+
   findManyParticipants.mockResolvedValue([{ userId: "user-1", lastReadAt, typingUntil: null }]);
 }
 
@@ -209,7 +209,7 @@ describe("message change probe", () => {
       findFirstConversation.mock.calls.length +
       findManyConversation.mock.calls.length +
       aggregateMessage.mock.calls.length +
-      aggregateParticipant.mock.calls.length +
+      groupMessages.mock.calls.length +
       findManyParticipants.mock.calls.length;
     // Authorization + message aggregate + participant marker query.
     expect(queries).toBeLessThanOrEqual(3);
@@ -233,6 +233,57 @@ describe("message change probe", () => {
     expect(serialized).not.toContain("include");
   });
 
+  it("detects older thread read changes without a global maximum masking them", async () => {
+    const now = new Date("2026-01-01T00:10:00Z");
+    const older = new Date("2026-01-01T00:05:00Z");
+    findManyConversation.mockResolvedValue([{ id: "a", updatedAt: now }, { id: "b", updatedAt: older }]);
+    groupMessages.mockResolvedValue([]);
+    const rows = [
+      { conversationId: "a", userId: "viewer", lastReadAt: now, removedAt: null },
+      { conversationId: "b", userId: "viewer", lastReadAt: null, removedAt: null },
+    ];
+    findManyParticipants.mockResolvedValue(rows);
+    const args = { conversationId: null, userId: "viewer" };
+    const before = await getMessageChangeMarker(args);
+    findManyParticipants.mockResolvedValue([rows[0], { ...rows[1], lastReadAt: older }]);
+    const after = await getMessageChangeMarker(args);
+    expect(after.version).not.toBe(before.version);
+    expect((await getMessageChangeMarker(args)).version).toBe(after.version);
+    expect(findManyParticipants).toHaveBeenCalledWith({
+      select: { conversationId: true, userId: true, lastReadAt: true, removedAt: true },
+      where: { conversationId: { in: ["a", "b"] } },
+      orderBy: [{ conversationId: "asc" }, { userId: "asc" }],
+    });
+  });
+
+  it("detects equal-size membership replacement even with identical timestamps", async () => {
+    const now = new Date("2026-01-01T00:10:00Z");
+    groupMessages.mockResolvedValue([]);
+    findManyParticipants.mockResolvedValue([]);
+    findManyConversation.mockResolvedValue([{ id: "a", updatedAt: now }, { id: "b", updatedAt: now }]);
+    const args = { conversationId: null, userId: "viewer" };
+    const before = await getMessageChangeMarker(args);
+    findManyConversation.mockResolvedValue([{ id: "a", updatedAt: now }, { id: "c", updatedAt: now }]);
+    expect((await getMessageChangeMarker(args)).version).not.toBe(before.version);
+  });
+
+  it("detects an independent older-thread message aggregate change", async () => {
+    const now = new Date("2026-01-01T00:10:00Z");
+    const older = new Date("2026-01-01T00:05:00Z");
+    findManyConversation.mockResolvedValue([{ id: "a", updatedAt: now }, { id: "b", updatedAt: older }]);
+    findManyParticipants.mockResolvedValue([]);
+    const rows = [
+      { conversationId: "a", _count: { _all: 1 }, _max: { createdAt: now, editedAt: now, deletedAt: null } },
+      { conversationId: "b", _count: { _all: 1 }, _max: { createdAt: older, editedAt: null, deletedAt: null } },
+    ];
+    groupMessages.mockResolvedValue(rows);
+    const args = { conversationId: null, userId: "viewer" };
+    const before = await getMessageChangeMarker(args);
+    groupMessages.mockResolvedValue([rows[0], { ...rows[1], _max: { ...rows[1]._max, editedAt: older } }]);
+    expect((await getMessageChangeMarker(args)).version).not.toBe(before.version);
+    expect(groupMessages).toHaveBeenCalledWith(expect.objectContaining({ by: ["conversationId"], where: { conversationId: { in: ["a", "b"] } } }));
+  });
+
   it("bounds the list-scope probe to the loaded conversation window", async () => {
     findManyConversation.mockResolvedValue([
       { id: "a", updatedAt: new Date("2026-01-01T00:00:00Z") },
@@ -241,7 +292,8 @@ describe("message change probe", () => {
       _count: { _all: 1 },
       _max: { createdAt: null, deletedAt: null, editedAt: null },
     });
-    aggregateParticipant.mockResolvedValue({ _max: { lastReadAt: null } });
+    groupMessages.mockResolvedValue([]);
+    findManyParticipants.mockResolvedValue([]);
 
     await getMessageChangeMarker({ conversationId: null, userId: "user-1" });
     const call = findManyConversation.mock.calls[0]?.[0] as {
