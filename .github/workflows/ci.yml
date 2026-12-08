@@ -72,6 +72,8 @@ jobs:
         run: |
           node --import tsx --input-type=module -e 'import { enforceTestDatabaseIsolation } from "./tests/e2e/utils/db-guard.ts"; enforceTestDatabaseIsolation();'
           npm run db:local -- migrate deploy
+      - name: Verify clean legacy catalog evidence
+        run: node scripts/legacy-migration-evidence.mjs .
       - run: npm run test:authorization
       - name: Repeat authorization in shuffled order
         run: npm run test:authorization -- --sequence.shuffle --sequence.seed=42173
