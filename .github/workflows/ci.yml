@@ -29,6 +29,8 @@ jobs:
           npm run migrations:manifest
           git diff --exit-code -- src/generated/migration-manifest.ts \
             || { echo "::error::src/generated/migration-manifest.ts is stale. Run 'npm run migrations:manifest' and commit the result."; exit 1; }
+      - name: Verify production migration guards (no database credentials)
+        run: node --test scripts/production-push-migrations.test.mjs
       - run: npm run lint
       - run: npm run type-check
       - run: npm run test
