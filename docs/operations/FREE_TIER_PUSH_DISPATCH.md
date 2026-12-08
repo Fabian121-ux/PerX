@@ -11,6 +11,13 @@ The application has a durable notification dispatch queue, encrypted Web Push tr
 - Four claims per batch means a nominal ceiling of four deliveries per minute with 60-second checks (eight per minute at 30 seconds), before provider delays and retries. A five-minute freshness window deliberately drops stale alert signals; the notification inbox remains authoritative. This is a small beta capacity, not a guaranteed service level. Measure backlog age, CPU, database reads, outbound requests and provider acceptance before increasing limits.
 - Run bounded cleanup locally on a separate low-frequency maintenance job, or during real dispatch as already implemented. Do not wake the hosting function solely to clean idle historical dispatch rows. Monitor cron history and database storage; set retention appropriate to measured usage.
 
+## Server-side rollout gates
+
+- `PTAHX_WEB_PUSH_SCHEMA_READY=true` only after verifying migrations and grants; exposes session revocation even when sending is paused. Never set this before schema readiness.
+- `PTAHX_WEB_PUSH_ENABLED=true` only after controlled rollout approval; default off.
+- `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`: all required. Server validates canonical P-256 keys and matching public/private pair, a contact subject, and bounded secret. Only public key is returned to enrollment. No values in source, build logs or client bundle.
+- To pause enrollment and sending, disable the enabled flag and scheduler while retaining schema readiness for revocation. Device notifications remain silent by default. Do not claim actual delivery until supported-device verification.
+
 ## Preflight checklist (no changes made by this document)
 
 1. Match the production application's database host and Prisma migration history to the intended Supabase project using authorized deployment metadata, without returning credentials. Confirm a current recoverable backup.

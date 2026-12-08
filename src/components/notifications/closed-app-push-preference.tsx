@@ -14,7 +14,7 @@ const feedbackByStatus = {
   unavailable: "Registration could not be completed. Try again.",
 };
 
-export function ClosedAppPushPreference({ userId, publicKey }: { userId: string; publicKey: string }) {
+export function ClosedAppPushPreference({ userId, publicKey }: { userId: string; publicKey: string | null }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState("");
   async function change(enable: boolean) {
@@ -22,6 +22,7 @@ export function ClosedAppPushPreference({ userId, publicKey }: { userId: string;
     setFeedback("");
     try {
       if (enable) {
+        if (!publicKey) return;
         const status = await enableClosedAppPush(userId, publicKey);
         setFeedback(feedbackByStatus[status]);
       } else {
@@ -32,9 +33,10 @@ export function ClosedAppPushPreference({ userId, publicKey }: { userId: string;
   }
   return <section aria-label="Closed-app notifications" className="mt-3 grid gap-2 rounded-xl border border-[color:var(--px-border)] p-3">
     <h3 className="text-sm font-bold">Closed-app notifications</h3>
-    <p className="text-sm text-[color:var(--px-text-muted)]">Opt in for this signed-in session. Alerts contain no private message content. Your device controls lock-screen visibility.</p>
+    <p className="text-sm text-[color:var(--px-text-muted)]">Opt in for this signed-in session. Alerts contain no private message content and are silent by default. Your device controls lock-screen visibility.</p>
+    {!publicKey && <p className="text-sm text-[color:var(--px-text-muted)]">New registrations and sending are paused. You can still revoke this session.</p>}
     <div className="flex flex-wrap gap-2">
-      <Button type="button" disabled={pending} onClick={() => void change(true)}>Enable closed-app alerts</Button>
+      <Button type="button" disabled={pending || !publicKey} onClick={() => void change(true)}>Enable closed-app alerts</Button>
       <Button type="button" variant="secondary" disabled={pending} onClick={() => void change(false)}>Disable closed-app alerts</Button>
     </div>
     {feedback && <p role="status" className="text-sm text-[color:var(--px-text-muted)]">{feedback}</p>}

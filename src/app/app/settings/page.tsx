@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { getPushEnrollmentConfig } from "@/lib/notifications/push-enrollment-config";
+import { getPushEnrollmentConfig, isPushSchemaReady } from "@/lib/notifications/push-enrollment-config";
 import { ClosedAppPushPreference } from "@/components/notifications/closed-app-push-preference";
 import { DeviceAlertPreference } from "@/components/notifications/device-alert-preference";
 import { ActivityBannerPreference } from "@/components/notifications/activity-banner-preference";
@@ -12,7 +12,7 @@ import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 
 export default async function SettingsPage() {
   const pushConfig = getPushEnrollmentConfig();
-  const pushViewer = pushConfig ? await getCurrentUser() : null;
+  const pushViewer = isPushSchemaReady() ? await getCurrentUser() : null;
   return (
     <AppSection
       description="Manage account preferences and security controls."
@@ -26,7 +26,7 @@ export default async function SettingsPage() {
         <h2 className="mb-3 font-semibold text-[color:var(--px-text)]">Notifications</h2>
         <ActivityBannerPreference />
         <DeviceAlertPreference />
-        {pushConfig && pushViewer ? <ClosedAppPushPreference key={pushViewer.id} userId={pushViewer.id} publicKey={pushConfig.publicKey} /> : null}
+        {pushViewer ? <ClosedAppPushPreference key={pushViewer.id} userId={pushViewer.id} publicKey={pushConfig?.publicKey ?? null} /> : null}
         <ButtonLink className="mt-3" href="/app/notifications" variant="secondary">View notifications</ButtonLink>
       </Card>
       <Card>
