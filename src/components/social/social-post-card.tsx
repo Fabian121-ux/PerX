@@ -198,7 +198,11 @@ function useOptimisticReaction(post: SocialPostView, viewerId?: string) {
         const result = await setPostReactionAction({ status: "idle" }, form);
         if (!mounted.current) return;
         if (result.status !== "success") {
-          throw new Error(result.message || "Couldn't save your like. Try again.");
+          const base = latest.current;
+          setOverlay({ baseReaction: base.reaction, baseCount: base.count, reaction: task.saved, pending: false });
+          setBurst(0);
+          setError(result.message || "Couldn't save your like. Try again.");
+          return;
         }
         task.saved = target;
       }
