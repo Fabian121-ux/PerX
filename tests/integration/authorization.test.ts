@@ -8,7 +8,9 @@ import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
 import { updateOpportunityAction } from "@/features/opportunities/actions";
 import { getDeliveryApprovalDecision } from "@/features/deals/authorization";
-import { approveDeliveryAction, submitDeliveryAction } from "@/features/deals/actions";
+import { getTrustRecordEvidence } from "@/lib/trust/records";
+import { resolveNotificationAction } from "@/lib/notifications/action-url";
+import { approveDeliveryAction, submitDeliveryAction, createReviewAction } from "@/features/deals/actions";
 import {
   getConnectedLabel,
   getConnectionsTabData,
@@ -635,6 +637,36 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       })]);
     }
     expect(await f.prisma.notification.count({ where: { userId: outsider.id, type: "DEAL_UPDATE" } })).toBe(0);
+  });
+
+  dbTest("records completed-agreement feedback once, notifies only the recipient and updates trust evidence", async (f) => {
+    const suffix = f.namespace.replaceAll("-", "").slice(0, 23);
+    const client = await f.user(["CLIENT"], "ca" + suffix);
+    const provider = await f.user(["FREELANCER"], "cb" + suffix);
+    const outsider = await f.user(["CLIENT"], "cc" + suffix);
+    const open = await f.deal(client.id, provider.id, "IN_PROGRESS");
+    const completed = await f.deal(client.id, provider.id, "APPROVED");
+    const form = (dealId: string, subjectId: string, rating = "5") => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries({ dealId, subjectId, rating, title: "Agreed work", body: "Delivered the agreed scope." })) data.set(key, value);
+      return data;
+    };
+    await createSession(client.id);
+    await expectRedirect(createReviewAction(form(open.id, provider.id)), "/app/reviews?error=not-eligible");
+    await expectRedirect(createReviewAction(form(completed.id, outsider.id)), "/app/reviews?error=not-eligible");
+    await expectRedirect(createReviewAction(form(completed.id, client.id)), "/app/reviews?error=not-eligible");
+    await expectRedirect(createReviewAction(form(completed.id, provider.id, "6")), `/app/deals/${completed.id}?error=invalid-review`);
+    await createSession(outsider.id);
+    await expectRedirect(createReviewAction(form(completed.id, provider.id)), "/app?error=forbidden");
+    expect(await f.prisma.review.count({ where: { dealId: { in: [open.id, completed.id] } } })).toBe(0);
+    await createSession(client.id);
+    await expectRedirect(createReviewAction(form(completed.id, provider.id)), `/app/deals/${completed.id}?review=saved`);
+    await expectRedirect(createReviewAction(form(completed.id, provider.id, "1")), `/app/deals/${completed.id}?review=saved`);
+    expect(await f.prisma.review.findMany({ where: { dealId: completed.id } })).toEqual([expect.objectContaining({ authorId: client.id, subjectId: provider.id, rating: 5, visibility: "PUBLIC" })]);
+    const notices = await f.prisma.notification.findMany({ where: { userId: { in: [client.id, provider.id, outsider.id] }, type: "REVIEW" } });
+    expect(notices).toEqual([expect.objectContaining({ userId: provider.id, actionUrl: "/app/reviews", metadata: { dealId: completed.id, recipientId: provider.id } })]);
+    expect(await resolveNotificationAction(provider.id, notices[0])).toEqual({ available: true, href: "/app/reviews", label: "View feedback" });
+    expect(await getTrustRecordEvidence(provider.id)).toMatchObject({ publicReviewCount: 1, averageRating: 5, completedAgreements: 1 });
   });
 
   dbTest(

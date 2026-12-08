@@ -56,6 +56,7 @@ const approvedExactPaths = new Set([
   "/app/opportunities",
   "/app/proposals",
   "/app/reports",
+  "/app/reviews",
   "/app/search",
   "/app/service-center",
   "/app/trust",
@@ -78,6 +79,7 @@ function actionLabel(type: string) {
   if (["SUPPORT", "SUPPORT_REPLY"].includes(type)) return "View ticket";
   if (["PROPOSAL", "PROPOSAL_UPDATE"].includes(type)) return "Review proposal";
   if (["DEAL", "DEAL_UPDATE"].includes(type)) return "View deal";
+  if (type === "REVIEW") return "View feedback";
   if (type === "BROADCAST") return "View details";
   return "Open";
 }

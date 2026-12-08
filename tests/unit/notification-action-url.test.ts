@@ -68,6 +68,10 @@ describe("notification action URLs", () => {
     });
   });
 
+  it("opens only the signed-in viewer's review workspace for feedback alerts", async () => {
+    await expect(resolveNotificationAction("user-1", { type: "REVIEW", actionUrl: "/app/reviews" })).resolves.toEqual({ available: true, href: "/app/reviews", label: "View feedback" });
+  });
+
   it("rejects external, protocol-relative, JavaScript, admin, API and malformed paths", () => {
     expect(normalizeNotificationActionUrl("https://example.com")).toBeNull();
     expect(normalizeNotificationActionUrl("//example.com/path")).toBeNull();

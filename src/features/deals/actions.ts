@@ -15,7 +15,8 @@ import {
   type EscrowState,
 } from "@/features/escrow/state-machine";
 import { requireUser } from "@/lib/auth/session";
-import { assertCanCreateDeal } from "@/lib/account/enforcement";
+import { assertCanCreateDeal, assertAccountAccessWithClient } from "@/lib/account/enforcement";
+import { lockUserAccount } from "@/lib/network/pair-lock";
 import { hasCapability } from "@/lib/permissions/capabilities";
 
 const deliverySchema = z.object({
@@ -468,22 +469,47 @@ export async function createReviewAction(formData: FormData) {
     redirect(target.success ? `/app/deals/${target.data}?error=invalid-review` : "/app/deals?error=invalid-review");
   }
   const { dealId, subjectId, rating, title, body } = parsed.data;
-  const deal = await requireDealParticipant(dealId, user.id);
-  if (
-    !["APPROVED", "RELEASED"].includes(deal.status) ||
-    subjectId === user.id ||
-    !deal.participants.some((entry) => entry.userId === subjectId)
-  ) {
-    redirect("/app/reviews?error=not-eligible");
-  }
+  if (subjectId === user.id) redirect("/app/reviews?error=not-eligible");
 
-  // Unique deal/author/subject constraint makes repeated submits idempotent.
+  // Serialize eligibility with the agreement's status updates. Keep review,
+  // recipient notification and audit record in the same transaction.
   await getPrisma().$transaction(async (tx) => {
+    await lockUserAccount(tx, user.id);
+    const restriction = await assertAccountAccessWithClient(tx, user.id, "deal");
+    if (restriction) redirect("/app/reviews?error=not-eligible");
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT d.id FROM "Deal" d
+      WHERE d.id = ${dealId}
+        AND EXISTS (SELECT 1 FROM "DealParticipant" p WHERE p."dealId" = d.id AND p."userId" = ${user.id})
+      FOR UPDATE OF d
+    `;
+    if (!locked.length) redirect("/app?error=forbidden");
+    const eligible = await tx.deal.findFirst({
+      where: {
+        id: dealId,
+        status: { in: ["APPROVED", "RELEASED"] },
+        AND: [{ participants: { some: { userId: user.id } } }, { participants: { some: { userId: subjectId } } }],
+      },
+      select: { id: true },
+    });
+    if (!eligible) redirect("/app/reviews?error=not-eligible");
+
+    // The unique deal/author/subject key also covers retry after a lost response.
     const created = await tx.review.createMany({
       data: [{ authorId: user.id, body, dealId, rating, subjectId, title }],
       skipDuplicates: true,
     });
     if (created.count === 1) {
+      await tx.notification.create({
+        data: {
+          userId: subjectId,
+          type: "REVIEW",
+          title: "New agreement feedback",
+          body: "Feedback was recorded for one of your completed agreements.",
+          actionUrl: "/app/reviews",
+          metadata: { dealId, recipientId: subjectId },
+        },
+      });
       await tx.auditLog.create({ data: {
         actorId: user.id, action: "review.create", entityId: dealId, entityType: "deal",
       } });
@@ -491,5 +517,7 @@ export async function createReviewAction(formData: FormData) {
   });
   revalidatePath(`/app/deals/${dealId}`);
   revalidatePath("/app/reviews");
+  revalidatePath("/app/trust");
+  revalidatePath("/app/notifications");
   redirect(`/app/deals/${dealId}?review=saved`);
 }
