@@ -57,6 +57,9 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
         if (data.notifications === null || (posts && data.posts === null)) {
           retryAt = Date.now() + retryDelayMs(++failures);
         } else { failures = 0; retryAt = 0; }
+        // Detect arrivals separately from banner suppression. The inbox itself
+        // must refresh even when a notification points to the current page.
+        const hasNewPersonalActivity = data.notifications?.some(item => !notificationSeen?.has(item.id)) ?? false;
         const notifications = collectNewActivity(data.notifications, notificationSeen, document.visibilityState === "visible" ? pathRef.current : "", true);
         const postActivity = collectNewActivity(data.posts, postsSeen, document.visibilityState === "visible" ? pathRef.current : "");
         notificationSeen = notifications.seen;
@@ -66,6 +69,7 @@ function ActivityBannerFeed({ userId, foreground, device, posts }: { userId: str
         if (foreground) {
           setQueue((old) => mergeActivityQueue(old, fresh, data));
         }
+        if (hasNewPersonalActivity) window.dispatchEvent(new Event("ptahx-inbox-refresh"));
         if (fresh.length) {
           if (device && document.visibilityState !== "visible") {
             void showDeviceActivity().catch(() => {});
