@@ -64,7 +64,29 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
     await expect(card.getByText(body, { exact: true })).toBeVisible();
     await expect(card.getByTestId("reaction-count")).toHaveText("0 likes");
 
-    await card.getByRole("button", { name: "Like", exact: true }).click();
+    let releaseRequest!: () => void;
+    const delayed = new Promise<void>(resolve => { releaseRequest = resolve; });
+    let intercepted = false;
+    const delayAction = async (route: import("@playwright/test").Route) => {
+      if (!intercepted && route.request().method() === "POST" && route.request().headers()["next-action"]) {
+        intercepted = true;
+        await delayed;
+      }
+      await route.continue();
+    };
+    await page.route("**/app", delayAction);
+    try {
+      await card.getByRole("button", { name: "Like", exact: true }).click();
+      await expect.poll(() => intercepted).toBe(true);
+      await expect(card.getByRole("button", { name: "Like", exact: true })).toBeEnabled();
+      await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
+      expect(await savedReactions()).toEqual([]);
+      await expect(card.locator(".ptahx-like-pop")).toHaveCount(1);
+    } finally {
+      releaseRequest();
+      await page.unroute("**/app", delayAction);
+    }
     await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
     await expect.poll(savedReactions).toEqual([{ userId, kind: "LIKE" }]);
