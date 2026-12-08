@@ -58,11 +58,12 @@ test("Discover fits small phones and laptops with real results and accessible fi
         [randomUUID(), id, marker + " " + "LongHeadline".repeat(12)],
       );
     }
+    const listingIds = Array.from({ length: 3 }, () => randomUUID());
     for (let i = 0; i < 3; i++) {
       await pool.query(
         `INSERT INTO "Opportunity" (id,"ownerId",type,status,"moderationStatus",title,slug,summary,description,location,remote,skills,"publishedAt","updatedAt")
          VALUES ($1,$2,'SERVICE','PUBLISHED','APPROVED',$3,$4,$5,'Layout fixture',$6,false,$7,NOW(),NOW())`,
-        [randomUUID(), publisher, marker + " " + "LongListingTitle".repeat(8), marker + "-" + i, "LongSummary".repeat(16), "LongLocation".repeat(9), ["LongSkill".repeat(10)]],
+        [listingIds[i], publisher, marker + " " + "LongListingTitle".repeat(8), marker + "-" + i, "LongSummary".repeat(16), "LongLocation".repeat(9), ["LongSkill".repeat(10)]],
       );
     }
     await pool.query(
@@ -81,6 +82,27 @@ test("Discover fits small phones and laptops with real results and accessible fi
     await expect(page.getByRole("navigation", { name: "Discovery categories" }).getByRole("link", { name: "Services" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("textbox", { name: "Search people or listings" })).toHaveValue(marker);
     await page.setViewportSize({ width: widths[0], height: 820 });
+    // Save from Discover without leaving the current results; then remove on a
+    // narrow touch viewport without relying on hover or overlapping buttons.
+    const title = marker + " " + "LongListingTitle".repeat(8);
+    const listing = page.getByTestId("discover-result-grid").locator(":scope > article").first();
+    const saveButton = listing.getByRole("button", { name: "Save " + title, exact: true });
+    await expect(saveButton).toHaveAttribute("aria-pressed", "false");
+    await saveButton.click();
+    await expect(listing.getByRole("button", { name: "Remove " + title + " from saved items", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(url => url.pathname === "/app/discover");
+    const savedRows = async () => (await pool.query('SELECT id FROM "OpportunityBookmark" WHERE "userId" = $1 AND "opportunityId" = ANY($2::text[])', [viewer, listingIds])).rowCount;
+    await expect.poll(savedRows).toBe(1);
+    await page.goto("/app/saved");
+    const remove = page.getByRole("button", { name: "Remove " + title + " from saved items", exact: true });
+    await expect(remove).toBeVisible();
+    await expect(remove).toHaveAttribute("aria-pressed", "true");
+    expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await remove.click();
+    await expect.poll(savedRows).toBe(0);
+    await expect(page.getByText("No saved listings", { exact: true })).toBeVisible();
+    await page.goto("/app/discover?type=SERVICE&q=" + marker);
+    await expect(page.getByTestId("discover-result-grid").getByRole("button", { name: "Save " + title, exact: true })).toHaveCount(3);
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Filters" });
     await expect(dialog).toBeVisible();
