@@ -93,6 +93,7 @@ jobs:
           npm run db:local -- migrate deploy
           PTAHX_TEST_DEAL_CONCURRENCY=1 npx vitest run tests/integration/deal-acceptance-concurrency.test.ts
           PTAHX_TEST_AUTH_CONCURRENCY=1 npx vitest run tests/integration/recovery-issuance-concurrency.test.ts
+          PTAHX_TEST_PUSH_CONCURRENCY=1 npx vitest run tests/integration/push-dispatch-concurrency.test.ts
 
   social-reactions-browser:
     runs-on: ubuntu-latest
