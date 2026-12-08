@@ -210,7 +210,7 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       const owner = await f.user(["CLIENT"]);
       const post = await f.opportunity(owner.id);
       await expectRedirect(
-        setOpportunityBookmarkAction(post.id, true),
+        setOpportunityBookmarkAction(post.id, true, owner.id),
         "/sign-in?next=/app",
       );
       expect(
@@ -220,6 +220,15 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       ).toBe(0);
     },
   );
+
+  dbTest("stale viewer cannot change another session's bookmarks", async (f) => {
+    const owner = await f.user(["CLIENT"]);
+    const viewer = await f.user(["CLIENT"]);
+    const post = await f.opportunity(owner.id);
+    await createSession(viewer.id);
+    expect(await setOpportunityBookmarkAction(post.id, true, owner.id)).toHaveProperty("error");
+    expect(await f.prisma.opportunityBookmark.count({ where: { opportunityId: post.id } })).toBe(0);
+  });
 
   dbTest(
     "nested action transactions roll back partial writes on failure",
