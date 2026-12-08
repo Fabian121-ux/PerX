@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -199,6 +199,17 @@ describe("home feed client", () => {
     expect(view.getAllByText(/35,000/).length).toBeGreaterThan(0);
     expect(view.getByRole("link", { name: "Enquire" }).getAttribute("href")).toContain("#respond-to-listing");
     expect(view.queryByRole("button", { name: /Buy now/i })).toBeNull();
+  });
+
+  it("stores the confirmed bookmark state in the feed navigation cache", async () => {
+    const view = renderFeed({ initialNextCursor: null, initialNextSegment: null, initialPosts: [post("p1")] });
+    await act(async () => {});
+    const card = view.container.querySelector<HTMLElement>('[data-post-id="p1"]')!;
+    fireEvent.click(within(card).getByRole("button", { name: "Save opportunity" }));
+    await waitFor(() => expect(view.getByText("Saved for later")).toBeTruthy());
+    view.unmount();
+    const cached = JSON.parse(window.sessionStorage.getItem("ptahx:home-feed:v1")!);
+    expect(cached.posts[0].viewerHasSaved).toBe(true);
   });
 
   it("loads the next page when the sentinel enters the viewport", async () => {

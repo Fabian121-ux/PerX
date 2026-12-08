@@ -27,6 +27,8 @@ type FeedPostCardProps = { position: number; flat?: boolean } & (
   | {
       audience?: "authenticated";
       post: HomeFeedPost;
+      viewerId: string;
+      onSaved?: (id: string, saved: boolean) => void;
       onVisible?: (post: HomeFeedPost, position: number) => void;
     }
 );
@@ -251,6 +253,8 @@ export function FeedPostCard(props: FeedPostCardProps) {
             <FeedSaveButton
               initialSaved={props.post.viewerHasSaved}
               opportunityId={post.id}
+              viewerId={props.viewerId}
+              onSaved={(saved) => props.onSaved?.(post.id, saved)}
             />
           )}
           <Link
