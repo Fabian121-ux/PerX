@@ -182,7 +182,7 @@ function useOptimisticReaction(post: SocialPostView, viewerId?: string) {
       active.desired = desired;
       return;
     }
-    const task = { desired, saved: current };
+    const task: { desired: ReactionKind | null; saved: ReactionKind | null } = { desired, saved: current };
     flight.current = task;
     void sync(task);
   }

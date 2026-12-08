@@ -85,7 +85,8 @@ test("single Like persists and toggles from the authenticated feed", async ({ pa
       await expect(card.locator(".ptahx-like-pop")).toHaveCount(1);
     } finally {
       releaseRequest();
-      await page.unroute("**/app", delayAction);
+      // Leave the handler registered until the page fixture closes; unroute
+      // can race a still-resuming intercepted request.
     }
     await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByTestId("reaction-count")).toHaveText("1 like");
