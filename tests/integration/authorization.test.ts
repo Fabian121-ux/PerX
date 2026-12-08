@@ -589,8 +589,53 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       }
       expect(await f.prisma.release.count({ where: { dealId: deal.id } })).toBe(0);
       expect(await f.prisma.ledgerEntry.count({ where: { dealId: deal.id } })).toBe(0);
+      // Legacy agreements without linked conversations still need durable,
+      // participant-scoped notifications for each recorded milestone decision.
+      const notices = await f.prisma.notification.findMany({
+        where: { userId: { in: [client.id, provider.id] }, type: "DEAL_UPDATE" },
+      });
+      expect(notices).toHaveLength(4);
+      for (const milestone of milestones) {
+        const delivery = await f.prisma.delivery.findFirstOrThrow({ where: { dealId: deal.id, milestoneId: milestone.id } });
+        for (const [recipientId, title] of [[client.id, "Delivery submitted"], [provider.id, "Delivery approved"]]) {
+          expect(notices).toContainEqual(expect.objectContaining({
+            userId: recipientId, title, actionUrl: `/app/deals/${deal.id}/deliveries`,
+            metadata: { dealId: deal.id, milestoneId: milestone.id, deliveryId: delivery.id, recipientId },
+          }));
+        }
+      }
     },
   );
+
+  dbTest("keeps linked delivery conversation events and notifications aligned", async (f) => {
+    const client = await f.user(["CLIENT"]);
+    const provider = await f.user(["FREELANCER"]);
+    const outsider = await f.user();
+    const deal = await f.deal(client.id, provider.id, "IN_PROGRESS");
+    const conversation = await f.conversation([client.id, provider.id]);
+    await f.prisma.proposal.update({ where: { id: deal.proposalId }, data: { conversationId: conversation.id } });
+    const milestone = await f.prisma.dealMilestone.create({ data: { dealId: deal.id, title: "Delivery", description: "Agreed scope", amountMinor: 100000n, currency: "NGN", status: "IN_PROGRESS" } });
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ dealId: deal.id, milestoneId: milestone.id, title: "Delivered", notes: "The agreed work is ready for review." })) form.set(key, value);
+    await createSession(outsider.id);
+    await expectRedirect(submitDeliveryAction(form), "/app?error=forbidden");
+    await createSession(provider.id);
+    await expectRedirect(submitDeliveryAction(form), `/app/deals/${deal.id}`);
+    await createSession(client.id);
+    await expectRedirect(approveDeliveryAction(form), `/app/deals/${deal.id}`);
+    const delivery = await f.prisma.delivery.findFirstOrThrow({ where: { dealId: deal.id, milestoneId: milestone.id } });
+    const events = await f.prisma.conversationEvent.findMany({ where: { conversationId: conversation.id, dealId: deal.id } });
+    expect(events).toHaveLength(2);
+    for (const [recipientId, title, eventType] of [[client.id, "Delivery submitted", "MILESTONE_SUBMITTED"], [provider.id, "Delivery approved", "MILESTONE_APPROVED"]]) {
+      const event = events.find(row => row.type === eventType)!;
+      expect(event).toBeDefined();
+      expect(await f.prisma.notification.findMany({ where: { userId: recipientId, type: "DEAL_UPDATE" } })).toEqual([expect.objectContaining({
+        title, actionUrl: `/app/messages/${conversation.id}?event=${event.id}`,
+        metadata: { dealId: deal.id, milestoneId: milestone.id, deliveryId: delivery.id, recipientId, conversationId: conversation.id, conversationEventId: event.id },
+      })]);
+    }
+    expect(await f.prisma.notification.count({ where: { userId: outsider.id, type: "DEAL_UPDATE" } })).toBe(0);
+  });
 
   dbTest(
     "does not qualify DRAFT, IN_PROGRESS, or CANCELLED deals as partner",
