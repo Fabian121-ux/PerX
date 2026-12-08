@@ -10,6 +10,7 @@ function fixture() {
   const privateKey = pair.getPrivateKey();
   const padded = Buffer.concat([Buffer.alloc(32 - privateKey.length), privateKey]);
   return {
+    NODE_ENV: "test" as const,
     PTAHX_WEB_PUSH_SCHEMA_READY: "true",
     PTAHX_WEB_PUSH_ENABLED: "true",
     VAPID_SUBJECT: "mailto:push@example.invalid",
@@ -21,7 +22,7 @@ function fixture() {
 
 describe("server-only closed-app readiness", () => {
   it("defaults to disabled and keeps revocation independent of enrollment", () => {
-    expect(getPushDispatchConfig({})).toBeNull();
+    expect(getPushDispatchConfig({ NODE_ENV: "test" })).toBeNull();
     const env = { ...fixture(), PTAHX_WEB_PUSH_ENABLED: "false" };
     expect(isPushSchemaReady(env)).toBe(true);
     expect(getPushEnrollmentConfig(env)).toBeNull();
