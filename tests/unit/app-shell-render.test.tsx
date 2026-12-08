@@ -103,9 +103,10 @@ describe("app shell rendering", () => {
   });
 
   afterEach(() => {
+    cleanup();
+    window.localStorage.removeItem("ptahx-activity-banners-enabled");
     vi.useRealTimers();
     vi.unstubAllGlobals();
-    cleanup();
   });
 
   it("does not re-render route content when unread counts refresh", async () => {
@@ -133,6 +134,32 @@ describe("app shell rendering", () => {
     });
 
     expect(routeContentRendered.mock.calls.length).toBe(initialRenders);
+  });
+
+  it("retains confirmed unread badges during failed or malformed polling and recovers", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("ptahx-activity-banners-enabled", "false");
+    const confirmed = { ...counts, generalActivity: 4 };
+    const responseHeaders = new Headers({ "x-ptahx-viewer": user.id });
+    const countFetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, headers: new Headers({ "Retry-After": "30" }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: responseHeaders, json: async () => ({ generalActivity: 0 }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: responseHeaders, json: async () => counts });
+    vi.stubGlobal("fetch", vi.fn((input: string) => input === "/api/unread-counts"
+      ? countFetch()
+      : Promise.resolve({ ok: true, headers: responseHeaders, json: async () => ({}) })));
+    const view = render(<AppShell unreadCounts={confirmed} user={user}><RouteContent /></AppShell>);
+    const hasBadge = () => view.queryAllByLabelText("4 unread activity updates").length > 0;
+    expect(hasBadge()).toBe(true);
+    await act(async () => { window.dispatchEvent(new Event("ptahx-unread-refresh")); });
+    expect(countFetch).toHaveBeenCalledTimes(1);
+    expect(hasBadge()).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); window.dispatchEvent(new Event("ptahx-unread-refresh")); });
+    expect(countFetch).toHaveBeenCalledTimes(2);
+    expect(hasBadge()).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(61_000); window.dispatchEvent(new Event("ptahx-unread-refresh")); });
+    expect(countFetch).toHaveBeenCalledTimes(3);
+    expect(hasBadge()).toBe(false);
   });
 
   it("stops polling after unmount", async () => {
