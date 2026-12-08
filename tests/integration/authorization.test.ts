@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as databaseModule from "@/lib/db/prisma";
 import { acceptConnectionAction, acceptConnectionNotificationAction, cancelConnectionRequestAction, disconnectAction, rejectConnectionNotificationAction, requestConnectionAction } from "@/features/network/actions";
+import { submitProposalDraftAction } from "@/features/proposals/actions";
 import { signUpAction } from "@/features/auth/actions";
 import { getPublicFeedResult } from "@/lib/data/public-feed";
 import { setOpportunityBookmarkAction } from "@/features/opportunities/actions";
@@ -779,6 +780,30 @@ describeWithTestDatabase("Server-Side Authorization Rules", () => {
       expect(loaded.events).toHaveLength(1);
     },
   );
+
+  dbTest("prevents stale proposal drafts from sending after listing visibility changes or a block", async (f) => {
+    const sender = await f.user(["FREELANCER"]);
+    const owner = await f.user(["CLIENT"]);
+    const listing = await f.opportunity(owner.id);
+    const draft = await f.proposal(sender.id, listing.id, "DRAFT");
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ versionId: draft.versions[0].id, opportunityId: listing.id, amount: "1000", description: "Deliver a complete tested project with documentation and acceptance criteria.", deliveryDays: "7", revisions: "1" })) form.set(key, value);
+    await createSession(sender.id);
+    await f.prisma.profile.update({ where: { userId: owner.id }, data: { isDiscoverable: false } });
+    await expectRedirect(submitProposalDraftAction(form), "/app/proposals/sent?error=opportunity-unavailable");
+    await f.prisma.profile.update({ where: { userId: owner.id }, data: { isDiscoverable: true } });
+    await f.prisma.blockedUser.create({ data: { blockerUserId: owner.id, blockedUserId: sender.id } });
+    await expectRedirect(submitProposalDraftAction(form), "/app/proposals/sent?error=opportunity-unavailable");
+    expect(await f.prisma.proposal.findUniqueOrThrow({ where: { id: draft.id } })).toMatchObject({ status: "DRAFT", conversationId: null });
+    expect(await f.prisma.proposalVersion.findUniqueOrThrow({ where: { id: draft.versions[0].id } })).toMatchObject({ status: "DRAFT" });
+    expect(await f.prisma.notification.count({ where: { userId: owner.id, type: { in: ["PROPOSAL", "PROPOSAL_UPDATE"] } } })).toBe(0);
+    await f.prisma.blockedUser.deleteMany({ where: { blockerUserId: owner.id, blockedUserId: sender.id } });
+    await expect(submitProposalDraftAction(form)).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT;replace;/app/messages/") });
+    const sent = await f.prisma.proposal.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(sent.status).toBe("SENT");
+    expect(sent.conversationId).toBeTruthy();
+    expect(await f.prisma.notification.count({ where: { userId: owner.id, type: "PROPOSAL_UPDATE" } })).toBe(1);
+  });
 
   dbTest(
     "keeps private proposal drafts out of the opportunity owner's received list",

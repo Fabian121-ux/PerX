@@ -18,7 +18,7 @@ const tx = vi.hoisted(() => ({
   notification: { create: vi.fn() },
   opportunity: { findFirst: vi.fn() },
   proposal: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
-  proposalVersion: { create: vi.fn(), updateMany: vi.fn() },
+  proposalVersion: { create: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
   session: { findFirst: vi.fn() },
 }));
 
@@ -50,7 +50,7 @@ vi.mock("@/lib/env", () => ({
   hasDatabaseUrl: () => true,
 }));
 
-import { acceptProposalAction, saveProposalDraftAction, submitProposalAction, submitConversationProposalAction } from "@/features/proposals/actions";
+import { acceptProposalAction, saveProposalDraftAction, submitProposalAction, submitProposalDraftAction, submitConversationProposalAction } from "@/features/proposals/actions";
 
 const conversationId = "cl01234567890123456789012";
 const clientRequestId = "123e4567-e89b-42d3-a456-426614174000";
@@ -318,6 +318,37 @@ describe("conversation proposal submission", () => {
     expect(tx.proposal.create).not.toHaveBeenCalled();
     expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "account:user-1");
     expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "user-1:user-2");
+  });
+
+  it("revalidates saved draft submission under account and pair locks before writing", async () => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ versionId: "draft-1", opportunityId: "opportunity-1", amount: input.amount, description: input.description, deliveryDays: String(input.deliveryDays), revisions: String(input.revisions) })) form.set(key, value);
+    prisma.proposalVersion.findFirst.mockResolvedValue({
+      id: "draft-1", proposalId: "proposal-1", proposal: { opportunityId: "opportunity-1", opportunity: eligibleConversation().opportunity, conversationId: null, status: "DRAFT" },
+    });
+    mocks.assertAccountAccessWithClient.mockResolvedValueOnce("Deal activity restricted");
+    await expect(submitProposalDraftAction(form)).rejects.toThrow("redirect:/app/proposals/sent?error=restricted");
+    expect(tx.proposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "account:user-1");
+    expect(tx.$executeRawUnsafe).toHaveBeenCalledWith("SELECT pg_advisory_xact_lock(hashtext($1))", "user-1:user-2");
+    tx.opportunity.findFirst.mockResolvedValueOnce(null);
+    await expect(submitProposalDraftAction(form)).rejects.toThrow("redirect:/app/proposals/sent?error=opportunity-unavailable");
+    expect(tx.proposal.updateMany).not.toHaveBeenCalled();
+    tx.proposalVersion.findFirst.mockResolvedValueOnce(null);
+    await expect(submitProposalDraftAction(form)).rejects.toThrow("redirect:/app/proposals/sent?error=invalid-draft");
+    expect(tx.proposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("applies the public listing eligibility policy to conversation submissions", async () => {
+    tx.opportunity.findFirst.mockResolvedValueOnce(null);
+    await expect(submitConversationProposalAction(input)).resolves.toHaveProperty("error");
+    expect(tx.opportunity.findFirst).toHaveBeenCalledWith({ where: expect.objectContaining({
+      ownerId: "user-2", publishedAt: { not: null },
+      owner: expect.objectContaining({ isActive: true, bannedAt: null, deactivatedAt: null, profile: { is: { isDiscoverable: true } } }),
+      AND: expect.arrayContaining([{ type: { not: "INVESTMENT" } }]),
+    }) });
+    expect(tx.proposal.create).not.toHaveBeenCalled();
   });
 
   it("does not create a second proposal when an active record exists outside this conversation", async () => {

@@ -92,16 +92,21 @@ async function getOpenOpportunity(opportunityId: string, senderId: string) {
   return opportunity;
 }
 
-async function guardNewOpportunityProposal(tx: Prisma.TransactionClient, senderId: string, opportunityId: string, ownerId: string) {
+async function guardProposalSubmission(tx: Prisma.TransactionClient, senderId: string, opportunityId: string, ownerId: string) {
   await lockUserAccount(tx, senderId);
   await lockUserPairs(tx, senderId, [ownerId]);
   const restriction = await assertAccountAccessWithClient(tx, senderId, "deal");
   if (restriction) redirect("/app/proposals/sent?error=restricted");
   const opportunity = await tx.opportunity.findFirst({
     where: { ...buildPublicOpportunityWhere({ viewerId: senderId, excludeOwnerId: senderId }), id: opportunityId, ownerId },
-    select: { id: true },
+    select: { id: true, currency: true, title: true },
   });
-  if (!opportunity || senderId === ownerId) redirect("/app/discover?error=opportunity-unavailable");
+  if (!opportunity || senderId === ownerId) redirect("/app/proposals/sent?error=opportunity-unavailable");
+  return opportunity;
+}
+
+async function guardNewOpportunityProposal(tx: Prisma.TransactionClient, senderId: string, opportunityId: string, ownerId: string) {
+  await guardProposalSubmission(tx, senderId, opportunityId, ownerId);
   return tx.proposal.findFirst({
     where: { opportunityId, senderId, status: { in: ["DRAFT", "SENT", "COUNTERED", "ACCEPTED"] } },
     select: { id: true, conversationId: true, status: true },
@@ -256,10 +261,9 @@ export async function submitConversationProposalAction(input: {
         const opportunity = conversation.opportunityId
           ? await tx.opportunity.findFirst({
               where: {
+                ...buildPublicOpportunityWhere({ viewerId: user.id, excludeOwnerId: user.id }),
                 id: conversation.opportunityId,
-                moderationStatus: "APPROVED",
                 ownerId: otherParticipantIds[0],
-                status: "PUBLISHED",
               },
             })
           : null;
@@ -775,14 +779,48 @@ export async function submitProposalDraftAction(formData: FormData) {
   ) {
     redirect("/app/proposals/sent?error=opportunity-unavailable");
   }
-  const amount = parseMoneyToMinor(
-    parsed.data.amount,
-    draft.proposal.opportunity.currency,
-  );
-
   const conversationId = await getPrisma().$transaction(async (tx) => {
-    const conversation = draft.proposal.conversationId
-      ? { id: draft.proposal.conversationId }
+    const opportunity = await guardProposalSubmission(tx, user.id, draft.proposal.opportunityId, draft.proposal.opportunity.ownerId);
+    // Re-read the current draft under the same account/pair locks as direct
+    // submission. A stale form must not resurrect a withdrawn/submitted draft.
+    const current = await tx.proposalVersion.findFirst({
+      where: {
+        id: draft.id,
+        status: "DRAFT",
+        proposal: {
+          id: draft.proposalId,
+          opportunityId: opportunity.id,
+          senderId: user.id,
+          deal: null,
+          status: { in: ["DRAFT", "SENT", "COUNTERED"] },
+        },
+      },
+      select: { proposal: { select: { conversationId: true, status: true } } },
+    });
+    if (!current) redirect("/app/proposals/sent?error=invalid-draft");
+    if (current.proposal.conversationId) {
+      const existingConversation = await tx.conversation.findFirst({
+        where: {
+          ...buildConversationAccessWhere(user.id),
+          id: current.proposal.conversationId,
+          opportunityId: opportunity.id,
+          AND: [
+            { participants: { some: { userId: draft.proposal.opportunity.ownerId } } },
+            { participants: { every: { userId: { in: [user.id, draft.proposal.opportunity.ownerId] } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!existingConversation) redirect("/app/proposals/sent?error=opportunity-unavailable");
+    }
+    let amount;
+    try {
+      amount = parseMoneyToMinor(parsed.data.amount, opportunity.currency);
+    } catch {
+      redirect("/app/proposals/sent?error=check-fields");
+    }
+    const conversation = current.proposal.conversationId
+      ? { id: current.proposal.conversationId }
       : await tx.conversation.create({
           data: {
             opportunityId: draft.proposal.opportunityId,
@@ -848,7 +886,7 @@ export async function submitProposalDraftAction(formData: FormData) {
     await tx.proposalStatusHistory.create({
       data: {
         actorId: user.id,
-        fromStatus: draft.proposal.status,
+        fromStatus: current.proposal.status,
         note: `Proposal version ${draft.versionNumber} submitted.`,
         proposalId: draft.proposalId,
         toStatus: "SENT",
@@ -862,7 +900,7 @@ export async function submitProposalDraftAction(formData: FormData) {
         proposalVersionId: draft.id,
         snapshot: versionSnapshot(
           submittedVersion,
-          draft.proposal.opportunity.title,
+          opportunity.title,
         ),
         type: draft.supersedesVersionId
           ? "PROPOSAL_REVISION_SUBMITTED"
@@ -876,7 +914,7 @@ export async function submitProposalDraftAction(formData: FormData) {
     await tx.notification.create({
       data: {
         actionUrl: `/app/messages/${conversation.id}?event=${event.id}`,
-        body: `${user.name} submitted version ${draft.versionNumber} for ${draft.proposal.opportunity.title}.`,
+        body: `${user.name} submitted version ${draft.versionNumber} for ${opportunity.title}.`,
         metadata: {
           conversationEventId: event.id,
           conversationId: conversation.id,
