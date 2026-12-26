@@ -68,7 +68,7 @@ export function ProfileImageUploader({
     }
 
     setBusy(true);
-    if (!await confirm({ title: "Temporary image storage", description: "Images uploaded during the MVP are temporary and scheduled for deletion after 24 hours. We are working on long-term storage. Keep your original image.", confirmLabel: "I understand, upload" })) {
+    if (!await confirm({ title: "Temporary image storage", description: "Your image will be deleted after 24 hours. We're working on permanent storage. Please keep your original image.", confirmLabel: "I understand, upload" })) {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
       return;
