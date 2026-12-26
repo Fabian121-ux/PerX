@@ -64,7 +64,19 @@ export default async function Home() {
         className="mx-auto grid min-w-0 max-w-[640px] scroll-mt-20 gap-4 px-2 py-4 sm:px-4"
         aria-label="Public feed"
       >
-        <h1 className="px-2 text-xl font-black text-[color:var(--px-text)]">Latest updates</h1>
+        <section aria-labelledby="welcome-heading" className="rounded-xl border border-[color:var(--px-border)] bg-[color:var(--px-surface)] p-4 sm:p-5">
+          <h1 id="welcome-heading" className="text-xl font-black text-[color:var(--px-text)]">Connect. Build. Grow.</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[color:var(--px-text-muted)]">
+            PtahX connects founders, startups, investors and professionals to business opportunities, services and meaningful partnerships.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <ButtonLink href="/sign-up" size="sm">Get started</ButtonLink>
+            <Link href="/how-it-works" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[color:var(--px-text)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+              See how PtahX works
+            </Link>
+          </div>
+        </section>
+        <h2 className="px-2 text-xl font-black text-[color:var(--px-text)]">Latest updates</h2>
         {social.items.length ? (
           <SocialFeedStream initialItems={social.items} initialNextCursor={social.nextCursor} />
         ) : null}
