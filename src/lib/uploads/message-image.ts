@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { getServerEnv } from "@/lib/env";
 import { assertImageUploadsAllowed } from "@/lib/uploads/image-upload-policy";
 
-const maxChatImageBytes = 5 * 1024 * 1024;
+const maxChatImageBytes = 3 * 1024 * 1024;
 const imageTypes = {
   "image/jpeg": { extension: "jpg", extensions: ["jpg", "jpeg"] },
   "image/png": { extension: "png", extensions: ["png"] },
@@ -27,7 +27,7 @@ export async function validateMessageImage(file: File) {
     return { error: "Choose a JPEG, PNG or WebP photo." };
   }
   if (file.size <= 0 || file.size > maxChatImageBytes) {
-    return { error: "Photos must be between 1 byte and 5 MB." };
+    return { error: "Photos must be between 1 byte and 3 MB." };
   }
   const data = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const jpeg = data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
