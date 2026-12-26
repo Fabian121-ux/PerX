@@ -55,7 +55,7 @@ export function ListingImageManager({
     setBusy(true);
     setError("");
     try {
-      if (!await confirm({ title: "Temporary image storage", description: "Images uploaded during the MVP are temporary and scheduled for deletion after 24 hours. We are working on long-term storage. Keep your original image.", confirmLabel: "I understand, upload" })) return;
+      if (!await confirm({ title: "Temporary image storage", description: "Your image will be deleted after 24 hours. We're working on permanent storage. Please keep your original image.", confirmLabel: "I understand, upload" })) return;
       const formData = new FormData();
       formData.set("image", await prepareBrowserPhoto(file, 1920));
       formData.set("makeCover", images.length ? "false" : "true");
