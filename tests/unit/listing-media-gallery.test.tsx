@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/image", async () => {
   const React = await import("react");
   return {
-    default: ({ alt, src }: { alt: string; src: string }) =>
-      React.createElement("img", { alt, src }),
+    default: ({ alt, src, onError }: { alt: string; src: string; onError?: () => void }) =>
+      React.createElement("img", { alt, src, onError }),
   };
 });
 
@@ -29,6 +29,15 @@ describe("listing media carousel", () => {
     expect(screen.getByText("2 / 2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
     expect(screen.getByRole("img", { name: "Front" })).toBeTruthy();
+  });
+
+  it("shows a fallback for a failed image without blocking other photos", () => {
+    render(<ListingMediaGallery photos={photos} />);
+    fireEvent.error(screen.getByRole("img", { name: "Front" }));
+    expect(screen.getByRole("status").textContent).toContain("Media unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByRole("img", { name: "Back" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("supports keyboard controls and hides inactive controls for one image", () => {
