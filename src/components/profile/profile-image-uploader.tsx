@@ -6,6 +6,7 @@ import { Camera, Trash2, UploadCloud } from "lucide-react";
 import { areImageUploadsPaused, IMAGE_UPLOADS_PAUSED_MESSAGE } from "@/lib/uploads/image-upload-policy";
 import { prepareBrowserPhoto } from "@/lib/uploads/prepare-browser-photo";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/feedback-provider";
 
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
@@ -34,6 +35,7 @@ export function ProfileImageUploader({
   name: string;
   storageEnabled: boolean;
 }) {
+  const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [imageUrl, setImageUrl] = useState(initialImageUrl ?? "");
   const [previewUrl, setPreviewUrl] = useState("");
@@ -65,6 +67,12 @@ export function ProfileImageUploader({
       return;
     }
 
+    setBusy(true);
+    if (!await confirm({ title: "Temporary image storage", description: "Images uploaded during the MVP are temporary and scheduled for deletion after 24 hours. We are working on long-term storage. Keep your original image.", confirmLabel: "I understand, upload" })) {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     const localPreview = URL.createObjectURL(file);
     setPreviewUrl(localPreview);
     setBusy(true);
