@@ -170,3 +170,10 @@ it("offers a first keyboard link targeting the public main content", async () =>
   expect(view.getByRole("main")).toHaveAttribute("id", "public-feed");
   expect(view.getByRole("main")).toHaveAttribute("tabindex", "-1");
 });
+
+ it("introduces PtahX and makes onboarding discoverable for guests", async () => {
+  const view = render(await Home());
+  expect(view.getByRole("heading", { name: "Connect. Build. Grow.", level: 1 })).toBeVisible();
+  expect(view.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/sign-up");
+  expect(view.getByRole("link", { name: "See how PtahX works" })).toHaveAttribute("href", "/how-it-works");
+});
