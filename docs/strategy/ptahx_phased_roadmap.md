@@ -62,3 +62,8 @@ Subject to legal, regulatory and provider approval:
 * Institutional APIs
 
 **Note:** Every future phase must depend on the stability of the previous foundation.
+
+
+## Future development: durable VPS media storage
+
+Image uploads remain paused until a bounded storage policy is verified. MVP candidate: browser-side compression, server-enforced maximum 3 MiB, storage quota and per-account limits. Preserve profile, company and listing media; only explicitly temporary or abandoned uploads may be eligible for 24-hour cleanup, with clear user disclosure. Do not enable blanket deletion or persistent client caching of private chat images. Use neutral unavailable-media placeholders. Before enabling uploads, verify bucket permissions, quota, upload validation and cleanup through the Storage API. Long-term: integrate durable VPS-backed object storage with authenticated access, backups, monitoring and migration of existing media; Vercel runtime filesystem is not durable storage. VPS integration is pending.
