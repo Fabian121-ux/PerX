@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 
@@ -12,6 +12,7 @@ export type ListingPhoto = { src: string; alt: string };
  */
 export function ListingMediaGallery({ photos }: { photos: ListingPhoto[] }) {
   const [active, setActive] = useState(0);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
   const touchStartX = useRef<number | null>(null);
   const count = photos.length;
   // A refresh can remove the selected photo. Clamp before rendering so the
@@ -50,14 +51,21 @@ export function ListingMediaGallery({ photos }: { photos: ListingPhoto[] }) {
       role="region"
       tabIndex={count > 1 ? 0 : undefined}
     >
-      <Image
+      {failedSources.includes(photo.src) ? (
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[color:var(--px-muted)] text-sm text-[color:var(--px-text-muted)]">
+          <ImageOff aria-hidden size={32} />
+          Media unavailable
+        </div>
+      ) : <Image
+        key={photo.src}
+        onError={() => setFailedSources((sources) => sources.includes(photo.src) ? sources : [...sources, photo.src])}
         alt={photo.alt}
         className="object-cover"
         fill
         priority={activeIndex === 0}
         sizes="(max-width: 1024px) 100vw, 820px"
         src={photo.src}
-      />
+      />}
       {count > 1 ? (
         <>
           <span aria-live="polite" className="absolute right-3 top-3 z-20 rounded-full bg-black/75 px-3 py-1 text-xs font-black text-white">
