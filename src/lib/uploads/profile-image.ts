@@ -45,9 +45,9 @@ export function validateProfileImageFile(file: File) {
     return { error: "Choose a non-empty image file." };
   }
 
-  if (file.size > env.UPLOAD_MAX_BYTES) {
+  if (file.size > Math.min(env.UPLOAD_MAX_BYTES, 3 * 1024 * 1024)) {
     return {
-      error: `Profile images must be ${formatBytes(env.UPLOAD_MAX_BYTES)} or smaller.`,
+      error: `Profile images must be ${formatBytes(Math.min(env.UPLOAD_MAX_BYTES, 3 * 1024 * 1024))} or smaller.`,
     };
   }
 
