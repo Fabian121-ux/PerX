@@ -82,7 +82,7 @@ export async function uploadMessageImage({
   if (!bucket.ok || (await bucket.json() as { public?: boolean }).public !== false) {
     throw new Error("Chat images require a private Storage bucket.");
   }
-  const key = `messages/${conversationId}/${userId}/${crypto.randomUUID()}.${extension}`;
+  const key = `messages/${conversationId}/${userId}/mvp-${crypto.randomUUID()}.${extension}`;
   const response = await fetch(`${env.base}/storage/v1/object/${env.bucket}/${storagePath(key)}`, {
     method: "POST",
     body: await file.arrayBuffer(),
@@ -129,5 +129,5 @@ export async function deleteMessageImage(key: string) {
 }
 
 export function isValidStoredMessageImageKey(key: string, conversationId: string) {
-  return new RegExp(`^messages/${conversationId}/[a-z0-9]+/[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(key);
+  return new RegExp(`^messages/${conversationId}/[a-z0-9]+/(?:mvp-)?[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(key);
 }
