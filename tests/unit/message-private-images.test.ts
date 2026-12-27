@@ -47,7 +47,8 @@ describe("private chat image validation and storage", () => {
       file: file("photo.jpg","image/jpeg",[255,216,255,0]),
       extension: "jpg", conversationId: "c123", userId: "u456",
     });
-    expect(name).toMatch(/^messages\/c123\/u456\/[0-9a-f-]+\.jpg$/);
+    expect(name).toMatch(/^messages\/c123\/u456\/mvp-[0-9a-f-]{36}\.jpg$/);
+    expect(isValidStoredMessageImageKey(name.replace("/mvp-", "/"), "c123")).toBe(true);
     expect(isValidStoredMessageImageKey(name, "c123")).toBe(true);
     expect(isValidStoredMessageImageKey(name, "other")).toBe(false);
     expect(isValidStoredMessageImageKey("https://example.test/public/bucket/photo.jpg", "c123")).toBe(false);
