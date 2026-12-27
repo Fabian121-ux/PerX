@@ -29,7 +29,7 @@ import { buildConversationAccessWhere } from "@/lib/messages/access";
  *   - newest `Message.editedAt`           (edit)
  *   - newest `Message.deletedAt`          (soft delete / tombstone)
  *   - scoped participant read and typing markers (independent movement)
- *   - newest participant `lastReadAt` for list-only probes
+ *   - individual conversation, message and participant markers for list-only probes
  *
  * Every component is server-derived. The client only ever receives an opaque
  * digest, so no client clock and no client-supplied identity participates in
@@ -59,7 +59,7 @@ export type MessageChangeProbeResult = {
 
 function digest(parts: readonly (string | number | null)[]) {
   return createHash("sha256")
-    .update(parts.join("|"))
+    .update(JSON.stringify(parts))
     .digest("base64url")
     .slice(0, 27);
 }
@@ -135,15 +135,21 @@ export async function getMessageChangeMarker({
   });
   const conversationIds = conversations.map((conversation) => conversation.id);
 
-  const [messageState, readState] = await Promise.all([
-    prisma.message.aggregate({
+  // An aggregate across the entire list masks changes in older threads and
+  // equal-size replacements in the authorized window. Preserve each thread's
+  // independent marker while retaining the same bounded query count.
+  const [messageStates, readStates] = await Promise.all([
+    prisma.message.groupBy({
+      by: ["conversationId"],
       _count: { _all: true },
       _max: { createdAt: true, deletedAt: true, editedAt: true },
       where: { conversationId: { in: conversationIds } },
+      orderBy: { conversationId: "asc" },
     }),
-    prisma.conversationParticipant.aggregate({
-      _max: { lastReadAt: true },
+    prisma.conversationParticipant.findMany({
+      select: { conversationId: true, userId: true, lastReadAt: true, removedAt: true },
       where: { conversationId: { in: conversationIds } },
+      orderBy: [{ conversationId: "asc" }, { userId: "asc" }],
     }),
   ]);
 
@@ -152,12 +158,22 @@ export async function getMessageChangeMarker({
     version: digest([
       "l",
       conversations.length,
-      toMillis(conversations[0]?.updatedAt ?? null),
-      messageState._count._all,
-      toMillis(messageState._max.createdAt),
-      toMillis(messageState._max.editedAt),
-      toMillis(messageState._max.deletedAt),
-      toMillis(readState._max.lastReadAt),
+      ...conversations.flatMap(conversation => [conversation.id, toMillis(conversation.updatedAt)]),
+      "messages",
+      ...messageStates.flatMap(state => [
+        state.conversationId,
+        state._count._all,
+        toMillis(state._max.createdAt),
+        toMillis(state._max.editedAt),
+        toMillis(state._max.deletedAt),
+      ]),
+      "participants",
+      ...readStates.flatMap(participant => [
+        participant.conversationId,
+        participant.userId,
+        toMillis(participant.lastReadAt),
+        toMillis(participant.removedAt),
+      ]),
     ]),
   };
 }
