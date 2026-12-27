@@ -43,7 +43,7 @@ export async function cleanupTemporaryMedia(now = new Date()) {
           await tx.messageAttachment.deleteMany({where:{url:row.name}});
         }
       });
-      const response = await fetch(`${base.replace(/\\/$/, "")}/storage/v1/object/${encodeURIComponent(row.bucket_id)}`, {
+      const response = await fetch(`${base.replace(/\/+$/, "")}/storage/v1/object/${encodeURIComponent(row.bucket_id)}`, {
         method:"DELETE", headers:{apikey:secret,authorization:`Bearer ${secret}`,"content-type":"application/json"},
         body:JSON.stringify({prefixes:[row.name]}), cache:"no-store",
         signal:AbortSignal.timeout(10000),
