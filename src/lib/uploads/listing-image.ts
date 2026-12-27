@@ -69,7 +69,7 @@ export async function uploadListingImage({
     throw new Error("Listing image storage is not configured.");
   }
 
-  const key = `listings/${userId}/${opportunityId}/${crypto.randomUUID()}.${extension}`;
+  const key = `listings/${userId}/${opportunityId}/mvp-${crypto.randomUUID()}.${extension}`;
   const baseUrl = supabaseUrl.replace(/\/$/, "");
   const bucket = encodeURIComponent(env.SUPABASE_LISTING_BUCKET);
   const objectPath = key.split("/").map(encodeURIComponent).join("/");
@@ -80,7 +80,7 @@ export async function uploadListingImage({
     headers: {
       apikey: serviceRoleKey,
       authorization: `Bearer ${serviceRoleKey}`,
-      "cache-control": "3600",
+      "cache-control": "0",
       "content-type": file.type,
       "x-upsert": "false",
     },
